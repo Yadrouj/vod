@@ -99,12 +99,14 @@ export function NavigationFeedback() {
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!anchor || anchor.hasAttribute("download") || anchor.target === "_blank") return;
       const url = new URL(anchor.href);
-      if (url.origin !== location.origin || !/^\/(?:tt\d+|browse|music(?:\/[^?#]*)?|watch\/tt\d+)$/.test(url.pathname)) return;
+      if (url.origin !== location.origin || !/^\/(?:tt\d+|apps|browse|music(?:\/[^?#]*)?|watch\/tt\d+)$/.test(url.pathname)) return;
+      // Never compete with a click already in flight or prefetch every result as the mouse crosses it.
+      if (document.documentElement.classList.contains(PENDING_CLASS) || anchor.closest('[role="listbox"]')) return;
       const href = url.pathname + url.search;
       if (href === location.pathname + location.search || Date.now() - (seen.get(href) ?? 0) < 30_000) return;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (Date.now() - last < 600) return;
+        if (Date.now() - last < 600 || document.documentElement.classList.contains(PENDING_CLASS)) return;
         last = Date.now();
         seen.set(href, last);
         if (seen.size > 40) seen.delete(seen.keys().next().value!);

@@ -52,51 +52,76 @@ const FILE_CHECK_INTERVAL_MS = Math.max(5_000, Number(process.env.VOD_DATA_CHECK
 const indexCache: FileCache<VodCatalogIndex> = {};
 const homeIndexCache: FileCache<VodCatalogIndex> = {};
 const oldIranianIndexCache: FileCache<VodCatalogIndex> = {};
-const enrichedIndexes = new WeakMap<VodCatalogIndex, { revision: string; registry: VodIdentityRegistry; value: VodCatalogIndex }>();
+const enrichedIndexes = new WeakMap<VodCatalogIndex, { registry: VodIdentityRegistry; value: VodCatalogIndex }>();
+const searchBases = new WeakMap<VodCatalogIndex, { registry: VodIdentityRegistry; value: VodCatalogIndex }>();
+function mainInputs() {
+  return Promise.all([loadFreshJson(path.join(DATA_DIR, "vod-index.json"), indexCache), loadVodIdentities()]);
+}
 
 export async function loadVodIndex(): Promise<VodCatalogIndex> {
-  const [index, registry] = await Promise.all([loadFreshJson(path.join(DATA_DIR, "vod-index.json"), indexCache), loadVodIdentities()]);
-  return enrichLegacyCards(index, true, registry);
+  const [index, registry] = await mainInputs();
+  return withLiveAvailability(enrichLegacyCards(index, true, registry));
+}
+
+// Search fields do not change when one publisher renews a file URL.
+export async function loadVodSearchIndex(): Promise<VodCatalogIndex> {
+  const [index, registry] = await mainInputs();
+  return searchBase(index, true, registry);
 }
 
 export async function loadVodHomeIndex(): Promise<VodCatalogIndex> {
   return Promise.all([loadFreshJson(path.join(DATA_DIR, "vod-home.json"), homeIndexCache), loadVodIdentities()])
-    .then(([index, registry]) => enrichLegacyCards(index, true, registry))
+    .then(([index, registry]) => withLiveAvailability(enrichLegacyCards(index, true, registry)))
     .catch(() => loadVodIndex());
 }
 
 /** Avoid parsing the complete 21k-title catalog for the 901-title classic collection. */
 export async function loadOldIranianVodIndex(): Promise<VodCatalogIndex> {
   return Promise.all([loadFreshJson(path.join(DATA_DIR, "vod-old-iranian.json"), oldIranianIndexCache), loadVodIdentities()])
-    .then(([index, registry]) => enrichLegacyCards(index, false, registry))
+    .then(([index, registry]) => withLiveAvailability(enrichLegacyCards(index, false, registry)))
     .catch(() => loadVodIndex());
 }
 
+function searchBase(index: VodCatalogIndex, includeNew: boolean, registry: VodIdentityRegistry): VodCatalogIndex {
+  const cached = searchBases.get(index);
+  if (cached?.registry === registry) return cached.value;
+  const supplemented = canonicalVodIndex(addMoviezlandProfiles(applyCurrentVideoReleaseIndex(index, includeNew), includeNew), registry);
+  const value = { ...supplemented, items: supplemented.items.map(normalizeCardTitle) };
+  searchBases.set(index,{registry,value}); return value;
+}
 function enrichLegacyCards(index: VodCatalogIndex, includeNew: boolean, registry: VodIdentityRegistry): VodCatalogIndex {
   const cached = enrichedIndexes.get(index);
-  if (cached?.revision === familyMovieReleaseRevision() && cached.registry === registry) return cached.value;
-  const supplemented = canonicalVodIndex(addMoviezlandProfiles(applyCurrentVideoReleaseIndex(index, includeNew), includeNew), registry);
-  const enriched = {
-    ...supplemented,
-    items: supplemented.items.map(normalizeCardTitle),
-    sections: supplemented.sections.map((section) => ({ ...section, items: section.items.map(normalizeCardTitle) })),
-  };
+  if (cached?.registry === registry) return cached.value;
+  // Suggestions and full browse share title identities, but suggestions don't
+  // need facet counts or nine fully sorted category lists on first input.
+  const base = searchBase(index,includeNew,registry);
+  const enriched = { ...base };
   // Rebuild from the current cards, not stale/raw provider filter lists. This also
   // fixes existing on-disk indexes without overwriting live archive data.
-  enriched.filters = { ...supplemented.filters, ...catalogFacets(enriched.items) };
+  enriched.filters = { ...base.filters, ...catalogFacets(enriched.items) };
   const fullIndex = enriched.totalTitles === enriched.items.length;
   enriched.sections = enriched.sections.map(section => {
     const selected = selectSection(enriched.items, section.id);
     return { ...section, total: fullIndex ? selected.length : Math.max(section.total, selected.length), items: selected.slice(0, section.items.length || 15) };
   });
-  enrichedIndexes.set(index, { revision: familyMovieReleaseRevision(), registry, value: enriched });
+  enrichedIndexes.set(index, { registry, value: enriched });
   return enriched;
 }
 
 function normalizeCardTitle(item: VodCard): VodCard {
   const enriched = enrichOldIranianCard(item);
-  const freshCount = cachedFamilyMovieCount(enriched);
-  return normalizeCardFacets({ ...enriched, ...(freshCount !== undefined ? { fullLengthLinksCount: freshCount } : {}), persianTitle: persianTitleOrFallback(enriched) });
+  return normalizeCardFacets({ ...enriched, persianTitle: persianTitleOrFallback(enriched) });
+}
+
+const liveIndexes=new WeakMap<VodCatalogIndex,{revision:string;value:VodCatalogIndex}>();
+function withLiveAvailability(base:VodCatalogIndex) {
+  const revision=familyMovieReleaseRevision(),cached=liveIndexes.get(base);
+  if(cached?.revision===revision)return cached.value;
+  const patch=(item:VodCard)=>{const count=cachedFamilyMovieCount(item);return count===undefined||count===item.fullLengthLinksCount?item:{...item,fullLengthLinksCount:count};};
+  const items=base.items.map(patch);
+  const value=items.every((item,i)=>item===base.items[i]) && !base.sections.some(s=>s.items.some(i=>patch(i)!==i))
+    ? base : {...base,items,sections:base.sections.map(section=>({...section,items:section.items.map(patch)}))};
+  liveIndexes.set(base,{revision,value});return value;
 }
 
 export function pickHero(index: VodCatalogIndex): VodCard | null {
@@ -122,9 +147,9 @@ export function browseVodIndex(index: VodCatalogIndex, params: BrowseParams, req
   const year = params.year || "All";
   const quality = params.quality || "All";
 
-  const sectioned = selectSection(index.items, section);
   const search = needle ? matchVodSearch(index.items, needle) : null;
-  const matchingIds = search ? new Set(search.items.map(item => item.imdbCode)) : null;
+  const sectioned = search && section==="all" ? search.items : selectSection(index.items, section);
+  const matchingIds = search && section!=="all" ? new Set(search.items.map(item => item.imdbCode)) : null;
   const filtered = sectioned.filter((item) => {
     const matchesQuery = !matchingIds || matchingIds.has(item.imdbCode);
 

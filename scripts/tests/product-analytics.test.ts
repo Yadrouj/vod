@@ -8,6 +8,12 @@ import { analyticsPath, parseProductPacket, trafficSource, analyticsCsvCell, typ
 import { ADMIN_COOKIE, ADMIN_TTL, createAdminSession, validAdminSession, isAdminRequest, sameAdminOrigin, smallJson } from '../../lib/admin-auth';
 
 const secret='unit-test-private-analytics-secret-not-a-production-key';
+test('landing views combine detail and watch paths, isolate music and ignore expired days',()=>storeTest(store=>{
+ const now=Date.parse('2026-11-22T14:00:00Z'), id='tt1234567';
+ store.ingest(packet([{type:'page_view',path:'/watch/'+id}], 'old-batch-0001'),now-8*86400000);
+ store.ingest(packet(['/watch/'+id,'/'+id,'/tv/title/'+id,'/music/song'].map(path=>({type:'page_view',path}))),now);
+ assert.deepEqual([...store.titleViews(now)],[[id,3]]);
+}));
 const packet=(events:ProductEvent[],batch='batch-0000001',visitor='visitor-00001',session='session-00001'):ProductPacket=>({consent:true,visitor,session,batch,source:'google',device:'mobile',events});
 const storeTest=(run:(store:ProductAnalyticsStore,root:string)=>void)=>{const root=mkdtempSync(path.join(tmpdir(),'sn-analytics-'));const store=new ProductAnalyticsStore(root,secret);try{run(store,root);}finally{store.close();assert.ok(path.resolve(root).startsWith(path.join(path.resolve(tmpdir()),'sn-analytics-')));rmSync(root,{recursive:true,force:true});}};
 test('private/children routes and URL secrets never enter page data; campaign and referrer are minimized',()=>{

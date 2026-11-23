@@ -13,6 +13,7 @@ type Props = {
   onFullscreen: () => void; fullscreen: boolean; locale?: Locale; audio?: boolean;
   canPlay?: boolean; canSeek?: boolean; canSource?: boolean; canRate?: boolean;
   sources: { value: string; label: string }[]; source: string; onSource: (value: string) => void;
+  onChooseSource?: () => void;
   settingsOpen: boolean; onSettings: (open: boolean) => void;
   onSubtitles?: () => void; onEpisodes?: () => void; onNext?: () => void;
   onVisibility?: (visible: boolean) => void; panelOpen?: boolean; extras?: ReactNode;
@@ -290,7 +291,7 @@ export function MediaPlayerControls(props: Props) {
       <section className={styles.settings} data-player-settings data-tv-menu={tvMode ? menu : undefined} data-player-ui="true" dir={fa ? "rtl" : "ltr"} onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); onSettings(false); } }}>
         <header>{menu !== "main" && button(label("Back", "بازگشت"), <ChevronLeft />, () => setMenu("main"))}<strong>{menu === "quality" ? label("Quality & source", "کیفیت و منبع") : menu === "speed" ? label("Playback speed", "سرعت پخش") : menu === "keys" ? label("Keyboard shortcuts", "میانبرهای صفحه‌کلید") : label("Settings", "تنظیمات")}</strong>{button(label("Close settings", "بستن تنظیمات"), <X />, () => onSettings(false))}</header>
         {menu === "main" && <>
-          <button disabled={!canSource} onClick={() => setMenu("quality")}><span>{label("Quality & source", "کیفیت و منبع")}</span><small>{sources.find(s => s.value === source)?.label}</small><ChevronRight /></button>
+          <button disabled={!canSource} onClick={() => props.onChooseSource ? props.onChooseSource() : setMenu("quality")}><span>{label("Quality & source", "کیفیت و منبع")}</span><small>{sources.find(s => s.value === source)?.label}</small><ChevronRight /></button>
           <button disabled={!canRate} onClick={() => setMenu("speed")}><span>{label("Playback speed", "سرعت پخش")}</span><small>{rate === 1 ? label("Normal", "عادی") : `${rate}×`}</small><ChevronRight /></button>
           {!audio && !tvMode && <p className={styles.hint}>{label("Swipe up or down on the left for brightness, on the right for volume.","هنگام پخش، سمت چپ تصویر را بالا و پایین بکش برای روشنایی؛ سمت راست برای صدا.")}</p>}
           <label className={styles.sound}>{label("Volume", "صدا")}<input type="range" min="0" max="1" step=".05" value={muted ? 0 : volume} onChange={event => setSound(Number(event.target.value))} /></label>

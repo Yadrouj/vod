@@ -4,6 +4,8 @@ import { enterPlayerFullscreen } from "@/lib/player-fullscreen";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Play } from "lucide-react";
+import { PlayerEditionPicker } from "./player-edition-picker";
+import { sourcePublisher } from "@/lib/player-editions";
 import { MediaPlayerControls } from "./media-player-controls";
 import { BrandLoader } from "@/components/brand-loader";
 import { PlayerSubtitles } from "@/components/player-subtitles";
@@ -82,9 +84,9 @@ export function VodPlayer({
   const playbackUrl = deliveryRoutes[deliveryIndex] ?? active?.url;
   const mediaKey = `${sourceReady ? playbackUrl : "awaiting-source"}:${sourceRevision}`;
   useMediaWarmup(videoRef, sourceReady ? mediaKey : undefined);
-  const recoveryOptions = { differentServerFirst: mediaError > 0 && mediaError !== 3 };
-  const alternatives = active ? recoverySources(active, playableSources, recoveryOptions).filter(({ link }) => !isDonyayeSerial(link)).slice(0, 2) : [];
-  const nextRecovery = active ? recoverySources(active, playableSources, recoveryOptions).find(({ link }) => !failedSourceUrls.has(link.url)) : undefined;
+  const recoveries=useMemo(()=>active&&(mediaError||isDonyayeSerial(active))?recoverySources(active,playableSources,{differentServerFirst:mediaError>0&&mediaError!==3}):[],[active,playableSources,mediaError]);
+  const alternatives=recoveries.filter(({link})=>!isDonyayeSerial(link)).slice(0,2);
+  const nextRecovery=recoveries.find(({link})=>!failedSourceUrls.has(link.url));
   const t = getDictionary(locale);
   const controlsShowing = paused || settingsOpen || subtitlesOpen || selectionOpen || controlsVisible;
   const logicalUrl = active?.url;
@@ -195,11 +197,10 @@ export function VodPlayer({
   const episodes = hasStructuredEpisodes
     ? [...new Set(sources.filter((source) => source.season === selectedSeason).map((source) => source.episode).filter((episode): episode is number => episode != null))].sort((a, b) => a - b)
     : [];
-  const episodeVariants = hasStructuredEpisodes
-    ? sources
+  const episodeVariants = useMemo(()=>selectionOpen ? sources
       .map((source, index) => ({ source, index }))
-      .filter(({ source }) => source.season === selectedSeason && source.episode === selectedEpisode)
-    : [];
+      .filter(({ source }) => !hasStructuredEpisodes || source.season === selectedSeason && source.episode === selectedEpisode)
+    : [],[selectionOpen,sources,hasStructuredEpisodes,selectedSeason,selectedEpisode]);
 
   function togglePlay() {
     const video = videoRef.current;
@@ -327,7 +328,7 @@ export function VodPlayer({
 
   return (
     <div className="player-shell">
-      {isDonyayeSerial(active) && <aside className="source-region-notice" dir={locale === "fa" ? "rtl" : "ltr"}><strong>{locale === "fa" ? "برای پخش از دنیای سریال، VPN را خاموش کن" : "Donyaye Serial: turn off your VPN in Iran"}</strong><p>{regionalPlaybackHint(locale === "fa")}</p>{alternatives.length > 0 && <div className="playback-help-actions">{alternatives.map(({ link, index }) => <button key={link.url} type="button" onClick={() => { changeSource(String(index)); playAfterSourceReadyRef.current = true; }}>{locale === "fa" ? "منبع جایگزین" : "Alternative source"} · {[link.quality, link.group, sourceHost(link)].filter(Boolean).join(" · ")}</button>)}</div>}</aside>}
+      {isDonyayeSerial(active) && <aside className="source-region-notice" dir={locale === "fa" ? "rtl" : "ltr"}><strong>{locale === "fa" ? "برای پخش از دنیای سریال، VPN را خاموش کن" : "Donyaye Serial: turn off your VPN in Iran"}</strong><p>{regionalPlaybackHint(locale === "fa")}</p>{alternatives.length > 0 && <div className="playback-help-actions">{alternatives.map(({ link, index }) => <button key={link.url} type="button" onClick={() => { changeSource(String(index)); playAfterSourceReadyRef.current = true; }}>{locale === "fa" ? "منبع جایگزین" : "Alternative source"} · {[link.quality, link.group, sourcePublisher(link,locale==="fa")].filter(Boolean).join(" · ")}</button>)}</div>}</aside>}
       <div
         ref={playerFrameRef}
         className={`${styles.player} pro-player ${paused ? "is-paused" : "is-playing"} ${controlsShowing ? "is-controls-visible" : "is-controls-hidden"}`}
@@ -418,8 +419,8 @@ export function VodPlayer({
           fa={locale === "fa"} regional={isDonyayeSerial(active)} onRetry={retrySource}
           code={mediaError} detail={mediaErrorDetail} sourceLabel={`${active.quality ?? ""} · ${sourceHost({ url: playbackUrl ?? active.url })}`}
           onNext={nextRecovery ? () => { changeSource(String(nextRecovery.index)); playAfterSourceReadyRef.current = true; } : undefined}
-          nextLabel={nextRecovery ? sourceHost(nextRecovery.link) : undefined}
-          onChoose={() => { setSettingsOpen(true); setControlsVisible(true); }} />}
+          nextLabel={nextRecovery ? sourcePublisher(nextRecovery.link,locale==="fa") : undefined}
+          onChoose={() => { openEpisodes(); setControlsVisible(true); }} />}
 
         {buffering && sourceReady && active?.url && !selectionOpen && (
           <div className="player-loading">
@@ -449,7 +450,8 @@ export function VodPlayer({
           frameRef={playerFrameRef} mediaRef={videoRef} paused={paused} time={time} duration={duration} buffered={buffered}
           rate={Number(speed)} onRate={value => updateSpeed(String(value))} onPlay={togglePlay} onSeek={value => seek(String(value))}
           onFullscreen={() => void toggleFullscreen()} fullscreen={fullscreen} locale={locale} canPlay={Boolean(active?.url && sourceReady)}
-          sources={(hasStructuredEpisodes ? episodeVariants : sources.map((source, index) => ({ source, index }))).map(({ source, index }) => ({ value: String(index), label: `${playbackSourceLabel(source, index, false, t.player.source)} · ${sourceHost(source)}${isDonyayeSerial(source) ? (locale === "fa" ? " · ممکن است به IP ایران نیاز داشته باشد" : " · May require Iranian IP") : ""}` }))}
+          sources={active ? [{value:String(activeIndex),label:[active.quality,sourcePublisher(active,locale==="fa")].filter(Boolean).join(" · ")}] : []}
+          onChooseSource={openEpisodes}
           source={String(activeIndex)} onSource={changeSource} settingsOpen={settingsOpen} onSettings={open => { setSettingsOpen(open); if (open) setSubtitlesOpen(false); }}
           onSubtitles={itemId ? () => { setSubtitlesOpen(value => !value); setSettingsOpen(false); } : undefined}
           onEpisodes={hasStructuredEpisodes ? openEpisodes : undefined} onNext={nextEpisodeIndex >= 0 ? () => changeSource(String(nextEpisodeIndex)) : undefined}
@@ -472,10 +474,10 @@ export function VodPlayer({
             onClose={() => setSubtitlesOpen(false)}
           />
         )}
-        {selectionOpen && sources.length > 1 && (
+        {selectionOpen && sources.length > 0 && (
           <ResponsiveDialog open={selectionOpen} onClose={() => setSelectionOpen(false)} title={locale === "fa" ? "انتخاب نسخهٔ پخش" : "Choose playback"} dir={locale === "fa" ? "rtl" : "ltr"}
             footer={<button type="button" onClick={confirmSource}><Play size={18} fill="currentColor" />{locale === "fa" ? "شروع پخش" : "Start playback"}</button>}>
-            <div className="player-choice-card" dir={locale === "fa" ? "rtl" : "ltr"}>
+            <div className={styles.editionCard} dir={locale === "fa" ? "rtl" : "ltr"}>
               <h3>{title}</h3>
               <p>
                 {isSeries
@@ -504,26 +506,17 @@ export function VodPlayer({
                       {episodes.map((episode) => <option key={episode} value={episode}>{locale === "fa" ? `قسمت ${episode}` : `Episode ${episode}`}</option>)}
                     </select>
                   </label>
-                  <label>
-                    <span>{locale === "fa" ? "کیفیت و نسخه" : "Quality & version"}</span>
-                    <select className="select" value={choiceIndex} onChange={(event) => setChoiceIndex(Number(event.target.value))}>
-                      {episodeVariants.map(({ source, index }) => <option key={`${source.url}-${index}`} value={index}>{[source.quality ?? "Auto", source.release, source.group].filter(Boolean).join(" / ")}</option>)}
-                    </select>
-                  </label>
                 </div>
-              ) : (
-                <select className="select" aria-label={locale === "fa" ? "کیفیت و منبع پخش" : "Playback quality and source"} value={choiceIndex} onChange={(event) => setChoiceIndex(Number(event.target.value))}>
-                  {sources.map((source, index) => <option key={`${source.url}-${index}`} value={index}>{source.label}</option>)}
-                </select>
-              )}
+              ) : null}
+              <PlayerEditionPicker variants={episodeVariants} choice={choiceIndex} onChoose={setChoiceIndex} fa={locale==="fa"}/>
             </div>
           </ResponsiveDialog>
         )}
       </div>
       {mediaError > 0 && active && <PlaybackHelp key={active.url} link={active} code={mediaError} fa={locale === "fa"} itemId={itemId}
-        alternatives={recoverySources(active, playableSources)} onAlternative={index => { changeSource(String(index)); playAfterSourceReadyRef.current = true; }}
+        alternatives={recoveries} onAlternative={index => { changeSource(String(index)); playAfterSourceReadyRef.current = true; }}
         onRetry={retrySource}
-        onChoose={() => { setSettingsOpen(true); setControlsVisible(true); playerFrameRef.current?.scrollIntoView({ block: "center", behavior: "auto" }); }} />}
+        onChoose={() => { openEpisodes(); setControlsVisible(true); playerFrameRef.current?.scrollIntoView({ block: "center", behavior: "auto" }); }} />}
     </div>
   );
 }

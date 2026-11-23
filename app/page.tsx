@@ -30,6 +30,7 @@ import { titleMetadata } from "@/lib/seo";
 import { loadVodHomeIndex, loadVodIndex, selectVodSection } from "@/lib/vod-index";
 import { categoryCounts, categoryCardBuckets } from "@/lib/category-counts";
 import { weeklyDiscovery, recentlyUpdatedTitles } from "@/lib/home-discovery";
+import {analyticsEnabled, productAnalytics} from "@/lib/product-analytics-store";
 import { Suspense } from "react";
 import { LandingEntry } from "@/components/landing-entry";
 import { loadImdbTrending, loadHeroArtwork } from "@/lib/imdb-trending";
@@ -76,7 +77,7 @@ async function HomeShelves({locale}:{locale:Locale}) {
     landingRails,
     megaSections,
     wideItems,
-    weeklyTitles,
+    weeklyTitles, viewedTitles, freshRailOrder,
     weeklyBasis,
     updatedTitles,
   } = await buildHomePageData(locale);
@@ -85,7 +86,7 @@ async function HomeShelves({locale}:{locale:Locale}) {
   // The first rails are intentional anchors, not part of the daily rotation:
   // a visitor sees releases, their own activity, then the core film and
   // series shelves. Everything after that can keep a fresh daily rhythm.
-  const freshRailIds = ["audience-picks", "recent-films", "latest-series"];
+  const freshRailIds = freshRailOrder;
   const freshLandingRails = freshRailIds.map((id) => landingRails.find((section) => section.id === id)).filter((section): section is HomeRailSection => Boolean(section));
   const anchorRailIds = ["films-2026", "best-movies", "best-series", "latest-animation", "recent-trailers"];
   const primaryLandingRails = anchorRailIds
@@ -111,6 +112,7 @@ async function HomeShelves({locale}:{locale:Locale}) {
       </section>
 
       <section className="home-stack wrap film-landing-content">
+        {viewedTitles.length>0 && <HomeRail section={makeSection("viewed-here",locale==="fa"?"پربازدیدهای این هفته در سرونما":"Most viewed on SarvNema",locale==="fa"?"براساس بازدید صفحهٔ آثار در هفت روز اخیر.":"Based on title page views over the last seven days.",viewedTitles,"/browse")} locale={locale}/>}
         {weeklyTitles.length > 0 && <section id="popular-imdb" data-weekly-basis={weeklyBasis}><HomeRail section={makeSection("imdb-weekly", locale === "fa" ? (weeklyBasis === "imdb" ? "محبوب‌های امروز IMDb در سرونما" : weeklyBasis === "catalog-week" ? "پیشنهادهای این هفته" : "پیشنهادهایی برای دیدن") : "This week's watchlist", locale === "fa" ? (weeklyBasis === "imdb" ? "از تازه‌ترین جدول محبوبیت IMDb؛ با لینک صفحهٔ خود اثر در سرونما." : "انتخاب از آرشیو به‌روزشده، با توجه به امتیاز و تعداد رأی IMDb؛ نه جدول زندهٔ محبوبیت.") : "Available catalogue picks using IMDb ratings and vote counts. Not a live chart unless indicated.", weeklyTitles, "/browse?minScore=7")} locale={locale} /></section>}
         {updatedTitles.length > 0 && <HomeRail section={makeSection("recently-updated", locale === "fa" ? "تازه به‌روزشده در آرشیو" : "Recently updated", locale === "fa" ? "به ترتیب آخرین تغییر ثبت‌شدهٔ منابع؛ تاریخ به‌روزرسانی با سال انتشار اثر متفاوت است." : "Ordered by actual source/catalog update time, not release year.", updatedTitles, "/updates")} locale={locale} />}
         {freshLandingRails.map((section) => <HomeRail key={section.id} section={localizeSection(section, locale)} locale={locale} />)}
@@ -182,8 +184,14 @@ async function computeHomePageData(locale: Locale) {
   const seen = new Set<string>();
   const signals = { trends: trending, audience };
   const weekly = weeklyDiscovery(catalog.items.filter(isLandingReady), trending);
-  const weeklyTitles = weekly.items;
-  const updatedTitles = recentlyUpdatedTitles(catalog.items);
+  let views=new Map<string,number>();
+  try{if(analyticsEnabled()) views=productAnalytics().titleViews();}catch{/* Analytics is optional. */}
+  const viewedTitles=catalog.items.filter(i=>views.has(i.imdbCode)&&i.linksCount>0&&isLandingReady(i)&&(i.posterUrl||i.backdropUrl))
+    .sort((a,b)=>views.get(b.imdbCode)!-views.get(a.imdbCode)! || a.imdbCode.localeCompare(b.imdbCode)).slice(0,12);
+  const firstRows=new Set(viewedTitles.map(i=>i.imdbCode));
+  const weeklyTitles=weekly.items.filter(i=>!firstRows.has(i.imdbCode));
+  weeklyTitles.forEach(i=>firstRows.add(i.imdbCode));
+  const updatedTitles=recentlyUpdatedTitles(catalog.items,Date.now(),48).filter(i=>!firstRows.has(i.imdbCode)).slice(0,18);
   const discovery = rankDiscovery([...weeklyTitles, ...updatedTitles, ...trending.filter(item => item.popularity.current)].filter(isLandingReady), signals, 80);
   const trendMap = new Map(trending.map(item => [item.imdbCode, item.popularity]));
   // The lead frame is deliberately separate from personalised discovery: it
@@ -287,7 +295,10 @@ async function computeHomePageData(locale: Locale) {
     .map((id) => candidateRails.find((section) => section.id === id))
     .filter((section): section is HomeRailSection => Boolean(section));
   const remainingRails = rotateDaily(candidateRails.filter((section) => !railPriority.includes(section.id)));
-  const displayedTitles = new Set<string>();
+  const freshRailOrder=railPriority.slice(0,3);
+  const weight=(id:string)=>priorityRails.find(r=>r.id===id)?.items.slice(0,15).reduce((sum,i)=>sum+(views.get(i.imdbCode)??0),0)??0;
+  freshRailOrder.sort((a,b)=>weight(b)-weight(a));
+  const displayedTitles = new Set([...firstRows,...updatedTitles.map(i=>i.imdbCode)]);
   const landingRails = [...priorityRails, ...remainingRails]
     .map((section) => {
       const candidates = uniqueCards(section.items).filter(isLandingReady);
@@ -309,7 +320,7 @@ async function computeHomePageData(locale: Locale) {
     megaSections,
     wideItems,
     weeklyTitles,
-    weeklyBasis: weekly.basis,
+    weeklyBasis: weekly.basis, viewedTitles, freshRailOrder,
     updatedTitles,
   };
 }

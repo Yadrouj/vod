@@ -94,6 +94,19 @@ export class ProductAnalyticsStore {
       this.db.exec('COMMIT');this.pruned=day;
     } catch(error) {this.db.exec('ROLLBACK');throw error;}
   }
+  /** Aggregate public title page views only; no visitor/session data leaves the store. */
+  titleViews(now=Date.now()) {
+    const until=analyticsDay(now);
+    const rows=this.all(`WITH titles AS (SELECT views, CASE
+      WHEN path LIKE '/watch/%' THEN substr(path,8)
+      WHEN path LIKE '/tv/title/%' THEN substr(path,11)
+      WHEN path LIKE '/tv/watch/%' THEN substr(path,11)
+      WHEN substr(path,2) NOT LIKE '%/%' THEN substr(path,2)
+      END id FROM pages WHERE day BETWEEN ? AND ? AND views>0)
+      SELECT id,SUM(views) total FROM titles WHERE id IS NOT NULL AND (id GLOB 'tt[0-9]*' OR id LIKE '%-%')
+      GROUP BY id HAVING SUM(views)>=2 ORDER BY total DESC,id LIMIT 300`,dayOffset(until,-6),until);
+    return new Map(rows.map(r=>[String(r.id),num(r.total)]));
+  }
   snapshot(days=7,now=Date.now()) {
     days=[7,30,90].includes(days)?days:7;this.prune(now);
     const today=analyticsDay(now), since=dayOffset(today,1-days), prev=dayOffset(since,-days);

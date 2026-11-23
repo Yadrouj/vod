@@ -1,7 +1,7 @@
 import { aiSearch } from "./ai-search";
 import { normalizeSearchQuery, TtlLruCache } from "./runtime-cache";
 import type { VodCard } from "./types";
-import { loadVodIndex } from "./vod-index";
+import { loadVodSearchIndex } from "./vod-index";
 import { selectRankedSuggestions, type SearchKind } from "./vod-search-order";
 import { matchVodSearch } from "./vod-search-match";
 import type { SearchMatches } from "./typo-search";
@@ -32,7 +32,7 @@ let suggestionItems: VodCard[] | null = null;
 
 export async function searchSuggestions(query: string, limit = 8, kind: SearchKind = "all") {
   const normalized = normalizeSearchQuery(query);
-  const index = await loadVodIndex();
+  const index = await loadVodSearchIndex();
   if (suggestionItems !== index.items) {
     suggestionItems = index.items;
     suggestionCache.clear(); aiResultCache.clear();
@@ -68,7 +68,7 @@ export async function searchWithAi(query: string, limit = 10) {
   const cached = aiResultCache.get(cacheKey);
   if (cached) return { items: cached, cache: "HIT" as const };
 
-  const index = await loadVodIndex();
+  const index = await loadVodSearchIndex();
   const items = aiSearch(index.items, normalized, limit).map(({ item, score, reasons }) => ({
     item: {
       title: item.title,

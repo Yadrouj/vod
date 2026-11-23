@@ -156,21 +156,27 @@ export function resolveMusicSearch(index: MusicIndex, query: string, kind = "all
     cached = { documents };
     musicDocuments.set(index, cached);
   }
-  // Ordinary music landing requests do not need a spelling dictionary.
-  if (query.trim() && !cached.matcher) {
-    cached.matcher = new TypoSearchIndex(cached.documents.map(document => ({ item: document.track, text: document.text,
+  // A normal submitted search should not index alternative spellings for the
+  // entire library or build a Set containing every track on a category page.
+  const raw = query.trim(), key = searchText(raw.slice(0,160));
+  let docs = raw ? (key ? cached.documents.filter(doc => doc.text.includes(key)) : []) : cached.documents;
+  let result: Pick<SearchMatches<MusicTrack>,"corrections"|"matchedQuery"|"mode"> =
+    { corrections: [], matchedQuery: key, mode: docs.length ? "exact" : "none" };
+  if (raw && !docs.length && key.length >= 3) {
+    cached.matcher ??= new TypoSearchIndex(cached.documents.map(document => ({ item: document.track, text: document.text,
       names: [document.track.title, document.track.persianTitle ?? "", ...document.track.artists.flatMap(artist => [artist.name, artist.slug, ...(artist.aliases ?? [])])],
     })));
+    const search = cached.matcher.search(query);
+    const matches = new Set(search.items.map(track => track.id));
+    docs = matches.size ? cached.documents.filter(doc => matches.has(doc.track.id)) : [];
+    result = {corrections:search.corrections, matchedQuery:search.matchedQuery, mode:search.mode};
   }
-  const result: SearchMatches<MusicTrack> = cached.matcher?.search(query) ?? { items: cached.documents.map(document => document.track), corrections: [], matchedQuery: "", mode: "exact" };
-  const matches = new Set(result.items.map(track => track.id));
   const needle = searchText(result.matchedQuery);
   const buckets: MusicTrack[][] = [[], [], [], []];
-  for (const document of cached.documents) {
+  for (const document of docs) {
     const { track } = document;
     if (kind !== "all" && track.kind !== kind) continue;
     if (category && category !== "all" && ![track.category, ...(track.moods ?? [])].some((value) => value === category)) continue;
-    if (!matches.has(track.id)) continue;
     const rank = !needle || document.title === needle ? 0 : document.title.startsWith(needle) ? 1 : document.artists.startsWith(needle) ? 2 : 3;
     buckets[rank].push(track);
   }

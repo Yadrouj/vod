@@ -50,9 +50,15 @@ export class TypoSearchIndex<T> {
   private readonly compact = new Map<string, Set<string>>();
   private readonly compactLengths = new Map<number, Set<string>>();
   private readonly cache = new Map<string, SearchMatches<T>>();
+  private dictionaryReady = false;
 
   constructor(documents: Document<T>[]) {
-    this.documents = documents.map(document => {
+    this.documents = documents.map(d=>({...d,text:searchText(d.text)}));
+  }
+
+  private buildDictionary() {
+    if(this.dictionaryReady)return;
+    for(const document of this.documents){
       const names = document.names.filter(Boolean).map(name => {
         const key = searchText(name);
         if (key) this.names.set(key, this.names.get(key) ?? name.trim());
@@ -79,8 +85,9 @@ export class TypoSearchIndex<T> {
       }
       // The caller can include searchable metadata, but only catalog names can
       // become spelling corrections (never unrelated countries or genres).
-      return { item: document.item, text: searchText(document.text), names };
-    });
+      document.names=names;
+    }
+    this.dictionaryReady=true;
   }
 
   search(query: string): SearchMatches<T> {
@@ -110,6 +117,7 @@ export class TypoSearchIndex<T> {
     const tokens = key.split(" ");
     // Short fragments, IDs, numbers and huge inputs must not produce guesses.
     if (key.length < 3 || key.length > 80 || tokens.length > 8 || /^tt\d/i.test(key) || !/\p{L}/u.test(key)) return empty;
+    this.buildDictionary();
 
     // Multiword corrections are evaluated against real contiguous title
     // phrases. A frequent standalone word must never prune the correct phrase

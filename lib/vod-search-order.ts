@@ -61,8 +61,21 @@ export function compareImdbRank(a: RankedTitle, b: RankedTitle) {
 export function selectRankedSuggestions<T extends RankedTitle>(matches: T[], limit: number, kind: SearchKind = "all", query = "", signals: SearchRankingSignals = {}): T[] {
   const byId = new Map<string, T>();
   const compare = query ? compareSearchRank(query, signals) : compareImdbRank;
-  for (const item of [...matches].sort(compare)) if (!byId.has(item.imdbCode)) byId.set(item.imdbCode, item);
-  const unique = [...byId.values()];
   limit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 8;
-  return unique.filter((item) => kind === "all" || searchTitleKind(item.type) === kind).slice(0, limit);
+  if (!limit) return [];
+  for (const item of matches) {
+    const prior = byId.get(item.imdbCode);
+    if (!prior || compare(item, prior) < 0) byId.set(item.imdbCode, item);
+  }
+  // Examine every candidate without sorting thousands just to display eight.
+  const top:T[] = [];
+  for (const item of byId.values()) {
+    if (kind !== "all" && searchTitleKind(item.type) !== kind) continue;
+    if (top.length === limit && compare(item, top[limit-1]) >= 0) continue;
+    let lo=0, hi=top.length;
+    while(lo<hi){const mid=(lo+hi)>>>1;if(compare(item,top[mid])<0)hi=mid;else lo=mid+1;}
+    top.splice(lo,0,item);
+    if(top.length>limit)top.pop();
+  }
+  return top;
 }

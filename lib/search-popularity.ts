@@ -38,7 +38,15 @@ export async function recordSearchSelection(id: string, now = Date.now()) {
     await writeFile(temporary, JSON.stringify({ version: 1, days }), { mode: 0o600 }); await rename(temporary, file); cached = null;
   } finally { await lock.close(); await unlink(path.join(root, "write.lock")).catch(() => {}); await unlink(temporary).catch(() => {}); }
 }
-export async function loadSearchRankingSignals(): Promise<SearchRankingSignals & { revision: string }> {
+let signalsPromise:Promise<SearchRankingSignals & {revision:string}>|undefined, signalsExpiry=0;
+export function loadSearchRankingSignals(): Promise<SearchRankingSignals & { revision: string }> {
+  if(!signalsPromise||Date.now()>=signalsExpiry){
+    signalsExpiry=Date.now()+30000;
+    signalsPromise=readSignals().catch(error=>{signalsPromise=undefined;throw error;});
+  }
+  return signalsPromise;
+}
+async function readSignals() {
   const [counts, titles] = await Promise.all([readCounts().catch(() => ({ version: 1 as const, days: {} })), loadImdbTrending(200)]);
   const searches = searchCounts(counts);
   const trends = Object.fromEntries(titles.filter(item => item.popularity.current).map(item => [item.imdbCode, item.popularity.rank]));

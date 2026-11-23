@@ -27,6 +27,9 @@ type Suggestion = {
   isFresh?: boolean;
 };
 
+type SuggestResponse = { items?: Suggestion[]; artists?: Suggestion[]; corrections?: string[]; matchedQuery?: string };
+const recentSuggestions = new Map<string,{data:SuggestResponse;expires:number}>();
+
 export function SearchSuggest({
   name = "q",
   defaultValue = "",
@@ -63,7 +66,7 @@ export function SearchSuggest({
   const [query, setQuery] = useState(defaultValue);
   const [items, setItems] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(defaultValue.trim().length >= 2);
+  const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState("");
   const [corrections, setCorrections] = useState<string[]>([]);
   const [matchedQuery, setMatchedQuery] = useState("");
@@ -104,9 +107,24 @@ export function SearchSuggest({
       };
 
   useEffect(() => {
-    if (!searchable) return;
+    if (!menuOpen) return;
 
     const controller = new AbortController();
+    const key=JSON.stringify([query.trim(),endpoint,effectiveKind,includeMusic,maxItems,locale]);
+    function display(data: SuggestResponse, pending=false, reset=true) {
+      if(controller.signal.aborted) return;
+      setFailure(""); setCorrections(data.corrections ?? []); setMatchedQuery(data.matchedQuery ?? "");
+      setItems([...(data.artists ?? []), ...(data.items ?? [])]);
+      if(reset) setActiveIndex(-1);
+      setLoading(pending && !data.items?.length && !data.artists?.length);
+    }
+    const cached=recentSuggestions.get(key);
+    if(cached && cached.expires>Date.now()){ display(cached.data); return; }
+    function remember(data:SuggestResponse){
+      recentSuggestions.delete(key);
+      recentSuggestions.set(key,{data,expires:Date.now()+60_000});
+      if(recentSuggestions.size>64) recentSuggestions.delete(recentSuggestions.keys().next().value!);
+    }
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams({
         q: query.trim(),
@@ -119,21 +137,11 @@ export function SearchSuggest({
         params.set("sort", "title-imdb-year-v2");
       }
       if (endpoint.split("?")[0] === "/api/music/search") params.set("includeArtists", "1");
-      type SuggestResponse = { items?: Suggestion[]; artists?: Suggestion[]; corrections?: string[]; matchedQuery?: string };
       const request = (url: string) => fetch(url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]) }).then(res => {
           if (!res.ok) throw new Error(`Suggest ${res.status}`);
           return res.json() as Promise<SuggestResponse>;
       });
       const mainRequest = request(`${endpoint}${endpoint.includes("?") ? "&" : "?"}${params.toString()}`);
-      const show = (data: SuggestResponse, pending = false, resetSelection = true) => {
-          if (controller.signal.aborted) return;
-          setFailure("");
-          setCorrections(data.corrections ?? []); setMatchedQuery(data.matchedQuery ?? "");
-          setItems([...(data.artists ?? []), ...(data.items ?? [])]);
-          if (resetSelection) setActiveIndex(-1);
-          setLoading(pending && !(data.items?.length || data.artists?.length));
-          setOpen(true);
-      };
       const fail = (error: unknown) => {
           if (controller.signal.aborted) return;
           setFailure(error instanceof Error && /429|503/.test(error.message)
@@ -148,10 +156,12 @@ export function SearchSuggest({
         let cinema: SuggestResponse | null = null, music: SuggestResponse | null = null, settled = 0;
         const publish = (resetSelection = true) => {
           if (!cinema && !music) return;
-          show({ ...cinema, matchedQuery: cinema?.matchedQuery || music?.matchedQuery,
+          const merged = { ...cinema, matchedQuery: cinema?.matchedQuery || music?.matchedQuery,
             items: [...(cinema?.items ?? []).slice(0, 10), ...(music?.artists ?? []).slice(0, 1), ...(music?.items ?? []).slice(0, 4)],
             corrections: [...new Set([...(cinema?.corrections ?? []), ...(music?.corrections ?? [])])].slice(0, 5),
-          }, settled < 2, resetSelection);
+          };
+          display(merged, settled < 2, resetSelection);
+          if(cinema && music && !controller.signal.aborted) remember(merged);
         };
         // Film results never wait for a slower, optional music lookup.
         const cinemaRequest = mainRequest.then(data => { cinema = data; settled++; publish(); }, error => { settled++; publish(); throw error; });
@@ -161,15 +171,15 @@ export function SearchSuggest({
           if (results[0].status === "rejected" && results[1].status === "rejected") fail(results[0].reason);
         });
       } else {
-        void mainRequest.then(data => show(data)).catch(fail);
+        void mainRequest.then(data => {if(!controller.signal.aborted){remember(data);display(data);}}).catch(fail);
       }
-    }, 160);
+    }, 120);
 
     return () => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [cinemaSearch, endpoint, effectiveKind, includeMusic, locale, maxItems, query, searchable]);
+  }, [cinemaSearch, endpoint, effectiveKind, includeMusic, locale, maxItems, query, menuOpen]);
 
   useEffect(() => {
     if (activeIndex >= 0 && keyboardSelection.current) document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView({ block: "nearest" });

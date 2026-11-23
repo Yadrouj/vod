@@ -1,0 +1,9 @@
+.stage{min-height:55svh;display:grid;place-items:center}
+.loader{display:grid;justify-items:center;gap:14px;color:#ebcf76}
+.loader img{animation:breathe 1.6s ease-in-out infinite alternate}
+.track{width:76px;height:3px;background:#ffffff24;border-radius:6px;overflow:hidden}
+.track i{display:block;width:42%;height:100%;background:currentColor;border-radius:inherit;animation:glide 1s ease-in-out infinite alternate}
+@keyframes breathe{from{opacity:.62;transform:translateY(2px)}to{opacity:1;transform:translateY(-2px)}}
+@keyframes glide{from{transform:translateX(0)}to{transform:translateX(138%)}}
+.track{direction:ltr}
+@media(prefers-reduced-motion:reduce){.loader img,.track i{animation:none}.track i{margin:auto}}
