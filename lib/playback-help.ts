@@ -1,5 +1,6 @@
 import type { VodLink } from "./types";
 import { isDonyayeSource } from "./alternative-source-links.mjs";
+import {releaseKind} from './release-options';
 
 export function isDonyayeSerial(link?: Partial<VodLink>) {
   return isDonyayeSource(link);
@@ -65,6 +66,12 @@ export function recoverySources<T extends Partial<VodLink> & Pick<VodLink, "url"
 
 export function sourceHost(link: Pick<VodLink, "url">) {
   try { return new URL(link.url).hostname; } catch { return ""; }
+}
+/** Automatic recovery never changes episode or dubbing/subtitle preference. */
+export function nextPlaybackRecovery(active:VodLink,sources:VodLink[],failed:ReadonlySet<string>,code:number) {
+  return recoverySources(active,sources,{differentServerFirst:code!==3})
+    .filter(({link})=>!failed.has(link.url)&&releaseKind(link.group)===releaseKind(active.group))
+    .sort((a,b)=>playbackCodecRisk(a.link)-playbackCodecRisk(b.link))[0];
 }
 
 export function playbackFailureText(code: number, fa: boolean) {

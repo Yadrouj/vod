@@ -2,6 +2,7 @@ import type { VodLink } from "./types";
 import { isDonyayeSerial, playbackCodecRisk } from "./playback-help";
 import { sourceLinkExpiry, validAlternativeLink } from "./alternative-source-links.mjs";
 import { isVerifiedPublisherPreview } from "./publisher-previews.mjs";
+import { knownMissingPlaybackLink } from './playback-link-status';
 
 export type PlaybackLinkOptions = {
   isSeries?: boolean;
@@ -26,7 +27,7 @@ export function playableLinks(
   options: PlaybackLinkOptions = {},
 ): VodLink[] {
   const rawMediaLinks = (Array.isArray(links) ? links : [])
-    .filter((link) => !isTrailerLink(link) && !isNonPlayableAsset(link) && sourceLinkExpiry(link) > Date.now() + 60_000)
+    .filter((link) => !knownMissingPlaybackLink(link) && !isTrailerLink(link) && !isNonPlayableAsset(link) && sourceLinkExpiry(link) > Date.now() + 60_000)
     .map((link) => options.isSeries ? addParsedEpisodeIdentity(link, options.title) : link);
   const mediaLinks = options.isSeries
     ? mapGenericSeriesFilesToEpisodes(rawMediaLinks)
@@ -103,7 +104,7 @@ function roomPlaybackVersions(selected: VodLink[], links: VodLink[], options: Pl
   // usable by falling back to the native MP4 mirror instead of returning an
   // empty source list.
   const mirrors = (Array.isArray(links) ? links : [])
-    .filter((link) => !isTrailerLink(link) && !isNonPlayableAsset(link) && sourceLinkExpiry(link) > Date.now() + 60_000)
+    .filter((link) => !knownMissingPlaybackLink(link) && !isTrailerLink(link) && !isNonPlayableAsset(link) && sourceLinkExpiry(link) > Date.now() + 60_000)
     .map((link) => addParsedEpisodeIdentity(link, options.title))
     .filter(isBrowserPlayableVodLink);
   if (mirrors.length) return mirrors;

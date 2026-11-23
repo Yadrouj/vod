@@ -1,0 +1,21 @@
+.picker{display:grid;gap:20px;min-width:0;text-align:start}
+.picker fieldset{border:0;min-width:0;padding:0;margin:0}
+.picker legend{padding:0;margin-bottom:10px;color:#f2ebd9;font-size:14px;font-weight:650}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 13px;border:1px solid #ffffff25;border-radius:12px!important;background:#ffffff07;color:#ddd;font:inherit;font-size:13px;cursor:pointer}
+.chips button[aria-pressed=true]{background:#e8cf7a1c;border-color:#e8cf7a;color:#f6dfa0}
+.picker :is(button,input,a):focus-visible{outline:2px solid #e8cf7a;outline-offset:3px}
+.hint{font-size:12px!important;line-height:1.9;color:#aaa!important;margin:8px 0 0!important}
+.sources{display:grid;gap:9px;min-width:0}
+.source{min-width:0;border:1px solid #ffffff20;border-radius:14px!important;padding:12px;background:#ffffff04;display:grid;gap:9px}
+.source[data-selected=true]{border-color:#e8cf7a8c;background:#e8cf7a0b}
+.choose{display:flex;align-items:center;gap:11px;min-height:44px;cursor:pointer;min-width:0}
+.choose input{width:18px!important;height:18px!important;min-height:0!important;accent-color:#e8cf7a;flex:0 0 auto;margin:0}
+.choose>span{display:grid;gap:3px;min-width:0}
+.choose strong{font-size:14px;color:#f0eee7}.choose small{color:#aaa;overflow-wrap:anywhere;font-size:12px}
+.choose em{color:#e3bc92;font-size:12px;font-style:normal;line-height:1.8}
+.publisher{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;min-height:44px;text-decoration:none;font-size:12px;color:#dfce97;padding-inline-start:29px}
+.publisher bdi{overflow-wrap:anywhere;min-width:0;color:#bbb}.publisher svg{flex:0 0 auto}
+.noPage{color:#999;padding-inline-start:29px;font-size:12px;line-height:1.8}
+@media(max-width:450px){.chips button{flex:1 1 44%;font-size:12px;padding:10px 8px}.chips[dir=ltr] button{flex:0 1 auto;min-width:65px}.source{padding:10px}.publisher{padding-inline-start:0}.noPage{padding-inline-start:0}}
+@media(hover:hover){.chips button:hover,.source:has(.choose:hover){background:#ffffff0b}.publisher:hover{color:#fff}}

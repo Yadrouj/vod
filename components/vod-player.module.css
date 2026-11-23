@@ -56,10 +56,8 @@
 .editionCard{display:grid;gap:14px;width:100%;min-width:0}
 .editionCard h3,.editionCard p{margin:0}.editionCard p{color:#bbb}
 .editionCard :global(.player-series-choice-grid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.editionCard :global([data-player-editions]) label:last-child{grid-column:1/-1}
 .editionCard label span{font-size:.83rem;color:#dad9d2}
 .editionCard select{min-height:46px!important;font-size:1rem!important;color-scheme:dark}
-@media(max-width:450px){.editionCard :global([data-player-editions]){grid-template-columns:minmax(0,1fr)}}
 @media (max-width: 760px) and (orientation: portrait) {
   .player:global(.pro-player):not(:fullscreen) { --player-controls-reserve: calc(76px + env(safe-area-inset-bottom, 0px)); aspect-ratio: auto; height: auto; padding-bottom: var(--player-controls-reserve); }
   .player:not(:fullscreen) :global(video.player) { display: block; height: auto; aspect-ratio: 16 / 9; }

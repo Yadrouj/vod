@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { isDonyayeSerial, playbackFailureText, regionalPlaybackHint, sourceHost } from "@/lib/playback-help";
+import { isDonyayeSerial, playbackFailureText, regionalPlaybackHint } from "@/lib/playback-help";
 import type { VodLink } from "@/lib/types";
 import { downloadGateUrl } from "@/lib/download-gate";
 
-export function PlaybackHelp({ link, code, fa, itemId, onRetry, onChoose, alternatives = [], onAlternative }: { link: VodLink; code: number; fa: boolean; itemId?: string; onRetry: () => void; onChoose: () => void; alternatives?: { link: VodLink; index: number }[]; onAlternative?: (index: number) => void }) {
+export function PlaybackHelp({ link, code, fa, itemId, onRetry, onChoose }: { link: VodLink; code: number; fa: boolean; itemId?: string; onRetry: () => void; onChoose: () => void; alternatives?: { link: VodLink; index: number }[]; onAlternative?: (index: number) => void }) {
   const [connection, setConnection] = useState<{ ip: string | null; country: string | null } | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -25,9 +25,8 @@ export function PlaybackHelp({ link, code, fa, itemId, onRetry, onChoose, altern
     <p role="status" className={isDonyayeSerial(link) ? "playback-region-hint" : undefined}>{isDonyayeSerial(link) ? regionalPlaybackHint(fa) : playbackFailureText(code, fa)}</p>
     {isDonyayeSerial(link) && <p>{fa ? "اگر SoftSub یا HardSub باز نمی‌شود، نسخهٔ دوبله یا سرور دیگری را امتحان کنید. تغییر کیفیت روی همان سرور ممکن است مشکل اتصال را حل نکند." : "If SoftSub or HardSub fails, try a dubbed version or another server. Changing quality on the same server may not fix the connection."}</p>}
     <div className="playback-help-actions">
-      {onAlternative && alternatives.slice(0, 3).map(({ link: other, index }) => <button key={other.url} type="button" onClick={() => onAlternative(index)}>{other.quality} · {other.group} · {sourceHost(other)}</button>)}
       <button type="button" onClick={onRetry}>{fa ? "تلاش دوباره" : "Retry"}</button>
-      <button type="button" onClick={onChoose}>{fa ? "تغییر کیفیت / منبع" : "Change quality / source"}</button>
+      <button type="button" onClick={onChoose}>{fa ? "انتخاب دوبله، زیرنویس و منبع" : "Choose audio, subtitles & source"}</button>
       {itemId && <Link href={`/${itemId}#downloads`}>{fa ? "همه لینک‌های دانلود" : "All download links"}</Link>}
       <a href={downloadGateUrl({ url: link.url, title: link.label || (fa ? "فایل اصلی" : "Original file"), quality: link.quality ?? undefined })} target="_blank" rel="noreferrer">{fa ? "باز کردن فایل اصلی" : "Open original file"}</a>
       <button type="button" onClick={checkConnection} disabled={loading}>{loading ? fa ? "در حال بررسی…" : "Checking…" : fa ? "نمایش IP و کشور اتصال" : "Show connection IP & country"}</button>
