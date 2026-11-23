@@ -7,6 +7,7 @@
 .originalTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rating { flex: 0 0 auto; color: #f0d588; font: 11px/1.4 system-ui, sans-serif; border: 1px solid #ebcf762b; border-radius: 6px; padding: 3px 6px; }
 .rating b { font-variant-numeric: tabular-nums; }
+.mobileReturn{width:100%;min-height:52px;display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid #ffffff2a;border-radius:14px!important;background:#ffffff09;color:inherit;font:inherit;text-align:start}
 
 /* Standalone search (browse / mini app). Contained dialog search has its own
    layout; portal suggestions on desktop keep their existing anchored design. */

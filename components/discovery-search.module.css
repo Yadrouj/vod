@@ -1,5 +1,6 @@
 .trigger { flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50% !important; background: #ffffff0c; color: #fff; cursor: pointer; }
 .trigger:hover { background: #ffffff20; }
+.dialog{container-type:size}
 .trigger:focus-visible, .search button:focus-visible, .search a:focus-visible { outline: 2px solid var(--panel-accent, #ebcf76); outline-offset: -2px; }
 
 /* Keep the field, filters and footer in reach; only matches scroll, including
@@ -8,7 +9,7 @@
   display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: 10px;
 }
 .dialog > div, .search :global(.suggest-box) { overflow: hidden; }
-.search, .search form, .search[data-searching=true] :global(.suggest-box) { flex: 1; }
+.search, .search form, .search[data-searching=true] :global(.suggest-box) { flex: 1 1 0%; }
 .search :global(.suggest-box), .search :global(.suggest-box.is-open) {
   display: flex !important; position: relative !important; inset: auto !important; height: auto !important; width: 100% !important; padding: 0 !important; background: none !important; z-index: auto !important;
 }
@@ -20,10 +21,11 @@
 .search :global(.suggest-input-shell:focus-within) { border-color: var(--panel-accent); }
 .search :global(input.search), .search :global(.suggest-box.is-open input.search) {
   box-sizing: border-box; width: 100% !important; min-width: 0; height: 48px; min-height: 48px;
-  padding-inline: 42px 96px !important; border: 0 !important; border-radius: 0 !important;
+  padding-inline: 42px 52px !important; border: 0 !important; border-radius: 0 !important;
   background: transparent !important; box-shadow: none !important; outline: 0; font: inherit; font-size: 16px;
 }
 .search :global(.suggest-input-shell .suggest-voice) { inset-inline-end: 4px; width: 44px; height: 44px; }
+.search :global(.suggest-input-shell:has(.suggest-clear, .suggest-loading) input.search){padding-inline-end:96px!important}
 .search :global(.suggest-input-shell .suggest-clear), .search :global(.suggest-input-shell .suggest-loading) { inset-inline-end: 50px; }
 .categories { display: grid; flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .categories button, .examples button {
@@ -37,6 +39,9 @@
   position: static !important; width: 100% !important; max-height: none !important; margin: 0; border: 0; box-shadow: none; background: transparent; backdrop-filter: none;
 }
 .search :global(.suggest-menu-head) { flex: none; min-height: 28px; padding: 3px 4px; gap: 8px; }
+.search :global(.suggest-type-filters){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:0 0 auto;gap:6px;margin:0;padding:0}
+.search :global(.suggest-type-filters button){min-height:44px;padding:8px;border:1px solid #ffffff25;border-radius:12px!important;background:#ffffff05;color:inherit;font:inherit;font-size:13px}
+.search :global(.suggest-type-filters button[aria-pressed=true]){border-color:var(--panel-accent);color:var(--panel-accent);background:#ffffff0b}
 .search :global(.suggest-menu-order) { font-size: 11px; }
 .search :global(.suggest-box.is-open .suggest-results) { flex: 1; min-height: 0; max-height: none !important; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .search :global(.suggest-box.is-open .suggest-item) { min-height: 64px; padding: 6px 8px; gap: 10px; }
@@ -47,8 +52,11 @@
 .search :global([data-search-corrections]) { flex: none; padding: 4px; }
 .search :global([data-search-corrections] > div) { flex-wrap: nowrap; overflow-x: auto; }
 .search :global([data-search-corrections] button) { flex-shrink: 0; min-height: 44px; }
-.empty { overflow: auto; padding: 8px 0; color: #c8c9c3; font-size: 13px; }
-.examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.empty { flex:1 1 0%;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;padding:clamp(16px,5dvh,40px) 8px;color:#c8c9c3;font-size:13px;text-align:center;overscroll-behavior:contain; }
+.empty strong{font-size:18px;color:#f0eee7;line-height:1.8}
+.empty p{margin:0;max-width:34ch;line-height:1.9;color:#a8ada8;font-size:13px}
+.startIcon{flex:none;display:grid;place-items:center;width:52px;height:52px;border:1px solid #ffffff20;border-radius:17px;background:#ffffff05;color:var(--panel-accent)}
+.examples { display: flex;justify-content:center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .examples button { padding-inline: 14px; }
 .examples button:hover { border-color: var(--panel-accent); }
 
@@ -57,9 +65,22 @@
   .dialog > div { padding: 16px 20px; }
 }
 @media (max-width: 760px), (pointer: coarse) and (max-height: 600px) {
-  .dialog > header { padding: max(6px, env(safe-area-inset-top)) 12px 6px; gap: 8px; }
+  dialog.dialog{top:var(--panel-top,0px);left:var(--panel-left,0px);width:var(--panel-width,100vw);height:var(--panel-height,100dvh);max-height:none;max-width:none;margin:0;border-radius:0!important;border:0;box-sizing:border-box}
+  .dialog > header { padding: max(4px, env(safe-area-inset-top)) 12px 4px; gap: 8px; }
   .dialog > header h2 { font-size: 16px; }
   .dialog > header p, .search :global(.suggest-menu-order), .search :global([data-search-corrections] > p), .search :global([data-search-corrections] > div > span) { display: none; }
   .dialog > div { padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
   .search :global(.suggest-box) { gap: 6px; }
+  .dialog .search :global(.suggest-menu-head){display:none}
+  .dialog .search :global(.suggest-input-shell){min-height:56px}
+  .dialog .search :global(input.search){height:50px;min-height:50px}
+  .dialog .search :global(.suggest-results){padding:0}
+  .dialog .search :global(.suggest-item){min-height:66px}
+}
+@media(max-width:360px){.categories svg{display:none}.categories button{font-size:13px}}
+@media(max-height:430px){
+  .empty{padding:8px;gap:7px}.startIcon{display:none}.empty strong{font-size:15px}.empty p{font-size:12px}.examples button{min-height:40px}
+}
+@container(max-height:430px){
+  .empty{padding:8px;gap:7px}.startIcon{display:none}.empty strong{font-size:15px}.empty p{font-size:12px}.examples button{min-height:40px}
 }

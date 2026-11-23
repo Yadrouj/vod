@@ -20,8 +20,8 @@ test("mobile entry, compact dock and independent music search", {skip: !origin |
     assert.equal(targets.length,5); assert.ok(targets.every(height=>height>=44));
     await page.goto(origin+"/music?q=house",{waitUntil:"commit"});
     await page.locator('form[role="search"] input.search').first().waitFor();
-    await page.locator(".music-search-results-head").waitFor({timeout:90000});
-    assert.equal(await page.locator('details:has(summary:text("تغییر دسته‌بندی"))').getAttribute("open"),null);
+    await page.locator(".music-search-results-head:visible").waitFor({timeout:90000});
+    assert.equal(await page.locator('details:has(summary:text("تغییر دسته‌بندی")):visible').getAttribute("open"),null);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
   } finally {await browser.close();}
 });

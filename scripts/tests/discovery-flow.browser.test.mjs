@@ -83,9 +83,10 @@ test("a second navigation wins while a first one is pending; returning to a quer
       return r.continue();
     });
     await page.goto(origin+"/music",{waitUntil:"domcontentloaded"});
-    const input=page.locator("input.search").first();
+    await page.locator('input.search').first().click();
+    const input=page.locator('dialog[open] input.search');
     await input.fill("abba");await page.locator('[role="listbox"] [role="option"]').first().waitFor();
-    await input.press("Escape");await input.fill("");await input.fill("abba");
+    await input.press("Escape");await page.locator('input.search').first().click();await input.fill("");await input.fill("abba");
     await page.locator('[role="listbox"] [role="option"]').first().waitFor();
     // Allow the debounce interval to pass; no second network request is needed.
     await page.waitForTimeout(300);assert.equal(lookups,1);

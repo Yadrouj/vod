@@ -36,6 +36,7 @@ try {
     await page.goBack(); await page.waitForURL(origin + "/music");
     await page.waitForFunction(() => !document.documentElement.classList.contains("is-route-pending"));
     await page.route("**/api/music/search?**", route => route.fulfill({ status: 429, contentType: "application/json", headers: { "Retry-After": "5" }, body: '{"code":"RATE_LIMITED"}' }));
+    await page.locator("input.search").first().click();
     await page.locator("input.search").first().fill("ebi");
     await page.getByText("درخواست‌ها زیاد است؛ چند لحظه دیگر جستجو کنید.").waitFor();
     console.log(JSON.stringify({ width, clickFeedbackMs: Math.round(latency), routeCompleted: true, back: true, searchOverload: true }));

@@ -11,6 +11,9 @@ import type { SearchKind } from "@/lib/vod-search-order";
 import { VoiceSearch } from "./voice-search";
 import { SearchCorrections } from "./search-corrections";
 import styles from "./search-suggest.module.css";
+import surface from './discovery-search.module.css';
+import {ResponsiveDialog} from './responsive-dialog';
+import {SearchStart} from './search-start';
 
 type Suggestion = {
   href?: string;
@@ -66,6 +69,8 @@ export function SearchSuggest({
   const [query, setQuery] = useState(defaultValue);
   const [items, setItems] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
+  const [mobileExpanded,setMobileExpanded]=useState(false);
+  const originalForm=useRef<HTMLFormElement|null>(null);
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState("");
   const [corrections, setCorrections] = useState<string[]>([]);
@@ -83,9 +88,20 @@ export function SearchSuggest({
   const t = getDictionary(locale);
   const searchable = query.trim().length >= 2;
   const menuOpen = open && searchable;
+  const anchored=portal&&!mobileExpanded;
   const visibleItems = items.slice(0, maxItems);
   const onlyMusicMatches = includeMusic && visibleItems.length > 0 && visibleItems.every(item => item.type === "artist" || item.type === "Track" || item.type === "Music video");
   const [portalPosition, setPortalPosition] = useState<CSSProperties | null>(null);
+  useEffect(()=>{
+    if(contained||mobileExpanded)return;
+    const media=matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 600px)');
+    const expand=()=>{if(media.matches&&inputRef.current===document.activeElement){originalForm.current=inputRef.current?.form??null;setMobileExpanded(true);}};
+    media.addEventListener('change',expand);
+    // A tap can focus the server-rendered field before hydration attaches its
+    // onFocus handler. Honor that first tap once the component becomes ready.
+    queueMicrotask(expand);
+    return ()=>media.removeEventListener('change',expand);
+  },[contained,mobileExpanded]);
   const copy = locale === "fa"
     ? {
         close: "بستن جستجو",
@@ -187,6 +203,7 @@ export function SearchSuggest({
 
   useEffect(() => {
     function onClick(event: MouseEvent) {
+      if(contained||mobileExpanded)return;
       const target = event.target as Node;
       if (!boxRef.current?.contains(target) && !menuRef.current?.contains(target)) {
         setOpen(false);
@@ -194,16 +211,16 @@ export function SearchSuggest({
     }
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
-  }, []);
+  }, [contained,mobileExpanded]);
 
   useEffect(() => {
-    if (!menuOpen || portal || contained) return;
+    if (!menuOpen || anchored || contained || mobileExpanded) return;
     document.documentElement.classList.add("mobile-search-open");
     return () => document.documentElement.classList.remove("mobile-search-open");
-  }, [menuOpen, portal, contained]);
+  }, [menuOpen, anchored, contained, mobileExpanded]);
 
   useLayoutEffect(() => {
-    if (!menuOpen || portal || contained) return;
+    if (!menuOpen || anchored || contained || mobileExpanded) return;
     const viewport = window.visualViewport;
     const place = () => {
       const box = boxRef.current;
@@ -221,10 +238,10 @@ export function SearchSuggest({
       viewport?.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
     };
-  }, [menuOpen, portal, contained]);
+  }, [menuOpen, anchored, contained, mobileExpanded]);
 
   useLayoutEffect(() => {
-    if (!menuOpen || !portal) return;
+    if (!menuOpen || !anchored) return;
 
     const updatePosition = () => {
       const field = inputRef.current;
@@ -253,10 +270,10 @@ export function SearchSuggest({
       window.visualViewport?.removeEventListener("resize", updatePosition);
       observer.disconnect();
     };
-  }, [menuOpen, portal]);
+  }, [menuOpen, anchored]);
 
   useLayoutEffect(() => {
-    if (!menuOpen || !portal) return;
+    if (!menuOpen || !anchored) return;
 
     const bringSearchIntoView = () => {
       const field = inputRef.current;
@@ -277,12 +294,20 @@ export function SearchSuggest({
       window.cancelAnimationFrame(frame);
       window.clearTimeout(settledFrame);
     };
-  }, [menuOpen, portal]);
+  }, [menuOpen, anchored]);
 
   function closeSearch() {
+    if(mobileExpanded){setMobileExpanded(false);requestAnimationFrame(()=>boxRef.current?.focus({preventScroll:true}));}
     setOpen(false);
     setActiveIndex(-1);
     inputRef.current?.blur();
+  }
+  function activateInput() {
+    if(!contained&&!mobileExpanded&&matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 600px)').matches){
+      originalForm.current=inputRef.current?.form??null;
+      setMobileExpanded(true);
+    }
+    if(searchable)setOpen(true);
   }
 
   function clearSearch() {
@@ -305,7 +330,7 @@ export function SearchSuggest({
 
   function handleKeyboard(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape") {
-      if (contained) return;
+      if (contained || mobileExpanded) return;
       event.preventDefault();
       closeSearch();
       return;
@@ -341,9 +366,9 @@ export function SearchSuggest({
   const menu = menuOpen ? (
     <div
       ref={menuRef}
-      className={`suggest-menu ${portal ? "suggest-menu-portal" : ""}`}
+      className={`suggest-menu ${anchored ? "suggest-menu-portal" : ""}`}
       data-search-theme={cinemaSearch ? "cinema" : "music"}
-      style={portal ? portalPosition ?? undefined : undefined}
+      style={anchored ? portalPosition ?? undefined : undefined}
     >
       <div className="suggest-menu-head">
         <strong>{copy.heading}</strong>
@@ -351,7 +376,7 @@ export function SearchSuggest({
         {!loading && <span className="suggest-menu-count">{visibleItems.length}</span>}
       </div>
 
-      {cinemaSearch && fixedKind === undefined && <div className="suggest-type-filters" role="group" aria-label={locale === "fa" ? "نوع نتیجه" : "Result type"}>
+      {cinemaSearch && fixedKind === undefined && !mobileExpanded && <div className="suggest-type-filters" role="group" aria-label={locale === "fa" ? "نوع نتیجه" : "Result type"}>
         {(["all", "movie", "series"] as const).map((value) => <button key={value} type="button" aria-pressed={kind === value} onClick={() => {
           if (value === kind) return;
           setKind(value); setItems([]); setActiveIndex(-1); setLoading(true); inputRef.current?.focus();
@@ -409,8 +434,8 @@ export function SearchSuggest({
     </div>
   ) : null;
 
-  return (
-    <div ref={boxRef} className={`suggest-box ${menuOpen ? "is-open" : ""} ${!portal && !contained ? styles.mobileSearch : ""}`} data-search-portal={portal ? "true" : "false"}>
+  const field=(
+    <div ref={boxRef} tabIndex={-1} className={`suggest-box ${menuOpen ? "is-open" : ""} ${!portal && !contained && !mobileExpanded ? styles.mobileSearch : ""}`} data-search-portal={anchored ? "true" : "false"}>
       <div className="suggest-mobile-head">
         <div>
           <span className="label">{t.common.search}</span>
@@ -431,9 +456,8 @@ export function SearchSuggest({
           onChange={(event) => {
             updateQuery(event.target.value);
           }}
-          onFocus={() => {
-            if (searchable) setOpen(true);
-          }}
+          onFocus={activateInput}
+          onClick={activateInput}
           onKeyDown={handleKeyboard}
           placeholder={placeholder}
           aria-label={placeholder}
@@ -441,7 +465,7 @@ export function SearchSuggest({
           enterKeyHint="search"
           autoCapitalize="none"
           spellCheck={false}
-          autoFocus={contained}
+          autoFocus={contained||mobileExpanded}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={menuOpen}
@@ -459,8 +483,31 @@ export function SearchSuggest({
       </div>
 
       {filters}
-      {!portal && menu}
-      {portal && portalPosition && typeof document !== "undefined" ? createPortal(menu, document.body) : null}
+      {mobileExpanded&&cinemaSearch&&fixedKind===undefined&&<div className="suggest-type-filters" role="group" aria-label={locale==='fa'?'نوع نتیجه':'Result type'}>
+        {(['all','movie','series'] as const).map(value=><button key={value} type="button" aria-pressed={kind===value} onClick={()=>{setKind(value);setActiveIndex(-1);setItems([]);setLoading(searchable);inputRef.current?.focus();}}>{value==='all'?t.common.all:typeLabel(value,locale)}</button>)}
+      </div>}
+      {!anchored && menu}
+      {anchored && portalPosition && typeof document !== "undefined" ? createPortal(menu, document.body) : null}
     </div>
   );
+  if(!mobileExpanded)return field;
+  const fa=locale==='fa';
+  return <>
+    <div className="suggest-box"><input type="hidden" name={name} value={query}/><button type="button" className={styles.mobileReturn} onClick={()=>setMobileExpanded(true)}><Search size={19}/>{query||placeholder}</button></div>
+    <ResponsiveDialog className={surface.dialog} open onClose={closeSearch} initialFocus="input[role=combobox]" title={fa?(cinemaSearch?'جست‌وجوی فیلم و سریال':'جست‌وجوی موسیقی'):'Search'} closeLabel={copy.close} dir={fa?'rtl':'ltr'} theme={cinemaSearch?'cinema':'music'}>
+      <div className={surface.search} data-mobile-search data-searching={searchable}>
+        <form role="search" onSubmit={event=>{
+          event.preventDefault();event.stopPropagation();
+          const parent=originalForm.current;
+          let href=viewAllHref(query.trim());
+          if(parent){const url=new URL(parent.action,location.href),data=new FormData(parent);url.search='';for(const [key,value]of data)if(typeof value==='string')url.searchParams.append(key,value);url.searchParams.set(name,query.trim());href=url.pathname+url.search;}
+          if(cinemaSearch&&effectiveKind!=='all'){const url=new URL(href,location.href);url.searchParams.set('type',effectiveKind);href=url.pathname+url.search;}
+          router.push(href);onNavigate?.();closeSearch();
+        }}>
+          {field}
+          {!searchable&&<SearchStart fa={fa} music={!cinemaSearch} onSelect={value=>{updateQuery(value);inputRef.current?.focus();}}/>}
+        </form>
+      </div>
+    </ResponsiveDialog>
+  </>;
 }

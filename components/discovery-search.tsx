@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ResponsiveDialog } from "./responsive-dialog";
 import { SearchSuggest } from "./search-suggest";
+import {SearchStart} from './search-start';
 import type { Locale } from "@/lib/i18n";
 import styles from "./discovery-search.module.css";
 
@@ -41,8 +42,8 @@ export function DiscoverySearchDialog({ locale, onClose, initialCategory = "all"
   return <ResponsiveDialog className={styles.dialog} open onClose={onClose} initialFocus="input[role=combobox]" title={fa ? "جست‌وجوی سرونما" : "Search SarvNema"} description={fa ? "فیلم، سریال و موسیقی؛ املای دقیق هم لازم نیست." : "Films, series and music. Close spelling works too."} dir={fa ? "rtl" : "ltr"} closeLabel={fa ? "بستن جستجو" : "Close search"} theme={music ? "music" : "cinema"}>
     <div className={styles.search} data-discovery-search data-searching={query.trim().length >= 2}>
       <form role="search" action={music ? "/music" : "/browse"} onSubmit={event => { event.preventDefault(); router.push(browseHref); onClose(); }}>
-        <SearchSuggest key={`${category}:${exampleVersion}`} filters={categories} defaultValue={query} onQueryChange={setQuery} onNavigate={onClose} contained locale={locale} fixedKind={category === "movie" || category === "series" ? category : "all"} includeMusic={category === "all"} endpoint={music ? "/api/music/search" : "/api/suggest"} placeholder={fa ? (music ? "نام آهنگ یا خواننده…" : "اسمش رو اینجا بنویس…") : music ? "Song or artist…" : "Start typing a title…"} hrefForItem={music ? item => `/music/${item.imdbCode}` : undefined} viewAllHref={music ? q => `/music?q=${encodeURIComponent(q)}` : undefined} maxItems={16} />
-        {query.trim().length < 2 && <div className={styles.empty}><strong>{fa ? "برای شروع امتحان کن" : "Try a search"}</strong><div className={styles.examples}>{(music ? ["مهستی", "Shadmehr"] : ["ادیسه", "House", "Breaking Bad"]).map(value=><button type="button" key={value} dir="auto" onClick={()=>{setQuery(value);setExampleVersion(version=>version+1);}}>{value}</button>)}</div></div>}
+        <SearchSuggest key={`${category}:${exampleVersion}`} filters={categories} defaultValue={query} onQueryChange={setQuery} onNavigate={onClose} contained locale={locale} fixedKind={category === "movie" || category === "series" ? category : "all"} includeMusic={category === "all"} endpoint={music ? "/api/music/search" : "/api/suggest"} placeholder={fa ? (music ? "نام آهنگ یا خواننده…" : "نام فیلم، سریال یا خواننده…") : music ? "Song or artist…" : "Film, series or artist…"} hrefForItem={music ? item => `/music/${item.imdbCode}` : undefined} viewAllHref={music ? q => `/music?q=${encodeURIComponent(q)}` : undefined} maxItems={16} />
+        {query.trim().length < 2 && <SearchStart fa={fa} music={music} onSelect={value=>{setQuery(value);setExampleVersion(version=>version+1);}}/>}
       </form>
     </div>
   </ResponsiveDialog>;
