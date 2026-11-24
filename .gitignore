@@ -58,6 +58,10 @@ data/mcp/
 data/telegram-deliveries/
 data/telegram-channel/
 .media-cache/
+*.session
+*.session-journal
+__pycache__/
+*.pyc
 public/data/glorytoon-downloads.json
 public/data/glorytoon-downloads.json.*.tmp
 data/discovery/

@@ -13,6 +13,8 @@ npm-debug.log*
 data/telegram-deliveries/
 data/telegram-channel/
 .media-cache/
+*.session
+*.session-journal
 .deploy-backups/
 data/media-import-backups/
 data/mcp/

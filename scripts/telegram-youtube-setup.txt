@@ -1,0 +1,69 @@
+SarvNema Telegram archive worker - LOCAL FIRST
+
+Downloader: @wsavebot
+Destination: @yadroujarchive
+Default: ONE film, no automatic bulk run, no MinIO, no website changes.
+Only forward/distribute films you own or have permission to distribute.
+
+1. Create your own Telegram API application at https://my.telegram.org/apps
+   App title: SarvNema Archive; short name: sarvnemaarchive
+   Save api_id and api_hash privately. Do not send them in a chat.
+2. Double-click telegram-archive.cmd in the repository folder.
+   Enter API credentials, phone number, login code and 2FA password ONLY
+   in your own terminal. The API hash, login code and password are hidden.
+   If Telegram requires a proxy, provide a reachable local SOCKS5/HTTP proxy.
+   No automatic subscriptions, paid actions or button clicks are performed.
+3. Your private session/configuration and SQLite queue live under:
+   .media-cache/telegram-youtube/ (excluded from Git AND Docker contexts).
+   A session grants account access: keep the folder private and never upload it.
+   Do not run this service in the SarvNema web container.
+4. In a terminal opened in the repository folder, explicitly start ONE test:
+   .\telegram-archive.cmd run --execute --rights-confirmed
+   Without BOTH flags the service refuses to send or forward anything.
+   Stop with Ctrl+C. The durable queue is retained.
+5. Read status from another terminal:
+   .\telegram-archive.cmd status
+
+CORRELATION / REVIEW
+The worker reads only the configured downloader conversation. It accepts a
+full-length video automatically ONLY when its reply references the outgoing
+request, or its text/hidden hyperlink contains that exact YouTube video ID.
+Arrival order and similar names alone do NOT prove identity. Short videos or
+unmatched captions pause the queue for review. The one-hour threshold is a
+review rule for this film archive, not a claim every film is that long.
+
+When status shows review, compare that video in Telegram to the film requested.
+The output gives VIDEO_ID and CANDIDATE_MESSAGE_ID. Only after verifying it:
+  .\telegram-archive.cmd approve VIDEO_ID CANDIDATE_MESSAGE_ID --execute --rights-confirmed
+To skip an unsent/review/blocked item without sending anything:
+  .\telegram-archive.cmd skip VIDEO_ID
+Forward restrictions are respected; protected videos are NOT copied around them.
+Original attribution/captions are retained. No public promotional text is added.
+
+LATER: IMPORT THE WORKBOOK (no Telegram requests)
+  .\telegram-archive.cmd import-xlsx "C:\path\sarvnema-old-iranian-films-youtube.xlsx"
+Uses primary links from the first sheet, skips missing links, deduplicates video
+IDs, and never resets completed jobs. Alternative sources are not mass-requested.
+After verifying the first real transfer, an explicit run may process up to 50:
+  .\telegram-archive.cmd run --limit 50 --delay 120 --execute --rights-confirmed
+This is a finite batch, not an automatically installed background daemon.
+Honor the downloader's terms, quotas and Telegram rate limits. A FloodWait stops
+processing and displays the required wait; do not try to evade that limit.
+
+RECOVERY / UNKNOWN OUTCOMES
+A request/forward intent is journalled BEFORE writing to Telegram. If the
+connection dies at that boundary, the worker stops instead of risking duplicates.
+For an interrupted outgoing request, find its existing message ID in Telegram:
+  .\telegram-archive.cmd reconcile VIDEO_ID --request-id REQUEST_MESSAGE_ID
+For an interrupted forward that already reached the destination:
+  .\telegram-archive.cmd reconcile VIDEO_ID --channel-message-id CHANNEL_POST_ID
+These commands verify the exact outgoing URL or Telegram document identity and
+never send a replacement. If the outcome cannot be confirmed, leave the job
+blocked and inspect it; never edit its state to pending to force a blind retry.
+
+NOT YET TESTED LIVE
+Offline tests and a local sample video check are not a live account integration
+test. The bot's actual response format, account access, channel permissions,
+subscriptions and rate limits must be verified after YOUR local login.
+MinIO upload/streaming and automatic website publication are not implemented
+in this first channel-forwarding phase. Telegram post links are not CDN URLs.
