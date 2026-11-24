@@ -7,6 +7,7 @@ import { searchText, TypoSearchIndex } from "./typo-search";
 import { TtlLruCache } from "./runtime-cache";
 import { compareMusicPopularityYear, matchingMusicArtists } from "./music-search-ranking";
 import type { MusicArtist, MusicIndex, MusicTrack } from "./music-types";
+import regionalMusic from './data/regional-music-collections.json';
 
 const unzip=promisify(gunzip);
 export const suggestFile=path.resolve("public/data/music-suggest-v1.json.gz");
@@ -17,7 +18,7 @@ export async function musicSourceStamp() {
     try{const block=Buffer.alloc(4096),{size}=await f.stat();const {bytesRead}=await f.read(block,0,block.length,0);
       return size+":"+createHash("sha256").update(block.subarray(0,bytesRead)).digest("hex").slice(0,16);
     }finally{await f.close();}
-  }));return parts.join("|");
+  }));return [...parts, regionalMusic.observedAt].join("|");
 }
 export function projectMusic(index:Pick<MusicIndex,"tracks"|"artists">, stamp:string, normalize:(t:MusicTrack)=>MusicTrack=t=>t) {
   const tracks=index.tracks.map(normalize).sort((a,b)=>compareMusicPopularityYear(a,b)||Number(!!b.coverUrl)-Number(!!a.coverUrl)||a.title.localeCompare(b.title)).map(t=>{

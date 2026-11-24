@@ -1,6 +1,7 @@
 import type { MoodPlaylist } from "@/lib/mood-playlists";
 
 export const playlistKinds = {
+  regional: "آواهای محلی و انتخاب‌های ویژه",
   moods: "گلچین‌های حال‌وهوا",
   styles: "سبک‌ها",
   years: "سال انتشار",
@@ -9,6 +10,7 @@ export const playlistKinds = {
 };
 
 export function musicPlaylistKind(playlist: MoodPlaylist): keyof typeof playlistKinds {
+  if (playlist.selection === "regional-publisher") return "regional";
   if (playlist.selection === "curated-mood" || playlist.selection === "editorial-tags") return "moods";
   if (playlist.selection === "genre-tags") return "styles";
   if (playlist.selection === "published-year") return "years";
@@ -19,6 +21,12 @@ export function musicPlaylistKind(playlist: MoodPlaylist): keyof typeof playlist
 export function musicPlaylistGroups(playlists: MoodPlaylist[]) {
   const moods = playlists.filter(playlist => playlist.selection === "curated-mood");
   return [
+    {
+      id: "regional",
+      title: "آواهای محلی و کشف‌های تازه",
+      description: "لری، مازندرانی، کرمانجی و بختیاری؛ به‌علاوهٔ مجموعهٔ مستقل و برچسب‌دار هوش مصنوعی، همراه لینک ناشر.",
+      playlists: playlists.filter(playlist => playlist.selection === "regional-publisher").slice(0, 5),
+    },
     {
       id: "moods",
       title: "ایرانی؛ از جاده تا حال دل",

@@ -66,6 +66,7 @@
     "daily-release-bot": "node scripts/daily-release-bot.mjs",
     "daily-music-refresh": "node scripts/daily-music-refresh.mjs",
     "music-pulse-now": "node scripts/daily-music-refresh.mjs --recent-only",
+    "import-regional-music": "node scripts/import-regional-music.mjs",
     "maintenance-scheduler": "node scripts/maintenance-scheduler.mjs --daemon",
     "maintenance-now": "node scripts/maintenance-scheduler.mjs --force",
     "maintenance-full-now": "node scripts/maintenance-scheduler.mjs --force --full",

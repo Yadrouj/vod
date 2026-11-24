@@ -26,6 +26,7 @@ import { selectLibraryArrivals } from "@/lib/music-library-merge";
 import { mirroredImageUrl } from "@/lib/image-url";
 import {requestedMusic,selectedPublisherTracks,publisherMusicCollections} from '@/lib/musicdel-selections';
 import {FeaturedListening} from '@/components/featured-listening';
+import { createMusicLandingSelection } from '@/lib/music-landing-selection';
 
 const REMIX_CATEGORY = "\u0631\u06cc\u0645\u06cc\u06a9\u0633";
 const REMIX_DESCRIPTION = "\u0631\u06cc\u0645\u06cc\u06a9\u0633\u200c\u0647\u0627\u06cc \u0634\u0627\u062f\u060c \u067e\u0627\u062f\u06a9\u0633\u062a \u0648 \u0627\u0646\u062a\u062e\u0627\u0628\u200c\u0647\u0627\u06cc \u062a\u0627\u0632\u0647";
@@ -60,22 +61,6 @@ export default async function MusicPage({ searchParams }: Props) {
   }
   const [locale, index] = await Promise.all([getLocale(), loadMusicLandingIndex()]);
   const shelfTracks = index.tracks;
-  const libraryArrivals = selectLibraryArrivals(shelfTracks, MUSIC_SHELF_SIZE);
-  const recentTracks = selectMusicShelfTracks(shelfTracks.filter((track) => track.kind === "track"), MUSIC_SHELF_SIZE);
-  const recentVideos = selectMusicShelfTracks(shelfTracks.filter((track) => track.kind === "video"), MUSIC_SHELF_SIZE);
-  const classics = selectMusicShelfTracks(shelfTracks.filter((track) => track.category === "موسیقی قدیمی فارسی"), MUSIC_SHELF_SIZE);
-  const foreign = selectMusicShelfTracks(shelfTracks.filter((track) => track.category === "موسیقی خارجی"), MUSIC_SHELF_SIZE);
-  const remixes = selectMusicShelfTracks(shelfTracks.filter((track) => track.category === REMIX_CATEGORY), MUSIC_SHELF_SIZE);
-  const currentYear = new Date().getUTCFullYear();
-  const weeklyTracks = selectMusicShelfTracks(
-    shelfTracks.filter((track) => isMusicReleasedThisWeek(track)),
-    MUSIC_SHELF_SIZE,
-  );
-  const currentYearTracks = selectMusicShelfTracks(
-    shelfTracks.filter((track) => track.kind === "track" && trackPublishedYear(track) === currentYear),
-    MUSIC_SHELF_SIZE,
-  );
-  const topClassics = classics;
   const compactArchiveStats = "archiveStats" in index && isMusicArchiveStats(index.archiveStats) ? index.archiveStats : null;
   const archiveStats: MusicArchiveStats | undefined = compactArchiveStats ?? {
     tracks: index.tracks.filter((track) => track.kind === "track").length,
@@ -84,18 +69,15 @@ export default async function MusicPage({ searchParams }: Props) {
   };
   const featuredArtists = pickFeaturedArtists(index.artists, 12);
   const artistOfMoment = featuredArtists.find(artist => index.tracks.some(track => track.artists.some(ref => ref.slug === artist.slug))) ?? index.artists[0];
-  const artistTracks = artistOfMoment
-    ? selectMusicShelfTracks(index.tracks.filter((track) => track.artists.some((artist) => artist.slug === artistOfMoment.slug)), MUSIC_SHELF_SIZE)
-    : [];
-  // Music-video artwork is generally larger and more reliable than the tiny
-  // archive thumbnails, so it leads the visual hero while the shelves keep
-  // their chronological catalog order.
+  const selection = createMusicLandingSelection();
+  // One owner per recording across the whole landing, including the hero's
+  // slides and requested performances. Full category pages remain unfiltered.
+  const featuredTracks = selection.take(requestedMusic, requestedMusic.length);
   const iranianTracks = shelfTracks.filter(track=>track.kind==='track' && track.coverUrl && track.artists.some(artist=>/محسن یگانه|معین|هایده|مهستی|بهنام بانی|ابی|داریوش|شادمهر|رضا بهرام|شجریان|آرون افشار|سوسن|حمیرا|اشوان/.test(artist.name)));
-  const heroSourceTracks = [...requestedMusic, ...iranianTracks, ...weeklyTracks, ...recentTracks];
-  const heroSeen = new Set<string>();
-  const heroTracks: MusicHeroTrack[] = [...heroSourceTracks]
-    .filter(track => { if (heroSeen.has(track.id)) return false; heroSeen.add(track.id); return true; })
-    .slice(0, 8)
+  const heroTracks: MusicHeroTrack[] = selection.take([
+    ...selectMusicShelfTracks(iranianTracks, 24),
+    ...selectMusicShelfTracks(shelfTracks, 24),
+  ], 8)
     .map((track) => ({
       id: track.id,
       title: track.title,
@@ -104,6 +86,17 @@ export default async function MusicPage({ searchParams }: Props) {
       kind: track.kind,
       artists: track.artists.map((artist) => ({ name: artist.name })),
     }));
+  const publisherTracks = selection.take(selectedPublisherTracks, MUSIC_SHELF_SIZE, selectMusicShelfTracks);
+  const libraryArrivals = selection.take(shelfTracks.filter(track => track.sources.some(source =>
+    source.provider === 'melodify' || source.provider === 'sarvnema-hosted')), MUSIC_SHELF_SIZE, selectLibraryArrivals);
+  // Weekly, annual and latest releases used to repeat the same twelve songs.
+  // Keep a single fresh rail; date filters are still available via the links.
+  const recentTracks = selection.take(shelfTracks.filter(track => track.kind === 'track'), MUSIC_SHELF_SIZE, selectMusicShelfTracks);
+  const remixes = selection.take(shelfTracks.filter(track => track.category === REMIX_CATEGORY), MUSIC_SHELF_SIZE, selectMusicShelfTracks);
+  const classics = selection.take(shelfTracks.filter(track => track.category === 'موسیقی قدیمی فارسی'), MUSIC_SHELF_SIZE, selectMusicShelfTracks);
+  const artistTracks = selection.take(shelfTracks.filter(track => track.artists.some(artist => artist.slug === artistOfMoment?.slug)), MUSIC_SHELF_SIZE, selectMusicShelfTracks);
+  const recentVideos = selection.take(shelfTracks.filter(track => track.kind === 'video'), MUSIC_SHELF_SIZE, selectMusicShelfTracks);
+  const foreign = selection.take(shelfTracks.filter(track => track.category === 'موسیقی خارجی'), MUSIC_SHELF_SIZE, selectMusicShelfTracks);
   const discovery = [
     { href: "/music?added=library", label: "تازه‌های آرشیو", description: "آهنگ‌های اضافه‌شده با دسته‌بندی‌های واقعی", coverUrl: libraryArrivals[0]?.coverUrl ?? null },
     { href: `/music?category=${encodeURIComponent(REMIX_CATEGORY)}`, label: REMIX_CATEGORY, description: REMIX_DESCRIPTION, coverUrl: remixes[0]?.coverUrl ?? null },
@@ -125,11 +118,11 @@ export default async function MusicPage({ searchParams }: Props) {
       </section>
 
       <section className="wrap music-content music-landing-content">
-        <FeaturedListening tracks={requestedMusic}/>
+        <FeaturedListening tracks={featuredTracks}/>
         <DiscoveryUpdateStrip music title="تازه بشنو، راحت‌تر کشف کن"
           description="موسیقی را با حال‌وهوا یا خواننده انتخاب کن." updatedAt={index.updatedAt}
           links={[{ href: "/music?added=library", label: "تازه‌های آرشیو" }, { href: "/music/collections", label: "پلی‌لیست‌ها" }, { href: `/music?category=${encodeURIComponent("موسیقی خارجی")}`, label: "موسیقی خارجی" }, { href: "/music/artists", label: "هنرمندان" }]} />
-            <MusicShelf eyebrow="از لینک‌های عمومی ناشر · تازه‌اضافه‌شده به سرونما" title="تازه‌های ترکی و ریمیکس" tracks={selectedPublisherTracks.filter(t=>!requestedMusic.some(x=>x.id===t.id))} viewAll={'/music/collections/'+publisherMusicCollections[0].id} />
+            <MusicShelf eyebrow="از لینک‌های عمومی ناشر · تازه‌اضافه‌شده به سرونما" title="تازه‌های ترکی و ریمیکس" tracks={publisherTracks} viewAll={'/music/collections/'+publisherMusicCollections[0].id} />
             <Suspense fallback={null}><OptionalMoods/></Suspense>
             <MusicShelf eyebrow="اضافه‌شده به سرونما · دسته‌بندی با تگ‌ها" title="تازه‌های آرشیو" tracks={libraryArrivals} viewAll="/music?added=library" />
             <PublicPartyRooms mode="listen" locale={locale} />
@@ -145,11 +138,9 @@ export default async function MusicPage({ searchParams }: Props) {
               ))}
             </nav>
             <MusicPlaylistLeaderboard />
-            {weeklyTracks.length > 0 && <MusicShelf eyebrow="همین هفته" title="تازه‌های این هفته" tracks={weeklyTracks} viewAll="/music?fresh=week" />}
-            {currentYearTracks.length > 0 && <MusicShelf eyebrow={`${currentYear} • تازه رسیده`} title={`انتشارهای ${currentYear}`} tracks={currentYearTracks} viewAll={`/music?year=${currentYear}`} />}
+            <MusicShelf eyebrow="تازه‌اضافه‌شده به سرونما" title="تازه‌های موسیقی؛ هر بار یک کشف" tracks={recentTracks} viewAll="/music?kind=track" />
             {remixes.length > 0 && <MusicShelf eyebrow={REMIX_CATEGORY} title={REMIX_CATEGORY} tracks={remixes} viewAll={`/music?category=${encodeURIComponent(REMIX_CATEGORY)}`} />}
-            <MusicShelf eyebrow="تازه از آرشیو" title="جدیدترین آهنگ‌ها" tracks={recentTracks} viewAll="/music?kind=track" />
-            {topClassics.length > 0 && <MusicShelf eyebrow="آرشیو خاطره‌ها" title="موسیقی قدیمی فارسی" tracks={topClassics} viewAll={`/music?category=${encodeURIComponent("موسیقی قدیمی فارسی")}`} />}
+            {classics.length > 0 && <MusicShelf eyebrow="آرشیو خاطره‌ها" title="موسیقی قدیمی فارسی" tracks={classics} viewAll={`/music?category=${encodeURIComponent("موسیقی قدیمی فارسی")}`} />}
             {artistOfMoment && <MusicShelf eyebrow="انتخاب امروز" title={`گلچین ${artistOfMoment.name}`} tracks={artistTracks} viewAll={`/music/artists/${encodeURIComponent(artistOfMoment.slug)}`} />}
             {recentVideos.length > 0 && <MusicShelf eyebrow="تصویر و صدا" title="موزیک‌ویدیوهای تازه" tracks={recentVideos} viewAll="/music?kind=video" />}
             {foreign.length > 0 && <MusicShelf eyebrow="برای کشف بیشتر" title="موسیقی خارجی" tracks={foreign} viewAll="/music?q=موسیقی%20خارجی" />}

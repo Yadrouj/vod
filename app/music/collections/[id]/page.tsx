@@ -31,7 +31,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
   return <main className={`shell ${styles.page}`} dir="rtl"><div className="wrap"><Link href="/music/collections">← همهٔ مجموعه‌ها</Link><h1>{playlist.title}</h1><p>{playlist.description}</p>
     {(playlist.publisher || playlist.artistSlug) && <nav className={styles.tools} aria-label="خواننده و ناشر مجموعه">
       {playlist.artistSlug && <Link href={`/music/artists/${encodeURIComponent(playlist.artistSlug)}`}>همهٔ آثار این خواننده</Link>}
-      {playlist.publisher && <a href={playlist.publisher.url} target="_blank" rel="noreferrer">لینک ناشر: {playlist.publisher.name} ↗</a>}
+      {(playlist.publishers ?? (playlist.publisher ? [playlist.publisher] : [])).map(publisher => <a key={publisher.url} href={publisher.url} target="_blank" rel="noreferrer">لینک ناشر: {publisher.name} ↗</a>)}
     </nav>}
     <MusicArtistPlaylist artistName={playlist.title} tracks={tracks.slice((page - 1) * 80, page * 80)} />{pageCount > 1 && <nav className={styles.tools} aria-label="صفحه‌بندی پلی‌لیست">
     {page > 1 && <Link href={pageHref(page - 1)}>← قبلی</Link>}
