@@ -36,7 +36,7 @@ import { LandingEntry } from "@/components/landing-entry";
 import { loadImdbTrending, loadHeroArtwork } from "@/lib/imdb-trending";
 import { rankDiscovery } from "@/lib/discovery-ranking";
 import { loadAudienceSignals } from "@/lib/discovery-feedback";
-import { heroBackdropUrl, isHeroReady } from "@/lib/hero-art";
+import { selectLandingFilmHero } from "@/lib/landing-film-hero";
 import type { VodCard, VodHomeSection } from "@/lib/types";
 
 type HomeRailSection = VodHomeSection & {
@@ -193,20 +193,10 @@ async function computeHomePageData(locale: Locale) {
   weeklyTitles.forEach(i=>firstRows.add(i.imdbCode));
   const updatedTitles=recentlyUpdatedTitles(catalog.items,Date.now(),48).filter(i=>!firstRows.has(i.imdbCode)).slice(0,18);
   const discovery = rankDiscovery([...weeklyTitles, ...updatedTitles, ...trending.filter(item => item.popularity.current)].filter(isLandingReady), signals, 80);
-  const trendMap = new Map(trending.map(item => [item.imdbCode, item.popularity]));
-  // The lead frame is deliberately separate from personalised discovery: it
-  // follows the rank order in IMDb's MOVIEmeter and TVmeter charts. This keeps
-  // an all-time high rating from displacing what people are actually watching.
-  const heroPool = trending.filter(item => item.popularity.current && isLandingReady(item) && isHeroReady(item));
-  // Even during an IMDb outage the full-width desktop hero must not silently
-  // revert to soft posters. Verified artwork does not imply a current chart rank.
-  const fallbackHero = uniqueCards([
-    ...weeklyTitles, ...updatedTitles,
-    ...rankDiscovery(index.items.filter(item => isLandingReady(item) && artwork[item.imdbCode]), signals, 8),
-  ]).filter(item => isLandingReady(item) && artwork[item.imdbCode])
-    .map(item => ({ ...item, heroArt: artwork[item.imdbCode] }));
-  const heroBanners = takeFreshHeroVisual(heroPool.length ? heroPool : fallbackHero, seen, 8)
-    .map(item => ({ ...item, popularity: trendMap.get(item.imdbCode) }));
+  const heroBanners = selectLandingFilmHero(trending, uniqueCards([
+    ...rankDiscovery(catalog.items.filter(item => item.type === 'movie' && artwork[item.imdbCode]), signals, 24),
+    ...catalog.items,
+  ]), artwork);
   heroBanners.forEach((item) => seen.add(item.imdbCode));
   const midBanners = takeFreshVisual([
     ...(index.sections.find((section) => section.id === "latest-animation")?.items ?? []).slice(0, 5),
@@ -345,20 +335,6 @@ function takeFreshVisual(items: VodCard[], seen: Set<string>, limit: number) {
     seen.add(item.imdbCode);
     images.add(image);
     fresh.push(item);
-    if (fresh.length >= limit) break;
-  }
-  return fresh;
-}
-
-function takeFreshHeroVisual(items: VodCard[], seen: Set<string>, limit: number) {
-  const images = new Set<string>();
-  const fresh: VodCard[] = [];
-  for (const item of uniqueCards(items)) {
-    const image = heroBackdropUrl(item);
-    if (!isLandingReady(item) || !image || seen.has(item.imdbCode) || images.has(image)) continue;
-    seen.add(item.imdbCode);
-    images.add(image);
-    fresh.push({ ...item, backdropUrl: image });
     if (fresh.length >= limit) break;
   }
   return fresh;

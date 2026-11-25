@@ -1,0 +1,25 @@
+{
+  "note": "IMDb MOVIEmeter excerpts reviewed on 2026-11-25 from the canonical chart's search-index copy, crawled three days earlier. This is not a direct/live chart. Ranks are retained, not renumbered after catalog matching. Titles without a matching catalog page are omitted by the importer.",
+  "reviewedAt": "2026-11-25",
+  "sourceUrl": "https://www.imdb.com/chart/moviemeter/",
+  "evidenceUrl": "https://www.imdb.com/chart/moviemeter",
+  "observedAt": "2026-11-22T00:00:00Z",
+  "observationPrecision": "day",
+  "capture": "search-cache",
+  "entries": [
+    { "rank": 1, "title": "You Can See Everything", "year": 2026 },
+    { "rank": 2, "title": "Ebenezer", "year": 2026 },
+    { "rank": 3, "title": "Ramayana", "year": 2026 },
+    { "rank": 4, "title": "The Odyssey", "year": 2026 },
+    { "rank": 5, "title": "The End of Oak Street", "year": 2026 },
+    { "rank": 6, "title": "Heartland", "year": 2026 },
+    { "rank": 7, "title": "Heart of the Beast", "year": 2026 },
+    { "rank": 8, "title": "Wild Horse Nine", "year": 2026 },
+    { "rank": 9, "title": "Godzilla Minus Zero", "year": 2026 },
+    { "rank": 10, "title": "Resident Evil", "year": 2026, "catalogId": "familymovie-1d54809b31d464fb" },
+    { "rank": 12, "title": "Wildwood", "year": 2026 },
+    { "rank": 15, "title": "I Play Rocky", "year": 2026 },
+    { "rank": 17, "title": "Clayface", "year": 2026 },
+    { "rank": 24, "title": "Spider-Man: Brand New Day", "year": 2026 }
+  ]
+}

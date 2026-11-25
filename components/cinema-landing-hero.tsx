@@ -36,7 +36,7 @@ export function FilmLandingHero({ items, locale }: { items: (VodCard & { popular
   const displayTitle = localizedTitle(item, locale);
   const trend = item.popularity;
   const comingSoon = isAwaitingTitleLinks(item);
-  return <section className={styles.hero} data-cinema-hero dir={fa ? "rtl" : "ltr"} aria-roledescription="carousel" aria-label={fa ? "پیشنهادهای فیلم و سریال" : "Featured films and series"}
+  return <section className={styles.hero} data-cinema-hero data-featured-count={total} dir={fa ? "rtl" : "ltr"} aria-roledescription="carousel" aria-label={fa ? "فیلم‌های منتخب" : "Featured films"}
     onMouseEnter={() => setEngaged(true)} onMouseLeave={() => setEngaged(false)}
     onFocusCapture={() => setEngaged(true)} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) setEngaged(false); }}
     onTouchStart={e => { touch.current = e.touches[0].clientX; }} onTouchEnd={e => {

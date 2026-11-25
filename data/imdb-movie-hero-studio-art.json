@@ -1,0 +1,25 @@
+{
+  "note": "Image URLs observed on each film's official studio site on 2026-11-25. Local importer checks native landscape dimensions and fully decodes the image; no upscaling or invented image paths.",
+  "items": [
+    {
+      "id": "tt33764258",
+      "sourceUrl": "https://www.odysseymovie.com/",
+      "imageUrl": "https://dx35vtwkllhj9.cloudfront.net/universalstudios/the-odyssey/images/bg.jpg"
+    },
+    {
+      "id": "tt27165187",
+      "sourceUrl": "https://www.endofoakstreet.com/",
+      "imageUrl": "https://www.endofoakstreet.com/images/bg.jpg"
+    },
+    {
+      "id": "familymovie-1d54809b31d464fb",
+      "sourceUrl": "https://www.sonypictures.co.uk/movies/resident-evil",
+      "imageUrl": "https://www.sonypictures.co.uk/sites/unitedkingdom/files/2026-04/DF-04586_04548_r2_11zon.jpg"
+    },
+    {
+      "id": "tt22084616",
+      "sourceUrl": "https://www.sonypictures.co.uk/movies/spider-man-brand-new-day",
+      "imageUrl": "https://www.sonypictures.co.uk/sites/unitedkingdom/files/2026-03/V1-0002_bnd_itlrA_t_4k_rec709_full_2000x838_thumbnail.jpg"
+    }
+  ]
+}
