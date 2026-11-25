@@ -22,6 +22,8 @@ import styles from "./vod-player.module.css";
 import { compatibleMediaIndex } from "@/lib/media-compatibility";
 import { mediaDeliveryRoutes } from "@/lib/media-delivery";
 import { useMediaWarmup } from './use-media-warmup';
+import { useVideoFrameGuard } from './use-video-frame-guard';
+import { playbackFailureText } from '@/lib/playback-help';
 import { mirroredImageUrl } from "@/lib/image-url";
 
 export function VodPlayer({
@@ -86,6 +88,7 @@ export function VodPlayer({
   const deliveryIndex = delivery.url === active?.url ? delivery.index : 0;
   const playbackUrl = deliveryRoutes[deliveryIndex] ?? active?.url;
   const mediaKey = `${sourceReady ? playbackUrl : "awaiting-source"}:${sourceRevision}`;
+  useVideoFrameGuard(videoRef,sourceReady?mediaKey:undefined,(video,detail)=>sourceFailure(video,3,detail));
   useMediaWarmup(videoRef, sourceReady ? mediaKey : undefined);
   const recoveries=useMemo(()=>active&&(mediaError||isDonyayeSerial(active))?recoverySources(active,playableSources,{differentServerFirst:mediaError>0&&mediaError!==3}):[],[active,playableSources,mediaError]);
   const nextRecovery=recoveries.find(({link})=>!failedSourceUrls.has(link.url));
@@ -141,7 +144,11 @@ export function VodPlayer({
         const preferred = preferredPlaybackIndex(playableSources, initialSource, latest);
         const match = compatibleMediaIndex(playableSources, preferred, videoRef.current, navigator.userAgent);
         if (match >= 0) {
-          if (latest && playableSources[match].url !== latest && !initialSource) {
+          const previousSource = playableSources[preferred];
+          const previousProgress = previousSource ? saved[previousSource.url] ?? saved[previousSource.sourceOriginalUrl ?? ''] : undefined;
+          if (match !== preferred && previousProgress) {
+            pendingSeekRef.current = typeof previousProgress === 'number' ? previousProgress : previousProgress.time;
+          } else if (latest && playableSources[match].url !== latest && !initialSource) {
             const entry = saved[latest];
             pendingSeekRef.current = typeof entry === "number" ? entry : entry?.time ?? null;
           }
@@ -271,7 +278,7 @@ export function VodPlayer({
     handledSourceFailure.current=video;
     const failed=new Set(failedSourceUrls).add(active.url);
     setFailedSourceUrls(failed);
-    const next=nextPlaybackRecovery(active,playableSources,failed,code);
+    const next=nextPlaybackRecovery(active,playableSources,failed,code,video);
     const wantedPlayback=pendingPlayRef.current||playAfterSourceReadyRef.current||!video.paused;
     if(!selectionOpen&&automaticSwitches.current<2&&next&&(wantedPlayback||!video.duration)){
       automaticSwitches.current++;
@@ -279,15 +286,21 @@ export function VodPlayer({
       setMessage(locale==='fa'?'این نسخه باز نشد؛ نسخهٔ دیگری از همین قسمت را امتحان می‌کنیم.':'This version failed. Trying another source for the same episode.');
       return;
     }
+    video.pause();
     pendingPlayRef.current=false;playAfterSourceReadyRef.current=false;
     setBuffering(false);setPaused(true);setMediaError(code);setMediaErrorDetail(detail);
-    setMessage(isDonyayeSerial(active)?regionalPlaybackHint(locale==='fa'):t.player.sourceError);
+    setMessage(code===3?playbackFailureText(code,locale==='fa'):isDonyayeSerial(active)?regionalPlaybackHint(locale==='fa'):t.player.sourceError);
   }
 
   function changeSource(value: string, automatic=false) {
     if(!automatic)automaticSwitches.current=0;
-    const nextIndex = Number(value);
-    if (nextIndex === activeIndex) { if (mediaError) retrySource(); return; }
+    const requestedIndex = Number(value);
+    const nextIndex = automatic ? requestedIndex : compatibleMediaIndex(playableSources,requestedIndex,videoRef.current,navigator.userAgent);
+    if (nextIndex === activeIndex) {
+      if (mediaError) retrySource();
+      else if (requestedIndex !== nextIndex && videoRef.current) attemptPlay(videoRef.current);
+      return;
+    }
     const next = playableSources[nextIndex];
     if (!next) return;
     setDelivery({ url: next.url, index: 0 });
@@ -347,7 +360,7 @@ export function VodPlayer({
 
   return (
     <div className="player-shell">
-      {isDonyayeSerial(active) && <aside className="source-region-notice" dir={locale === "fa" ? "rtl" : "ltr"}><strong>{locale === "fa" ? "برای پخش از دنیای سریال، VPN را خاموش کن" : "Donyaye Serial: turn off your VPN in Iran"}</strong><p>{regionalPlaybackHint(locale === "fa")}</p><button type="button" onClick={openEpisodes}>{locale==='fa'?'انتخاب دوبله، زیرنویس و منبع دیگر':'Choose audio, subtitles & source'}</button></aside>}
+{mediaError !== 3 && isDonyayeSerial(active) && <aside className="source-region-notice" dir={locale === "fa" ? "rtl" : "ltr"}><strong>{locale === "fa" ? "برای پخش از دنیای سریال، VPN را خاموش کن" : "Donyaye Serial: turn off your VPN in Iran"}</strong><p>{regionalPlaybackHint(locale === "fa")}</p><button type="button" onClick={openEpisodes}>{locale==='fa'?'انتخاب دوبله، زیرنویس و منبع دیگر':'Choose audio, subtitles & source'}</button></aside>}
       <div
         ref={playerFrameRef}
         className={`${styles.player} pro-player ${paused ? "is-paused" : "is-playing"} ${controlsShowing ? "is-controls-visible" : "is-controls-hidden"}`}

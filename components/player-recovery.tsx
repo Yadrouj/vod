@@ -22,7 +22,7 @@ export function PlayerRecovery({ fa, regional, onRetry, onNext, onChoose, nextLa
     aria-label={fa ? "بازیابی پخش" : "Playback recovery"}>
     <div className={styles.content}>
       <strong role="status">{fa ? "این منبع پخش نشد؛ دوباره امتحان کنیم؟" : "This source did not play. Try again?"}</strong>
-      <p>{regional
+      <p>{regional && code !== 3
         ? fa ? "داخل ایران هستی؟ VPN را خاموش کن یا منبع دیگری را امتحان کن." : "In Iran? Turn off your VPN, or try another source."
         : playbackFailureText(code, fa)}</p>
       {sourceLabel && <small className={styles.source} dir="auto">{sourceLabel}</small>}

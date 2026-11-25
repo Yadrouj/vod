@@ -1,6 +1,7 @@
 import type { VodLink } from "./types";
 import { isDonyayeSource } from "./alternative-source-links.mjs";
-import {releaseKind} from './release-options';
+import {videoCodecHint,sameVideoEdition,unsupportedVideoCodec} from './video-codec';
+import {qualityScore} from './release-options';
 
 export function isDonyayeSerial(link?: Partial<VodLink>) {
   return isDonyayeSource(link);
@@ -68,13 +69,19 @@ export function sourceHost(link: Pick<VodLink, "url">) {
   try { return new URL(link.url).hostname; } catch { return ""; }
 }
 /** Automatic recovery never changes episode or dubbing/subtitle preference. */
-export function nextPlaybackRecovery(active:VodLink,sources:VodLink[],failed:ReadonlySet<string>,code:number) {
+export function nextPlaybackRecovery(active:VodLink,sources:VodLink[],failed:ReadonlySet<string>,code:number,probe:Pick<HTMLMediaElement,'canPlayType'>|null=null) {
   return recoverySources(active,sources,{differentServerFirst:code!==3})
-    .filter(({link})=>!failed.has(link.url)&&releaseKind(link.group)===releaseKind(active.group))
-    .sort((a,b)=>playbackCodecRisk(a.link)-playbackCodecRisk(b.link))[0];
+    .filter(({link})=>!failed.has(link.url)&&sameVideoEdition(link,active)&&!unsupportedVideoCodec(link,probe)
+      && !(code===3&&videoCodecHint(active).penalty>0&&videoCodecHint(link).penalty>=videoCodecHint(active).penalty))
+    .sort((a,b)=>videoCodecHint(a.link).penalty-videoCodecHint(b.link).penalty
+      || playbackCodecRisk(a.link)-playbackCodecRisk(b.link)
+      || (code===3?Math.abs(qualityScore(a.link.quality)-qualityScore(active.quality))-Math.abs(qualityScore(b.link.quality)-qualityScore(active.quality)):0))[0];
 }
 
 export function playbackFailureText(code: number, fa: boolean) {
+  if (code === 3) return fa
+    ? "تصویر این نسخه روی این دستگاه رمزگشایی نشد. نسخهٔ H.264 / AVC همین قسمت را انتخاب کن؛ ۱۰۸۰ در صورت موجود بودن، وگرنه ۷۲۰. لینک فایل اصلی برای دانلود باقی است."
+    : "Video decoding failed on this device. Choose an H.264 / AVC version of the same episode: 1080p if available, otherwise 720p. The original file remains available for download.";
   if (code === 3 || code === 4) return fa
     ? "مرورگر نتوانست این نسخه را باز کند. ممکن است کُدک فایل پشتیبانی نشود یا منبع در دسترس نباشد؛ کیفیت یا منبع دیگری را امتحان کنید."
     : "This version could not be opened. Its codec may be unsupported or its source unavailable. Try another quality or source.";

@@ -1,4 +1,5 @@
-type Source = { url: string; season?: number | null; episode?: number | null };
+import { compatibleCodecAlternative, sameVideoEdition, unsupportedVideoCodec } from './video-codec';
+type Source = { url: string; season?: number | null; episode?: number | null; group?: string; label?: string; quality?: string | null };
 type MediaProbe = Pick<HTMLMediaElement, "canPlayType">;
 
 export function mediaMimeType(value: string, audio = false) {
@@ -17,12 +18,14 @@ export function isAppleMediaBrowser(userAgent: string) {
 
 export function compatibleMediaIndex<T extends Source>(sources: T[], preferred: number, probe: MediaProbe | null,
   userAgent: string, audio = false) {
+  if (!audio) preferred = compatibleCodecAlternative(sources, preferred, probe);
   if (!probe || !isAppleMediaBrowser(userAgent) || !sources[preferred]) return preferred;
   const compatible = (source: T) => { const type = mediaMimeType(source.url, audio); return !type || Boolean(probe.canPlayType(type)); };
   if (compatible(sources[preferred])) return preferred;
   const active = sources[preferred];
   const next = sources.findIndex(source => (source.season ?? null) === (active.season ?? null)
-    && (source.episode ?? null) === (active.episode ?? null) && compatible(source));
+    && (source.episode ?? null) === (active.episode ?? null) && compatible(source)
+    && (audio || sameVideoEdition(active,source) && !unsupportedVideoCodec(source,probe)));
   return next >= 0 ? next : preferred;
 }
 

@@ -4,6 +4,7 @@ import type {VodLink} from '@/lib/types';
 import {editionOptions,sourcePublisher,sourcePublisherPage} from '@/lib/player-editions';
 import {releaseKindLabels,sortedQualities} from '@/lib/release-options';
 import styles from './player-edition-picker.module.css';
+import {videoCodecHint} from '@/lib/video-codec';
 
 export function PlayerEditionPicker({variants,choice,onChoose,fa,failedUrls}: {
   variants:{source:VodLink;index:number}[];choice:number;onChoose:(index:number)=>void;fa:boolean;failedUrls?:ReadonlySet<string>;
@@ -30,11 +31,12 @@ export function PlayerEditionPicker({variants,choice,onChoose,fa,failedUrls}: {
       {options.map(({source,index})=>{const page=sourcePublisherPage(source),failed=failedUrls?.has(source.url);
         const format=source.url.split(/[?#]/)[0].match(/\.(mkv|mp4|m4v|webm|mov)$/i)?.[1]?.toUpperCase();
         const file=source.fileName||source.url.split(/[?#]/)[0];
-        const codec=/x265|hevc/i.test(file)?'HEVC':/x264|h264/i.test(file)?'H.264':null;
+        const codec=videoCodecHint(source);
         const audio=/6ch|8ch|dts|truehd|eac3|ac3/i.test(file)?(fa?'صدای چندکاناله':'Multichannel audio'):null;
         return <div key={source.url} className={styles.source} data-selected={selected.index===index}>
           <label className={styles.choose}><input type="radio" name={id} value={index} checked={selected.index===index} onChange={()=>onChoose(index)}/>
-            <span><strong>{sourcePublisher(source,fa)}</strong><small>{[source.release,format,codec,audio,source.size].filter(v=>v&&!/^(files?|unknown)$/i.test(v)).join(' · ')}</small>
+            <span><strong>{sourcePublisher(source,fa)}</strong><small>{[source.release,format,codec.label,audio,source.size].filter(v=>v&&!/^(files?|unknown)$/i.test(v)).join(' · ')}</small>
+              {codec.penalty>0&&<small>{fa?'سازگاری وابسته به دستگاه است؛ اگر فقط صدا می‌شنوی نسخهٔ H.264 را انتخاب کن.':'Device-dependent video support. If you only hear audio, choose an H.264 version.'}</small>}
               {failed&&<em>{fa?'این نسخه در این نوبت پخش نشد؛ می‌توانی دوباره امتحان کنی.':'This version failed this time. You can retry it.'}</em>}</span>
           </label>
           {page?<a className={styles.publisher} href={page.href} target="_blank" rel="noopener noreferrer" aria-label={(fa?'صفحهٔ ناشر: ':'Publisher page: ')+page.host}><span>{fa?'صفحهٔ ناشر':'Publisher page'}</span><bdi>{page.host}</bdi><ExternalLink size={14} aria-hidden/></a>:<small className={styles.noPage}>{fa?'آدرس سایت اصلی ناشر ثبت نشده':'Original publisher page not listed'}</small>}

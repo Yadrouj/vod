@@ -3,6 +3,8 @@
 import { MediaPlayerControls } from "./media-player-controls";
 import { PlayerRecovery } from "./player-recovery";
 import { compatibleMediaIndex } from "@/lib/media-compatibility";
+import {useVideoFrameGuard} from './use-video-frame-guard';
+import {videoCodecHint,sameVideoEdition} from '@/lib/video-codec';
 import { mediaDeliveryRoutes } from "@/lib/media-delivery";
 import roomStyles from "./watch-party-room.module.css";
 import { enterPlayerFullscreen } from "@/lib/player-fullscreen";
@@ -97,6 +99,7 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
   const [sourceRevision, setSourceRevision] = useState(0);
   const [delivery, setDelivery] = useState({ url: "", index: 0 });
   const handledDeliveryFailure = useRef<HTMLMediaElement | null>(null);
+  const locallyRejectedVideo = useRef<string | null>(null);
   const [mediaBuffering, setMediaBuffering] = useState(false);
 
   const me = snapshot?.participants.find((participant) => participant.id === profile?.id);
@@ -109,6 +112,13 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
   const deliveryIndex = delivery.url === currentSourceUrl ? delivery.index : 0;
   const deliveryCount = deliveryRoutes.length;
   const playbackUrl = deliveryRoutes[deliveryIndex] ?? currentSourceUrl;
+  useVideoFrameGuard(videoRef,!currentSourceAudio&&playbackUrl?`${playbackUrl}:${sourceRevision}`:undefined,(video,detail)=>{
+    if (!currentSourceUrl) return;
+    locallyRejectedVideo.current=currentSourceUrl;
+    failedSourceUrlsRef.current.add(currentSourceUrl);
+    video.pause();setMediaBuffering(false);setMediaErrorInfo({code:3,detail});
+    setMediaIssue(playbackFailureText(3,document.documentElement.lang.startsWith('fa')));
+  });
   const tryRoomDeliveryFallback = useCallback((element: HTMLMediaElement | null, code: number) => {
     if (!element || (element !== videoRef.current && element !== audioRef.current)) return false;
     if (handledDeliveryFailure.current === element) return true;
@@ -194,6 +204,7 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
       }
       const previousRevision = lastAppliedRevision.current;
       if (latestPlayback.current?.media.source.url !== state.media.source.url) {
+        locallyRejectedVideo.current=null;
         setMediaIssue(""); remoteSeekInFlight.current = false; setPlayerTime(0); setPlayerDuration(0);
       }
       lastAppliedRevision.current = Math.max(previousRevision, state.revision);
@@ -202,6 +213,7 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
       setSnapshot((current) => current ? { ...current, playback: state } : current);
       const video = state.media.mediaKind === "audio" ? audioRef.current : videoRef.current;
       if (!video || video.readyState < 1 || !mediaDeliveryRoutes(state.media.source).includes(video.getAttribute("src") || "")) return;
+      if (locallyRejectedVideo.current === state.media.source.url) { video.pause(); return; }
 
       const estimatedServerNow = hasServerClockOffset.current ? receivedAt + serverClockOffset.current : Number(state.serverNow ?? receivedAt);
       const elapsed = state.paused ? 0 : Math.max(0, estimatedServerNow - Number(state.serverNow ?? estimatedServerNow)) / 1000 * state.playbackRate;
@@ -287,6 +299,7 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
     const video = event.currentTarget;
     const state = latestPlayback.current;
     if (!state) return;
+    if (locallyRejectedVideo.current === state.media.source.url) { video.pause(); return; }
     video.playbackRate = state.playbackRate;
     if (state.paused) video.pause();
     else video.play().catch(() => undefined);
@@ -308,6 +321,7 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
   function retryRoomSource() {
     const source = snapshot?.playback.media.source;
     if (!source) return;
+    locallyRejectedVideo.current=null;
     // Retry locally without resetting room time or interrupting participants.
     failedSourceUrlsRef.current.delete(source.url);
     setDelivery({ url: source.url, index: 0 });
@@ -319,7 +333,9 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
   function chooseNextRoomSource() {
     const media = snapshot?.playback.media;
     if (!media || !can("changeSource")) return;
-    const candidates = recoverySources(media.source, media.sources, { differentServerFirst: true }).map(row => row.link);
+    const candidates = recoverySources(media.source, media.sources, { differentServerFirst: true }).map(row => row.link)
+      .filter(source=>isListeningRoom||sameVideoEdition(source,media.source))
+      .sort((a,b)=>videoCodecHint(a).penalty-videoCodecHint(b).penalty);
     const untried = candidates.filter(candidate => !failedSourceUrlsRef.current.has(candidate.url));
     const available = untried.length ? untried : candidates;
     const source = available[compatibleMediaIndex(available, 0, isListeningRoom ? audioRef.current : videoRef.current, navigator.userAgent, isListeningRoom)];
@@ -331,11 +347,12 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
     if (event.currentTarget !== videoRef.current && event.currentTarget !== audioRef.current) return;
     if (tryRoomDeliveryFallback(event.currentTarget, event.currentTarget.error?.code ?? 2)) return;
     const failedUrl = media.source.url;
+    if (event.currentTarget.error?.code===3) locallyRejectedVideo.current=failedUrl;
     if (failedSourceUrlsRef.current.has(failedUrl)) return;
     failedSourceUrlsRef.current.add(failedUrl);
     setMediaBuffering(false);
     setMediaErrorInfo({ code: event.currentTarget.error?.code ?? 2, detail: event.currentTarget.error?.message });
-    if (isDonyayeSerial({ url: failedUrl })) {
+    if (event.currentTarget.error?.code!==3 && isDonyayeSerial({ url: failedUrl })) {
       // A single participant's regional/network problem should not switch
       // the source for every participant who is already watching.
       setMediaIssue(regionalPlaybackHint(document.documentElement.lang.startsWith("fa")));
@@ -350,7 +367,10 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
     setMediaBuffering(true); setMediaIssue("");
     setMediaErrorInfo(null);
   }
-  function handleMediaCanPlay(event: React.SyntheticEvent<HTMLMediaElement>) { setMediaBuffering(false); setMediaIssue(""); resumeWhenReady(event); }
+  function handleMediaCanPlay(event: React.SyntheticEvent<HTMLMediaElement>) {
+    if (locallyRejectedVideo.current===latestPlayback.current?.media.source.url) { event.currentTarget.pause(); return; }
+    setMediaBuffering(false); setMediaIssue(""); resumeWhenReady(event);
+  }
   function finishRemoteSeek(event: React.SyntheticEvent<HTMLMediaElement>) {
     const video = event.currentTarget;
     const state = latestPlayback.current;
@@ -658,7 +678,7 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
         {!isListeningRoom && <PlayerSubtitles key={`${playback.media.itemId}:${playback.media.source.season || ''}:${playback.media.source.episode || ''}`} videoRef={videoRef} itemId={playback.media.itemId} title={playback.media.title} sourceKey={`${playbackUrl}:${sourceRevision}`} sourceLabel={playback.media.source.label} sourceSubtitleUrl={playback.media.source.subtitleUrl ?? null} season={playback.media.source.season} episode={playback.media.source.episode} open={subtitlesOpen} onClose={() => setSubtitlesOpen(false)} selection={snapshot.subtitle} onSelectionChange={changeSubtitle} canChange={can("subtitles")} shared />}
       </div>
       <section className="party-queue">
-        {isDonyayeSerial({ url: playback.media.source.url }) && <aside className="source-region-notice" dir="rtl"><strong>برای پخش از دنیای سریال، VPN را خاموش کن</strong><p>{regionalPlaybackHint(document.documentElement.lang.startsWith("fa"))}</p><div className="playback-help-actions">{playback.media.sources.filter(source => source.url !== playback.media.source.url && !isDonyayeSerial(source) && source.season === playback.media.source.season && source.episode === playback.media.source.episode).slice(0, 2).map(source => <button type="button" key={source.url} disabled={!can("changeSource")} onClick={() => command("source", { source, time: Math.max(0, expectedPosition()) })}>منبع جایگزین · {source.label}</button>)}</div>{!can("changeSource") && <small>از میزبان بخواه منبع پخش را عوض کند.</small>}</aside>}
+{mediaErrorInfo?.code !== 3 && isDonyayeSerial({ url: playback.media.source.url }) && <aside className="source-region-notice" dir="rtl"><strong>برای پخش از دنیای سریال، VPN را خاموش کن</strong><p>{regionalPlaybackHint(document.documentElement.lang.startsWith("fa"))}</p><div className="playback-help-actions">{playback.media.sources.filter(source => source.url !== playback.media.source.url && !isDonyayeSerial(source) && source.season === playback.media.source.season && source.episode === playback.media.source.episode).slice(0, 2).map(source => <button type="button" key={source.url} disabled={!can("changeSource")} onClick={() => command("source", { source, time: Math.max(0, expectedPosition()) })}>منبع جایگزین · {source.label}</button>)}</div>{!can("changeSource") && <small>از میزبان بخواه منبع پخش را عوض کند.</small>}</aside>}
         <div className="section-head"><div><h2>{queueTitle}</h2><p className="muted">{queueDescription}</p></div></div>
         <section className={`party-personal-media ${personalMediaOpen ? "is-open" : ""}`} aria-label="Personal room media">
           <header>

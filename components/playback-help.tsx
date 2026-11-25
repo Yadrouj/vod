@@ -22,8 +22,8 @@ export function PlaybackHelp({ link, code, fa, itemId, onRetry, onChoose }: { li
   try { if (country) country = new Intl.DisplayNames([fa ? "fa" : "en"], { type: "region" }).of(country) ?? country; } catch { /* Keep ISO code. */ }
   return <aside className="playback-help" dir={fa ? "rtl" : "ltr"} aria-label={fa ? "راهنمای مشکل پخش" : "Playback troubleshooting"}>
     <strong>{fa ? "این نسخه پخش نشد" : "This version could not play"}</strong>
-    <p role="status" className={isDonyayeSerial(link) ? "playback-region-hint" : undefined}>{isDonyayeSerial(link) ? regionalPlaybackHint(fa) : playbackFailureText(code, fa)}</p>
-    {isDonyayeSerial(link) && <p>{fa ? "اگر SoftSub یا HardSub باز نمی‌شود، نسخهٔ دوبله یا سرور دیگری را امتحان کنید. تغییر کیفیت روی همان سرور ممکن است مشکل اتصال را حل نکند." : "If SoftSub or HardSub fails, try a dubbed version or another server. Changing quality on the same server may not fix the connection."}</p>}
+    <p role="status" className={code !== 3 && isDonyayeSerial(link) ? "playback-region-hint" : undefined}>{code !== 3 && isDonyayeSerial(link) ? regionalPlaybackHint(fa) : playbackFailureText(code, fa)}</p>
+    {code !== 3 && isDonyayeSerial(link) && <p>{fa ? "اگر SoftSub یا HardSub باز نمی‌شود، نسخهٔ دوبله یا سرور دیگری را امتحان کنید. تغییر کیفیت روی همان سرور ممکن است مشکل اتصال را حل نکند." : "If SoftSub or HardSub fails, try a dubbed version or another server. Changing quality on the same server may not fix the connection."}</p>}
     <div className="playback-help-actions">
       <button type="button" onClick={onRetry}>{fa ? "تلاش دوباره" : "Retry"}</button>
       <button type="button" onClick={onChoose}>{fa ? "انتخاب دوبله، زیرنویس و منبع" : "Choose audio, subtitles & source"}</button>
