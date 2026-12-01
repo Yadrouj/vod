@@ -8,6 +8,7 @@ import path from "node:path";
 import { appReleaseUrl, bundledAppReleases } from "../../lib/app-releases";
 import { BRAND_SLOGAN_FA } from "../../lib/brand";
 import staged from '../../lib/data/android-app-staged.json';
+import { APP_WEB_ORIGIN } from '../../lib/app-origin';
 
 test("release buttons accept only explicit credential-free HTTPS URLs", () => {
   assert.equal(appReleaseUrl(" https://sarvnema.ir/apps/releases/mobile.apk "), "https://sarvnema.ir/apps/releases/mobile.apk");
@@ -17,7 +18,7 @@ test("release buttons accept only explicit credential-free HTTPS URLs", () => {
 test("bundled preview downloads exist, match their checksums and native versions, and contain no signing keys", () => {
   for (const [edition, release] of Object.entries(bundledAppReleases)) {
     const url = new URL(release.url);
-    assert.equal(url.origin, "https://sarvnema.ir");
+    assert.equal(url.origin, APP_WEB_ORIGIN);
     assert.match(url.pathname, /^\/apps\/releases\/sarvnema-(?:android|tv)-[\d.]+-preview\.apk$/);
     assert.equal(appReleaseUrl(release.url), release.url);
     const bytes = readFileSync(path.join("public", url.pathname));
@@ -38,6 +39,16 @@ test("bundled preview downloads exist, match their checksums and native versions
     assert.ok(manifest.includes(`android:versionName="${sourceRelease.version}"`));
     assert.doesNotMatch(bytes.toString("latin1"), /\.keystore|\.jks|BEGIN (?:RSA |EC )?PRIVATE KEY/);
   }
+});
+
+test("promoted app releases and installation guidance use the verified app origin", () => {
+  assert.equal(staged.ready, true);
+  assert.equal(staged.origin, APP_WEB_ORIGIN);
+  assert.deepEqual(staged.editions, bundledAppReleases);
+  const page = readFileSync("app/apps/page.tsx", "utf8");
+  assert.match(page, /data-app-pwa/);
+  assert.match(page, /href=\{APP_WEB_ORIGIN\}/);
+  assert.doesNotMatch(page, /خطای ۵۰۲|فقط برای تست پس از اتصال دامنه/);
 });
 
 test("both installable apps have the SarvNema name and one canonical adaptive icon, with distinct package IDs", () => {

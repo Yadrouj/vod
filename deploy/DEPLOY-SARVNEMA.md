@@ -15,7 +15,7 @@
 | Repo on server | `/home/ubuntu/vod` (branch `main`, remote `git@github.com:Yadrouj/vod.git`) |
 | Compose file | `deploy/host/docker-compose.host.yml` (project name `vod`) |
 | Service / container | service `app` → container **`vod-app`**, image **`vod-app`** |
-| App port | `127.0.0.1:3000` (loopback only; host nginx proxies `sarvnema.ir` to it) |
+| App port | `127.0.0.1:3000` (loopback only; shared edge nginx proxies SarvNema to it) |
 | Health check | `curl -fsS http://127.0.0.1:3000/readyz` on the server |
 | Secrets | `/home/ubuntu/vod/.env.local` (not in Git, never print or commit it) |
 | Live data | `/home/ubuntu/vod/public/data` and `/home/ubuntu/vod/data`, mounted into the container |
@@ -23,6 +23,17 @@
 
 `deploy/README.md` and the comments at the top of `docker-compose.host.yml` mention
 older hosts (`185.203.118.87`, `46.34.163.178`). **This file is the current source of truth.**
+
+Routing inventory verified 2026-12-01: the shared nginx is container `arvan-edge`
+(`nginx:alpine`, host networking), not a host-installed nginx executable. Its
+read-only config-directory mount is `/opt/arvan-edge/conf.d` → `/etc/nginx/conf.d`.
+The SarvNema server block is in `old-sites.conf` and accepts `sarvnema.ir`,
+`www.sarvnema.ir` and the app alias `sarvnema.zambeel.ir`, using the same app upstream.
+Adding that exact app alias was separately, explicitly requested by the owner;
+that one-time exception does **not** grant routine deployments permission to edit
+or reload the shared proxy. No other virtual host was modified. If direct SSH
+stalls before its greeting, the owner's music server can be used only as transport:
+`ssh -J ubuntu@62.83.32.47 ubuntu@109.122.247.136`.
 
 ## 2. Hard rules: what you must NOT touch
 

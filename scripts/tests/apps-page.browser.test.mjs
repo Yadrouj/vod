@@ -24,6 +24,8 @@ test("applications page: mobile/TV editions, real branding, safe release state a
       });
       assert.match(await page.title(), /اندروید موبایل.*Android TV/);
       assert.equal(await page.locator('[data-app-edition]').count(), 2);
+      assert.equal(await page.locator('[data-app-pwa]').getAttribute('href'), 'https://sarvnema.zambeel.ir');
+      assert.doesNotMatch(await page.locator('main').innerText(), /خطای ۵۰۲/);
       for (const [edition, id] of [["android-mobile", "ir.sarvnema.app"], ["android-tv", "ir.sarvnema.tv"]]) {
         const card = page.locator(`[data-app-edition="${edition}"]`);
         assert.match(await card.innerText(), new RegExp(id.replaceAll(".", "\\.")));
@@ -35,6 +37,7 @@ test("applications page: mobile/TV editions, real branding, safe release state a
         assert.equal(await download.getAttribute("href"), release.url);
         assert.notEqual(await download.getAttribute("download"), null);
         assert.ok((await card.innerText()).includes(release.version));
+        assert.equal(new URL(release.url).origin, 'https://sarvnema.zambeel.ir');
         assert.match(await card.innerText(), /نسخهٔ آزمایشی/);
         if (width === 320) {
           const response = await page.request.get(new URL(new URL(release.url).pathname, process.env.APPS_TEST_ORIGIN).href);

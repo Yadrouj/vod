@@ -12,11 +12,20 @@ not trusted. This changes the entry address; it does not hide third-party media
 servers or anonymize traffic. Existing installed PWAs must be reinstalled from the
 new origin; a browser cannot migrate their storage/install identity across origins.
 
-DNS alone is not sufficient. In ArvanCloud, configure the new host's origin as
-HTTP `109.122.247.136:80` with origin Host header `sarvnema.ir`, keeping visitor HTTPS
-enabled. This reuses the existing SarvNema upstream without modifying shared nginx.
-Check `/manifest.webmanifest`, `/api/suggest` and Socket.IO on the new hostname
-before promoting the new APKs to default downloads. Never bypass SSL errors in apps.
+DNS alone is not sufficient. The origin is HTTP `109.122.247.136:80`; visitor HTTPS
+stays enabled at ArvanCloud. On 2026-12-01, following an explicit owner request, the
+existing SarvNema `server_name` directive in the shared edge's
+`/opt/arvan-edge/conf.d/old-sites.conf` was extended with the exact
+`sarvnema.zambeel.ir` alias. The existing aliases and upstream were preserved.
+The `arvan-edge` nginx syntax check passed before a graceful reload; no containers
+were restarted and all other configuration files were unchanged. Backups are under
+`/home/ubuntu/vod/.deploy-backups/nginx-alias-20261201T104823Z/`.
+Shared proxy changes require separate explicit permission, not a routine deploy.
+
+Public HTTPS pages, bilingual search, `/manifest.webmanifest`, both APK checksums
+and the app-origin Socket.IO handshake passed before version 0.6 became the default
+download. Never bypass SSL errors in apps. Native integrations still need physical
+phone/TV testing; server and browser checks are not a substitute for that.
 
 Both use the exact shared cypress/play mark from `public/brand/sarvnema-mark.svg`,
 with an adaptive launcher icon and the same Persian app-name resource. IDs stay
