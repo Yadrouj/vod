@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { appSocketOrigins } from './lib/app-origin';
 import { randomBytes, randomUUID } from "node:crypto";
 import { createRequestAdmission, RequestBudget, verifiedClientIp } from "./lib/request-admission";
 import next from "next";
@@ -111,10 +112,7 @@ function recentHttpRequests(windowMs = HTTP_TRAFFIC_WINDOW_MS) {
 
 function allowedSocketOrigin(origin: string | undefined, callback: (error: Error | null, allowed?: boolean) => void) {
   if (!origin || dev) return callback(null, true);
-  const configured = (process.env.PUBLIC_APP_URL ?? "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
+  const configured = appSocketOrigins(process.env.PUBLIC_APP_URL ?? '');
   if (!configured.length || configured.includes(origin)) return callback(null, true);
   callback(new Error("Origin is not allowed."));
 }

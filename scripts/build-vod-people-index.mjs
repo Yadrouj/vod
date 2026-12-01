@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { streamVodArchiveItems } from "./vod-json-stream.mjs";
+import {buildSearchMetadata} from './build-vod-search-metadata.mjs';
 
 const IN_FILE = process.argv[2] || path.join("public", "data", "vod-catalog.json");
 const OUT_FILE = process.argv[3] || path.join("public", "data", "vod-people.json");
@@ -74,6 +75,7 @@ async function main() {
   };
 
   await writeFile(OUT_FILE, JSON.stringify(payload));
+  await buildSearchMetadata();
   console.log(JSON.stringify({ outFile: OUT_FILE, totalPeople: payload.totalPeople }, null, 2));
 }
 

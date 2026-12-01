@@ -2,8 +2,21 @@
 
 | Edition | Visible name | Application ID | Opens |
 | --- | --- | --- | --- |
-| Android phone/tablet | سرونما | `ir.sarvnema.app` | `https://sarvnema.ir/` |
-| Android TV | سرونما | `ir.sarvnema.tv` | `https://sarvnema.ir/tv` |
+| Android phone/tablet | سرونما | `ir.sarvnema.app` | `https://sarvnema.zambeel.ir/` |
+| Android TV | سرونما | `ir.sarvnema.tv` | `https://sarvnema.zambeel.ir/tv` |
+
+Version 0.6 uses the exact HTTPS app origin above, including relative background
+audio URLs. Old same-site navigation is rewritten to the new origin before loading;
+the old domain is not granted native privileges. Other `zambeel.ir` subdomains are
+not trusted. This changes the entry address; it does not hide third-party media
+servers or anonymize traffic. Existing installed PWAs must be reinstalled from the
+new origin; a browser cannot migrate their storage/install identity across origins.
+
+DNS alone is not sufficient. In ArvanCloud, configure the new host's origin as
+HTTP `109.122.247.136:80` with origin Host header `sarvnema.ir`, keeping visitor HTTPS
+enabled. This reuses the existing SarvNema upstream without modifying shared nginx.
+Check `/manifest.webmanifest`, `/api/suggest` and Socket.IO on the new hostname
+before promoting the new APKs to default downloads. Never bypass SSL errors in apps.
 
 Both use the exact shared cypress/play mark from `public/brand/sarvnema-mark.svg`,
 with an adaptive launcher icon and the same Persian app-name resource. IDs stay

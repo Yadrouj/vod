@@ -7,6 +7,7 @@ import { unzipSync } from 'fflate';
 import path from "node:path";
 import { appReleaseUrl, bundledAppReleases } from "../../lib/app-releases";
 import { BRAND_SLOGAN_FA } from "../../lib/brand";
+import staged from '../../lib/data/android-app-staged.json';
 
 test("release buttons accept only explicit credential-free HTTPS URLs", () => {
   assert.equal(appReleaseUrl(" https://sarvnema.ir/apps/releases/mobile.apk "), "https://sarvnema.ir/apps/releases/mobile.apk");
@@ -33,7 +34,8 @@ test("bundled preview downloads exist, match their checksums and native versions
     assert.ok(Buffer.from(archive['classes.dex']).includes(Buffer.from('CinematicBackdrop')));
     const manifest = readFileSync(`applications/android-${edition === "mobile" ? "mobile" : "tv"}/AndroidManifest.xml`, "utf8");
     assert.ok(manifest.includes(`package="${release.packageId}"`));
-    assert.ok(manifest.includes(`android:versionName="${release.version}"`));
+    const sourceRelease=staged.ready===false?staged.editions[edition as 'mobile'|'tv']:release;
+    assert.ok(manifest.includes(`android:versionName="${sourceRelease.version}"`));
     assert.doesNotMatch(bytes.toString("latin1"), /\.keystore|\.jks|BEGIN (?:RSA |EC )?PRIVATE KEY/);
   }
 });

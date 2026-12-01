@@ -65,7 +65,7 @@ public final class AudioPlaybackService extends Service {
         if(PAUSE.equals(action)){pause();return START_NOT_STICKY;}
         if(NEXT.equals(action)){advance(1);return START_NOT_STICKY;}
         if(!intent.hasExtra("url")){play();return START_NOT_STICKY;}
-        String source=intent.getStringExtra("url");
+        String source=UrlPolicy.appUrl(intent.getStringExtra("url"));
         if(!UrlPolicy.https(source)){stopSelf();return START_NOT_STICKY;}
         title=intent.getStringExtra("title");artist=intent.getStringExtra("artist");url=source;
         currentId=intent.getStringExtra("id");
@@ -73,7 +73,7 @@ public final class AudioPlaybackService extends Service {
             queue.clear();String raw=intent.getStringExtra("queue");
             try{if(raw!=null&&raw.length()<131072){JSONArray items=new JSONArray(raw);for(int i=0;i<Math.min(100,items.length());i++){
                 JSONObject item=items.optJSONObject(i);if(item==null)continue;
-                String mediaUrl=new java.net.URI("https://sarvnema.ir").resolve(item.optString("url")).toString();
+                String mediaUrl=UrlPolicy.appUrl(new java.net.URI(UrlPolicy.APP_ORIGIN).resolve(item.optString("url")).toString());
                 if(!item.optString("id").matches("[a-zA-Z0-9_-]{1,100}")||mediaUrl.length()>4000||!UrlPolicy.https(mediaUrl))continue;
                 item.put("url",mediaUrl);queue.add(item);
             }}}catch(Exception malformed){queue.clear();}

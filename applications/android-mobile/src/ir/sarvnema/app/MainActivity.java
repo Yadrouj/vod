@@ -46,7 +46,7 @@ import ir.sarvnema.shell.StartupScreen;
 
 /** Phone/tablet shell for the existing responsive website; no privileged JS bridge. */
 public final class MainActivity extends Activity {
-    private static final String HOME = "https://sarvnema.ir/";
+    private static final String HOME = UrlPolicy.APP_ORIGIN + "/";
     private static final int PICK_FILE = 101, MEDIA_PERMISSION = 102;
     private FrameLayout root;
     private WebView web, popup, pendingPopupNavigation;
@@ -122,7 +122,11 @@ public final class MainActivity extends Activity {
                 boolean gesture = request.hasGesture() || view == pendingPopupNavigation;
                 if ("about:blank".equals(target) && view == popup) return false;
                 if (view == pendingPopupNavigation) pendingPopupNavigation = null;
-                if (UrlPolicy.trusted(target)) return false;
+                String internal = UrlPolicy.appUrl(target);
+                if (UrlPolicy.trusted(internal)) {
+                    if (!target.equals(internal)) { view.loadUrl(internal); return true; }
+                    return false;
+                }
                 // The site's visible countdown completes before this handoff; no timer bypass.
                 if (UrlPolicy.https(target) && (UrlPolicy.downloadPage(view.getUrl()) || (gesture && UrlPolicy.mediaFile(target)))) {
                     download(view, target, null, null); return true;

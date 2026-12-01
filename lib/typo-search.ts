@@ -1,6 +1,6 @@
 /** Local catalog spelling suggestions; no remote service or query logging. */
-export function searchText(value: string) {
-  return value.slice(0, 500).normalize("NFKD").toLowerCase()
+export function searchText(value: string, maximum = 500) {
+  return value.slice(0, maximum).normalize("NFKD").toLowerCase()
     .replace(/\p{M}/gu, "").replace(/ي|ى/g, "ی").replace(/ك/g, "ک")
     .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 1776))
     .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 1632))
@@ -53,7 +53,7 @@ export class TypoSearchIndex<T> {
   private dictionaryReady = false;
 
   constructor(documents: Document<T>[]) {
-    this.documents = documents.map(d=>({...d,text:searchText(d.text)}));
+    this.documents = documents.map(d=>({...d,text:searchText(d.text, 8000)}));
   }
 
   private buildDictionary() {

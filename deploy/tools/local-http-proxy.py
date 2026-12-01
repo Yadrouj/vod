@@ -1,8 +1,9 @@
 """Minimal HTTP/HTTPS (CONNECT) forward proxy bound to 127.0.0.1 only."""
-import select, socket, sys, threading
+import select, socket, sys, threading, ssl
 from urllib.parse import urlsplit
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 18080
+HTTPS_DEBIAN = "--https-debian" in sys.argv[2:]
 
 def pipe(a, b):
     socks = [a, b]
@@ -34,7 +35,10 @@ def handle(client):
             if body: upstream.sendall(body)
         else:
             u = urlsplit(target)
-            upstream = socket.create_connection((u.hostname, u.port or 80), timeout=30)
+            upgrade = HTTPS_DEBIAN and u.scheme == "http" and u.hostname in ("deb.debian.org", "security.debian.org") and u.port in (None, 80)
+            upstream = socket.create_connection((u.hostname, 443 if upgrade else u.port or 80), timeout=30)
+            if upgrade:
+                upstream = ssl.create_default_context().wrap_socket(upstream, server_hostname=u.hostname)
             path = (u.path or "/") + (("?" + u.query) if u.query else "")
             headers = [h for h in rest.split(b"\r\n\r\n", 1)[0].split(b"\r\n") if h and not h.lower().startswith((b"proxy-", b"connection:"))]
             body = head.split(b"\r\n\r\n", 1)[1]

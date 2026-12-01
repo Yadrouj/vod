@@ -25,10 +25,11 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import ir.sarvnema.shell.StartupScreen;
+import ir.sarvnema.shell.UrlPolicy;
 
 /** Browser-backed TV shell. Catalog/search/playback live in the versioned /tv UI. */
 public final class MainActivity extends Activity {
-    private static final String HOME = "https://sarvnema.ir/tv";
+    private static final String HOME = UrlPolicy.APP_ORIGIN + "/tv";
     private WebView web;
     private FrameLayout root;
     private View customView;
@@ -38,8 +39,7 @@ public final class MainActivity extends Activity {
     private StartupScreen startup;
 
     private static boolean trusted(Uri uri) {
-        return "https".equalsIgnoreCase(uri.getScheme()) && "sarvnema.ir".equalsIgnoreCase(uri.getHost())
-            && (uri.getPort() == -1 || uri.getPort() == 443) && uri.getUserInfo() == null;
+        return UrlPolicy.trusted(uri.toString());
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -64,9 +64,12 @@ public final class MainActivity extends Activity {
         // No JS/native bridge, SSL bypass, storage permission, microphone or camera grant.
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
+                Uri uri = Uri.parse(UrlPolicy.appUrl(request.getUrl().toString()));
                 if (!request.isForMainFrame()) return false;
-                if (trusted(uri) && ("/tv".equals(uri.getPath()) || uri.getPath().startsWith("/tv/"))) return false;
+                if (trusted(uri) && ("/tv".equals(uri.getPath()) || uri.getPath().startsWith("/tv/"))) {
+                    if (!uri.equals(request.getUrl())) { view.loadUrl(uri.toString()); return true; }
+                    return false;
+                }
                 if (request.hasGesture() && "https".equalsIgnoreCase(uri.getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
                     catch (ActivityNotFoundException unavailable) { showError("No browser is installed to open this link."); }

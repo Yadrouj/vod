@@ -1,0 +1,21 @@
+{
+  "observedAt": "2026-12-01T07:20:00Z",
+  "newTitleIds": ["tt0171236"],
+  "items": [{
+    "id":"tt0171236","imdbCode":"tt0171236","imdbUrl":"https://www.imdb.com/title/tt0171236/",
+    "title":"Lor Girl","originalTitle":"Dokhtar-e Lor","persianTitle":"دختر لر","type":"movie","year":1933,"persianYear":1312,
+    "searchAliases":["The Lor Girl","Dokhtar-e Lor","Dokhtar e Lor","Dokhtare Lor","Dokhtar Lor","دختر لُر","ایران دیروز و ایران امروز"],
+    "searchPeople":["اردشیر ایرانی","عبدالحسین سپنتا","روح‌انگیز سامی‌نژاد"],
+    "imdbRating":null,"imdbVotes":null,"groups":[],"qualities":[],"links":[],
+    "genres":["Drama"],"persianGenres":["درام"],"countries":["Iran","India"],"persianCountries":["ایران","هند"],"languages":["Persian"],"persianLanguages":["فارسی"],
+    "overview":"An early Persian-language sound film directed by Ardeshir Irani, with Abdolhossein Sepanta and Rouh Angiz Saminejad.",
+    "persianOverview":"دختر لر از آثار آغازین سینمای ناطق فارسی است؛ فیلمی ساختهٔ اردشیر ایرانی با حضور عبدالحسین سپنتا و روح‌انگیز سامی‌نژاد. اطلاعات این صفحه از منابع تاریخی و شناسهٔ ثبت‌شدهٔ اثر تطبیق داده شده است؛ فعلاً لینک پخش تأییدشده‌ای در سرونما ثبت نشده است.",
+    "posterUrl":null,"backdropUrl":null,"source":"reviewed-metadata","sourcePageUrl":"https://www.wikidata.org/wiki/Q3033823","wikidataId":"Q3033823",
+    "credits":[
+      {"category":"Director","name_id":"wd-Q639084","name_text":"Ardeshir Irani"},
+      {"category":"Stars","name_id":"wd-Q2821328","name_text":"Abdolhossein Sepanta"},
+      {"category":"Stars","name_id":"wd-Q7366168","name_text":"Rouh Angiz Saminejad"}
+    ],
+    "metadataSources":["https://www.wikidata.org/wiki/Q3033823","https://www.ecieco.org/fa/news/941/ورود-سینما-به-ایران"]
+  }]
+}

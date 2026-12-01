@@ -4,6 +4,7 @@ import { titleMetadata } from "@/lib/seo";
 import { appReleaseUrl, bundledAppReleases } from "@/lib/app-releases";
 import { BrandLogo } from "@/components/brand-logo";
 import styles from "./apps.module.css";
+import staged from '@/lib/data/android-app-staged.json';
 
 export const metadata = titleMetadata({
   title: "اپلیکیشن سرونما | اندروید موبایل و Android TV",
@@ -23,6 +24,7 @@ export default function ApplicationsPage() {
   return <div className={styles.page} dir="rtl">
     <header className={styles.header}><BrandLogo locale="fa" compact /><nav aria-label="نسخه‌های اپ سرونما"><a href="#android-mobile">موبایل</a><a href="#android-tv">تلویزیون</a><a href="#setup">راهنمای نصب</a></nav></header>
     <main>
+      <section className={styles.setup} aria-labelledby="app-origin-title"><div><span className={styles.kicker}>APP ADDRESS · 0.6.0 PREVIEW</span><h2 id="app-origin-title">آدرس جدید نسخهٔ اپ</h2><p dir="ltr">{staged.origin}</p><p>نسخهٔ جدید موبایل و تلویزیون با این آدرس ساخته شده‌اند. اتصال دامنهٔ جدید هنوز کامل نیست و ممکن است خطای ۵۰۲ ببینی؛ تا آماده‌شدن آن، نسخهٔ فعلی پایین صفحه، دریافت پیش‌فرض باقی می‌ماند. تغییر آدرس به معنی ناشناس‌شدن ترافیک نیست. برای انتقال PWA باید آن را از دامنهٔ جدید دوباره نصب کنی.</p><details><summary>دریافت نسخهٔ آزمایشی دامنهٔ جدید؛ فقط برای تست پس از اتصال دامنه</summary><p><a href={staged.editions.mobile.url} download>اندروید موبایل · ۰.۶</a> · <a href={staged.editions.tv.url} download>اندروید TV · ۰.۶</a></p></details></div></section>
       <section id="editions" className={styles.editions} aria-labelledby="edition-title"><span className={styles.kicker}>SARVNEMA  /  APPS</span><h1 id="edition-title">سرونما روی دستگاه تو</h1><p className={styles.sectionIntro}>نسخهٔ مناسب دستگاهت را انتخاب کن؛ آرشیو از همان سایت سرونما به‌روز می‌شود.</p>
         <div className={styles.editionGrid}>{editions.map(edition => <article key={edition.id} id={edition.id} className={styles.edition} data-app-edition={edition.id}>
           <div className={styles.editionHeading}><img src="/brand/sarvnema-mark.svg" width="52" height="60" alt="لوگوی سرونما" /><div><span>{edition.english}</span><h3>سرونما <small>برای {edition.platform}</small></h3></div>{edition.icon}</div>

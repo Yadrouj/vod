@@ -10,6 +10,7 @@ import { cachedFamilyMovieCount, familyMovieReleaseRevision } from './familymovi
 import { catalogFacets, matchesFacet, normalizeCardFacets } from './catalog-facets.mjs';
 import { applyCurrentVideoReleaseIndex } from './current-video-release';
 import { canonicalVodIndex, loadVodIdentities, type VodIdentityRegistry } from './vod-identities';
+import {loadSearchMetadata} from './vod-search-metadata';
 
 export const HOME_SECTIONS = [
   "top-imdb",
@@ -55,7 +56,7 @@ const oldIranianIndexCache: FileCache<VodCatalogIndex> = {};
 const enrichedIndexes = new WeakMap<VodCatalogIndex, { registry: VodIdentityRegistry; value: VodCatalogIndex }>();
 const searchBases = new WeakMap<VodCatalogIndex, { registry: VodIdentityRegistry; value: VodCatalogIndex }>();
 function mainInputs() {
-  return Promise.all([loadFreshJson(path.join(DATA_DIR, "vod-index.json"), indexCache), loadVodIdentities()]);
+  return Promise.all([loadFreshJson(path.join(DATA_DIR, "vod-index.json"), indexCache), loadVodIdentities(), loadSearchMetadata()]);
 }
 
 export async function loadVodIndex(): Promise<VodCatalogIndex> {
