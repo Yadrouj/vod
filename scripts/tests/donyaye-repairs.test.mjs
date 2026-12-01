@@ -17,6 +17,17 @@ const link = { url: goodUrl, label: '1080p', quality: '1080p', group: 'SoftSub',
 const item = { id, imdbCode: id, title: 'Fixture film', type: 'movie', links: [{ ...link, url: oldUrl }], groups: ['SoftSub'], qualities: ['1080p'] };
 const manifest = patch => ({ version: 1, items: { [id]: patch } });
 
+test('the observed current delivery generation keeps file identity without trusting lookalike domains', async () => {
+  const current = makeUrl('dls4.irankala-dlhost-th.top');
+  assert.equal(donyayeLinkKey(current), donyayeLinkKey(oldUrl));
+  assert.equal(donyayeLinkKey(current.replace('.top/', '.top.attacker.example/')), null);
+  let calls=0;
+  const checked=await probeDonyayeMedia(current,{fetchImpl:async()=>{calls++;return new Response(Buffer.from('1a45dfa3000000000000000000000000','hex'),{status:206});}});
+  assert.equal(calls,1);assert.equal(checked.state,'verified');
+  const next={...link,url:current};
+  assert.equal(applyDonyayeLinkUpdates(item,manifest({replacements:[{fromUrl:oldUrl,link:next}]})).links[0].url,current);
+});
+
 test('verified patches repair only the observed URL and preserve metadata and unrelated providers', () => {
   const original = { ...item, links: [{ ...item.links[0], season: 2, episode: 3 }, { url: 'https://other.example/film.mp4' }] };
   const snapshot = structuredClone(original);

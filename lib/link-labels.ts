@@ -1,5 +1,5 @@
 import type { VodLink } from "./types";
-import { isDonyayeSerial, playbackCodecRisk } from "./playback-help";
+import { isDonyayeSerial, playbackCodecRisk, hasFreshPlaybackProof } from "./playback-help";
 import { sourceLinkExpiry, validAlternativeLink } from "./alternative-source-links.mjs";
 import { isVerifiedPublisherPreview } from "./publisher-previews.mjs";
 import { knownMissingPlaybackLink } from './playback-link-status';
@@ -46,7 +46,8 @@ function playbackProviderTier(link: VodLink) {
 
 function selectPlaybackVersions(mediaLinks: VodLink[], options: PlaybackLinkOptions): VodLink[] {
   // Stable within each provider tier; keep risky releases selectable manually.
-  mediaLinks = [...mediaLinks].sort((a, b) => playbackCodecRisk(a) - playbackCodecRisk(b));
+  mediaLinks = [...mediaLinks].sort((a, b) => playbackCodecRisk(a) - playbackCodecRisk(b)
+    || (isDonyayeSerial(a) && isDonyayeSerial(b) ? Number(hasFreshPlaybackProof(b)) - Number(hasFreshPlaybackProof(a)) : 0));
   if (options.includeAlternateFiles) {
     const preferred = selectPlaybackVersions(mediaLinks, { ...options, includeAlternateFiles: false });
     const seen = new Set(preferred.map(link => link.url));

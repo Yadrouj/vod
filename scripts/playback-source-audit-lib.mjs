@@ -1,6 +1,6 @@
 // Read-only checks: a valid prefix is file availability, NOT a playback pass.
 // Never follow a scraped redirect to an arbitrary/private host or login service.
-const mediaHosts = /(?:^|\.)(?:abrtech\.top|tmk51\.ir\.cdn\.ir|moviesho\.com|musitraf\.com|upera\.tv|aparatchi-dlcenter\.top|varzeshha3-uploader\.top|cartoonet\.ir|yserver675mufdv\.top|zxupload6137hgv\.fun|ymizban324qwe\.top|tarahipro\.ir|mihandownload\.com|salamcinama\.ir|giamaramilla\.top|funofilm\.ir|filmeno\.net|zardfilm\.com|downloadsara\.pw|cinemasoren\.ir|aparat\.com)$/i;
+const mediaHosts = /(?:^|\.)(?:abrtech\.top|tmk51\.ir\.cdn\.ir|moviesho\.com|musitraf\.com|upera\.tv|aparatchi-dlcenter\.top|varzeshha3-uploader\.top|irankala-dlhost-th\.top|cartoonet\.ir|yserver675mufdv\.top|zxupload6137hgv\.fun|ymizban324qwe\.top|tarahipro\.ir|mihandownload\.com|salamcinama\.ir|giamaramilla\.top|funofilm\.ir|filmeno\.net|zardfilm\.com|downloadsara\.pw|cinemasoren\.ir|aparat\.com)$/i;
 // Exact CDN redirects observed during the audit, not arbitrary sibling hosts.
 const observedEdges = new Set(['stream1007.hashureplus.com', 'stream1008.hashureplus.com', 'moviesho1.deemano.ir', 'moviesho.deemano.ir']);
 

@@ -8,6 +8,7 @@ import { cleanPersonalMediaTitle, inferPersonalMediaKind, isSupportedPersonalMed
 import { newPartyProfile, readPartyProfile, savePartyProfile } from "@/lib/watch-party-profile";
 import type { PartyMedia, PartyProfile } from "@/lib/watch-party-types";
 import { WatchTogetherMark } from "@/components/watch-together-mark";
+import { localPartyInvite, publicPartyInvite } from '@/lib/party-invite-url';
 
 type Ack = { ok?: boolean; error?: string };
 type RoomResult = Ack & { roomId?: string; inviteToken?: string };
@@ -121,7 +122,7 @@ export function PersonalListenLauncher() {
         if (!linked.ok) throw new Error(linked.error ?? "That direct audio link could not be used.");
       }
 
-      setInviteUrl(`${window.location.origin}/watch-together/${room.roomId}?invite=${encodeURIComponent(room.inviteToken)}`);
+      setInviteUrl(publicPartyInvite(room.roomId, room.inviteToken));
       setCopied(false);
     } catch (reason) {
       socketRef.current?.disconnect();
@@ -176,7 +177,7 @@ export function PersonalListenLauncher() {
                 <p>Your personal listening room is ready. Share the link and let the room pick the next beat.</p>
                 <div className="watch-builder-link"><Link2 size={17} /><input value={inviteUrl} readOnly aria-label="Invite link" /></div>
                 <div className="watch-builder-actions watch-builder-success-actions">
-                  <button type="button" className="play-glow" onClick={() => window.location.assign(inviteUrl)}><WatchTogetherMark /> Enter room</button>
+                  <button type="button" className="play-glow" onClick={() => window.location.assign(localPartyInvite(inviteUrl))}><WatchTogetherMark /> Enter room</button>
                   <button type="button" className="watch-share-button" onClick={shareInvite}><Share2 size={17} /> Share room</button>
                   <button type="button" className="watch-copy-button" onClick={copyInvite}>{copied ? <Check size={17} /> : <Copy size={17} />} {copied ? "Copied" : "Copy link"}</button>
                 </div>

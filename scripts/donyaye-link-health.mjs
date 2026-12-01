@@ -1,4 +1,4 @@
-import { donyayeLinkKey } from '../lib/donyaye-link-updates.mjs';
+import { donyayeLinkKey, DONYAYE_DELIVERY_HOST_RE } from '../lib/donyaye-link-updates.mjs';
 
 export async function probeDonyayeMedia(source, { fetchImpl = fetch, timeoutMs = 8000 } = {}) {
   if (!donyayeLinkKey(source)) return { state: 'invalid-source' };
@@ -8,7 +8,7 @@ export async function probeDonyayeMedia(source, { fetchImpl = fetch, timeoutMs =
     let current = source;
     for (let redirect = 0; redirect < 5; redirect++) {
       const url = new URL(current);
-      const approved = /^dls\d*\.(?:aparatchi-dlcenter|varzeshha3-uploader)\.top$/i.test(url.hostname)
+      const approved = DONYAYE_DELIVERY_HOST_RE.test(url.hostname)
         || /^st\d+\.cartoonet\.ir$/i.test(url.hostname)
         || /^stream100[78]\.hashureplus\.com$/i.test(url.hostname);
       if (!approved || !/^https?:$/.test(url.protocol) || url.username || url.password) return { state: 'unapproved-redirect' };

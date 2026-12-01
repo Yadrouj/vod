@@ -98,6 +98,7 @@ async function main() {
     if (kind === "track" && (page < startPage || (endPage > 0 && page > endPage))) return false;
     return args.has("--refresh-listings") || !checkpoint.completed[kind]?.[page];
   });
+  let successfulListingRequests = 0;
 
   await mapPool(listings, concurrency, async ({ kind, page }) => {
     status.current = `${kind} page ${page}`;
@@ -106,6 +107,8 @@ async function main() {
       const url = listingUrl(kind, page);
       const html = await fetchText(url);
       const parsed = parseListing(html, kind);
+      if (page === 1 && !parsed.length) throw new Error('No music entries found on the first listing page; parser/source needs review');
+      successfulListingRequests++;
       for (const track of parsed) {
         const existing = tracks.get(track.id);
         tracks.set(track.id, mergeTrack(existing, track));
@@ -127,6 +130,8 @@ async function main() {
     await saveStatus();
     await sleep(delayMs);
   });
+
+  if (listings.length && !successfulListingRequests) throw new Error('All requested music listings failed; existing source data was preserved');
 
   if (withDetails) {
     const refreshDetails = args.has("--refresh-details");
@@ -196,7 +201,8 @@ async function main() {
     artists,
     categories: [...new Set(trackList.map((track) => track.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fa")),
   };
-  status.state = "complete";
+  status.state = status.tracks.failures || status.warnings.length ? "partial" : "complete";
+  if (status.state === 'partial') process.exitCode = 1;
   status.current = null;
   status.updatedAt = new Date().toISOString();
   checkpoint.tracks = Object.fromEntries(tracks);

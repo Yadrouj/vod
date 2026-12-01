@@ -2,8 +2,8 @@
 
 | Edition | Visible name | Application ID | Opens |
 | --- | --- | --- | --- |
-| Android phone/tablet | سرونما | `ir.sarvnema.app` | `https://sarvnema.zambeel.ir/` |
-| Android TV | سرونما | `ir.sarvnema.tv` | `https://sarvnema.zambeel.ir/tv` |
+| Android phone/tablet | سرونما | `ir.sarvnema.app` | configured app origin, `/` |
+| Android TV | سرونما | `ir.sarvnema.tv` | configured app origin, `/tv` |
 
 Version 0.6 uses the exact HTTPS app origin above, including relative background
 audio URLs. Old same-site navigation is rewritten to the new origin before loading;
@@ -16,7 +16,7 @@ DNS alone is not sufficient. The origin is HTTP `109.122.247.136:80`; visitor HT
 stays enabled at ArvanCloud. On 2026-12-01, following an explicit owner request, the
 existing SarvNema `server_name` directive in the shared edge's
 `/opt/arvan-edge/conf.d/old-sites.conf` was extended with the exact
-`sarvnema.zambeel.ir` alias. The existing aliases and upstream were preserved.
+app alias. The existing aliases and upstream were preserved.
 The `arvan-edge` nginx syntax check passed before a graceful reload; no containers
 were restarted and all other configuration files were unchanged. Backups are under
 `/home/ubuntu/vod/.deploy-backups/nginx-alias-20261201T104823Z/`.
@@ -26,6 +26,14 @@ Public HTTPS pages, bilingual search, `/manifest.webmanifest`, both APK checksum
 and the app-origin Socket.IO handshake passed before version 0.6 became the default
 download. Never bypass SSL errors in apps. Native integrations still need physical
 phone/TV testing; server and browser checks are not a substitute for that.
+
+The alternate app entry address is intentionally not advertised in public pages,
+download URLs, or public installation instructions. APK downloads use the main
+website. Its exact host receives `noindex, nofollow, noarchive` and `no-referrer`;
+its robots response disallows crawling and its sitemap routes do not expose a
+catalog. These are discovery/referrer controls, **not authentication or anonymity**:
+an installed app can be inspected, and DNS/TLS records are public. Genuine private
+access would require a separately designed login/invitation policy.
 
 Both use the exact shared cypress/play mark from `public/brand/sarvnema-mark.svg`,
 with an adaptive launcher icon and the same Persian app-name resource. IDs stay

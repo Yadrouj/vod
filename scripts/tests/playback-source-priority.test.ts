@@ -75,3 +75,14 @@ test("expired signed links and trailers cannot become the preferred source", () 
   assert.deepEqual(playableLinks([expired, trailer, regional]), [regional]);
   assert.deepEqual(roomPlayableLinks([expired, trailer, regional]), [regional]);
 });
+
+test('freshly proved delivery moves beat stale regional links without overriding explicit choices',()=>{
+  const old=link('https://dls4.varzeshha3-uploader.top/DonyayeSerial/movies/2000/tt1234567/Film.720p.mkv');
+  const fresh={...old,url:old.url.replace('varzeshha3-uploader','irankala-dlhost-th'),verifiedAt:new Date().toISOString()};
+  for(const select of [playableLinks,roomPlayableLinks])assert.deepEqual(select([old,fresh]),[fresh,old]);
+  assert.equal(preferredPlaybackIndex([fresh,old],undefined,old.url),0);
+  assert.equal(preferredPlaybackIndex([fresh,old],old.url),1);
+  assert.equal(preferredPlaybackIndex([alternative,fresh,old],undefined,old.url),0);
+  const otherQuality={...fresh,url:fresh.url.replace('720p','480p')};
+  assert.equal(preferredPlaybackIndex([otherQuality,old],undefined,old.url),1,'never silently replace a different file quality');
+});

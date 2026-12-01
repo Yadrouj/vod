@@ -8,7 +8,7 @@ const fallback = "https://dls7.aparatchi-dlcenter.top/DonyayeSerial/";
 const mediaPath = "movies/2009/tt1155056/SoftSub/I.Love.You.Man.2009.1080p.BluRay.SoftSub.YIFY.DonyayeSerial.mkv";
 const original = `https://dls4.varzeshha3-uploader.top/DonyayeSerial/${mediaPath}`;
 
-for (const domain of ["varzeshha3-uploader.top", "aparatchi-dlcenter.top"]) {
+for (const domain of ["varzeshha3-uploader.top", "aparatchi-dlcenter.top", "irankala-dlhost-th.top"]) {
   test(`preserves every recorded shard on ${domain}, even when the fallback points elsewhere`, () => {
     for (const protocol of ["http", "https"]) {
       for (const shard of ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "42"]) {
@@ -30,7 +30,7 @@ test("unknown legacy mirrors still use the fallback and preserve path, query and
   const expected = `${fallback}${mediaPath}?token=a%2Fb&download=1#file`;
   assert.equal(rewriteDownloadUrl(source, fallback), expected);
   assert.equal(rewriteDownloadUrl(expected, fallback), expected, "mapping is idempotent");
-  for (const host of ["dls4.varzeshha3-uploader.top.example", "dls4.aparatchi-dlcenter.top.example", "other.varzeshha3-uploader.top"]) {
+  for (const host of ["dls4.varzeshha3-uploader.top.example", "dls4.aparatchi-dlcenter.top.example", "other.varzeshha3-uploader.top", "dls4.irankala-dlhost-th.top.attacker.example", "other.irankala-dlhost-th.top"]) {
     assert.equal(rewriteDownloadUrl(`https://${host}/DonyayeSerial/${mediaPath}`, fallback), `${fallback}${mediaPath}`);
   }
 });

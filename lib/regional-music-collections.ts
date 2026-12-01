@@ -1,10 +1,16 @@
 import data from './data/regional-music-collections.json';
+import updated from './data/regional-music-collections-2026-12-01.json';
 import type { MusicReleaseBundle } from './bundled-music-release';
 import type { MoodPlaylist } from './mood-playlists';
 
-export const regionalMusic = data as unknown as MusicReleaseBundle & { playlists: MoodPlaylist[] };
+type RegionalRelease = MusicReleaseBundle & { playlists: MoodPlaylist[] };
+const versions = [data, updated] as unknown as RegionalRelease[];
+export const regionalMusic: RegionalRelease = { ...versions[1],
+  tracks: [...new Map(versions.flatMap(version => version.tracks.map(track => [track.id, track] as const))).values()],
+  artists: [...new Map(versions.flatMap(version => (version.artists || []).map(artist => [artist.slug, artist] as const))).values()],
+};
 // Keep each overlay bounded, even when several source playlists are refreshed.
 export const regionalMusicReleases: MusicReleaseBundle[] = [];
-for (let start = 0; start < regionalMusic.tracks.length; start += 180) {
-  regionalMusicReleases.push({ ...regionalMusic, tracks: regionalMusic.tracks.slice(start, start + 180) });
+for (const version of versions) for (let start = 0; start < version.tracks.length; start += 180) {
+  regionalMusicReleases.push({ ...version, tracks: version.tracks.slice(start, start + 180) });
 }

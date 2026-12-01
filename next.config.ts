@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { HTML_METADATA_BOTS } from './lib/crawler-policy';
+import { APP_HOST_PATTERN, APP_PRIVATE_HEADERS } from './lib/app-origin';
 
 const nextConfig: NextConfig = {
   // Loopback aliases used by local browser tests; never allow arbitrary origins.
@@ -40,6 +41,7 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
         ],
       },
+      { source: '/:path*', has: [{ type: 'host', value: APP_HOST_PATTERN }], headers: APP_PRIVATE_HEADERS },
     ];
   },
 };

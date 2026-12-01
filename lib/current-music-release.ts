@@ -1,11 +1,17 @@
 import previous from './data/media-refresh-2026-11-14-music.json';
 import latest from './data/media-refresh-2026-11-17-music.json';
+import refreshed from './data/media-refresh-2026-12-01-music.json';
 import { applyMusicReleaseBundle, type MusicReleaseBundle } from './bundled-music-release';
 import type { MusicIndex } from './music-types';
 import {musicdelRelease} from './musicdel-selections';
 import { regionalMusicReleases } from './regional-music-collections';
 
-const releases = [previous, latest, musicdelRelease, ...regionalMusicReleases] as unknown as MusicReleaseBundle[];
+const fresh = refreshed as unknown as MusicReleaseBundle;
+const batches: MusicReleaseBundle[] = [];
+for (let start = 0; start < fresh.tracks.length; start += 180) batches.push({ ...fresh, tracks: fresh.tracks.slice(start, start + 180) });
+const releases = [previous, latest, musicdelRelease, ...regionalMusicReleases, ...batches] as unknown as MusicReleaseBundle[];
+/** Invalidate compact suggestion snapshots whenever a bundled refresh changes. */
+export const currentMusicReleaseStamp = releases.map(release => release.observedAt).join('|');
 
 /** Use the same checked releases on full, home, landing and artist indexes. */
 export function applyCurrentMusicReleases<T extends MusicIndex>(index: T): T {

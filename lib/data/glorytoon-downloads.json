@@ -13,12 +13,12 @@
           "label": "دانلود 1080p",
           "quality": "1080p",
           "size": "882MB",
-          "extractedAt": "2026-11-17T07:22:22.365Z",
+          "extractedAt": "2026-12-01T12:51:59.053Z",
           "evidence": "public-anchor",
-          "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:45.263Z",
-          "failureReason": "ENOTFOUND",
-          "httpStatus": null
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:16.343Z",
+          "failureReason": null,
+          "httpStatus": 206
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/The%20Emperors%20New%20Groove%202000%20720p/The%20Emperors%20New%20Groove%202000%20720p.mkv",
@@ -28,12 +28,12 @@
           "label": "دانلود 720p",
           "quality": "720p",
           "size": "513MB",
-          "extractedAt": "2026-11-17T07:22:22.365Z",
+          "extractedAt": "2026-12-01T12:51:59.053Z",
           "evidence": "public-anchor",
-          "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:46.357Z",
-          "failureReason": "ENOTFOUND",
-          "httpStatus": null
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:25.278Z",
+          "failureReason": null,
+          "httpStatus": 206
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/The%20Emperors%20New%20Groove%202000%20720p/The_Emporors_New_Groove_Sound.rar",
@@ -43,12 +43,12 @@
           "label": "دانلود صوت دوبله فارسی",
           "quality": null,
           "size": null,
-          "extractedAt": "2026-11-17T07:22:22.365Z",
+          "extractedAt": "2026-12-01T12:51:59.053Z",
           "evidence": "public-anchor",
           "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:47.377Z",
-          "failureReason": "ENOTFOUND",
-          "httpStatus": null
+          "checkedAt": "2026-12-01T13:36:26.928Z",
+          "failureReason": "Response is not a recognized media header",
+          "httpStatus": 206
         }
       ]
     },
@@ -58,18 +58,63 @@
       "downloads": [
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Encanto/Encanto.2021.GLORY.720p_Sub_www.Glorytoon.com_.mp4",
-          "sourceUrl": "https://glorytoon.com/playonline?id=5540&row=1",
+          "sourceUrl": "https://glorytoon.com/encanto-2021-glory",
+          "fileName": "Encanto.2021.GLORY.720p_Sub_www.Glorytoon.com_.mp4",
           "kind": "video",
           "label": "دانلود 720p",
           "quality": "720p",
-          "size": null,
-          "fileName": "Encanto.2021.GLORY.720p_Sub_www.Glorytoon.com_.mp4",
-          "extractedAt": "2026-11-17T00:00:00.000Z",
+          "size": "1.6GB",
+          "extractedAt": "2026-12-01T12:53:16.575Z",
           "evidence": "user-provided",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:28.558Z",
+          "failureReason": null,
+          "httpStatus": 206
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Encanto/Encanto.2021.GLORY.1080p_Sub_www.Glorytoon.com_.mp4",
+          "sourceUrl": "https://glorytoon.com/encanto-2021-glory",
+          "fileName": "Encanto.2021.GLORY.1080p_Sub_www.Glorytoon.com_.mp4",
+          "kind": "video",
+          "label": "دانلود 1080p",
+          "quality": "1080p",
+          "size": "3.4GB",
+          "extractedAt": "2026-12-01T12:53:16.575Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:30.182Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Encanto/Encanto.2021.GLORY.480p_Sub_www.Glorytoon.com_.mp4",
+          "sourceUrl": "https://glorytoon.com/encanto-2021-glory",
+          "fileName": "Encanto.2021.GLORY.480p_Sub_www.Glorytoon.com_.mp4",
+          "kind": "video",
+          "label": "دانلود 480p",
+          "quality": "480p",
+          "size": "964MB",
+          "extractedAt": "2026-12-01T12:53:16.575Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:31.869Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Encanto/Encanto.2021.DD5.1.GLORY_PersianSound_www.Glorytoon.com_.rar",
+          "sourceUrl": "https://glorytoon.com/encanto-2021-glory",
+          "fileName": "Encanto.2021.DD5.1.GLORY_PersianSound_www.Glorytoon.com_.rar",
+          "kind": "dub-audio",
+          "label": "دانلود صوت دوبله فارسی",
+          "quality": null,
+          "size": null,
+          "extractedAt": "2026-12-01T12:53:16.575Z",
+          "evidence": "public-anchor",
           "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:48.388Z",
-          "httpStatus": null,
-          "failureReason": "ENOTFOUND"
+          "checkedAt": "2026-12-01T13:36:33.560Z",
+          "httpStatus": 206,
+          "failureReason": "Response is not a recognized media header"
         }
       ]
     },
@@ -87,10 +132,10 @@
           "fileName": "Ice Age 4 Continental Drift 1080p-GLORY (www.Glorytoon.com).mkv",
           "extractedAt": "2026-11-17T00:00:00.000Z",
           "evidence": "user-provided",
-          "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:49.406Z",
-          "httpStatus": null,
-          "failureReason": "ENOTFOUND"
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:35.224Z",
+          "httpStatus": 206,
+          "failureReason": null
         }
       ]
     },
@@ -106,12 +151,12 @@
           "label": "دانلود 1080p",
           "quality": "1080p",
           "size": "959MB",
-          "extractedAt": "2026-11-17T07:22:25.450Z",
+          "extractedAt": "2026-12-01T12:52:04.075Z",
           "evidence": "public-anchor",
-          "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:50.411Z",
-          "failureReason": "ENOTFOUND",
-          "httpStatus": null
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:37.136Z",
+          "failureReason": null,
+          "httpStatus": 206
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Legend%20of%20the%20Guardians%20The%20Owls%20of%20Gahool%20720p/Legend%20of%20the%20Guardians%20The%20Owls%20of%20Gahool%20720p.mkv",
@@ -121,12 +166,12 @@
           "label": "دانلود 720p",
           "quality": "720p",
           "size": "672MB",
-          "extractedAt": "2026-11-17T07:22:25.450Z",
+          "extractedAt": "2026-12-01T12:52:04.075Z",
           "evidence": "public-anchor",
-          "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:51.489Z",
-          "failureReason": "ENOTFOUND",
-          "httpStatus": null
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:38.823Z",
+          "failureReason": null,
+          "httpStatus": 206
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Legend%20of%20the%20Guardians%20The%20Owls%20of%20Gahool%20720p/Legend_of_the_Guardians_Sound.rar",
@@ -136,12 +181,12 @@
           "label": "دانلود صوت دوبله فارسی",
           "quality": null,
           "size": null,
-          "extractedAt": "2026-11-17T07:22:25.450Z",
+          "extractedAt": "2026-12-01T12:52:04.075Z",
           "evidence": "public-anchor",
           "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:52.496Z",
-          "failureReason": "ENOTFOUND",
-          "httpStatus": null
+          "checkedAt": "2026-12-01T13:36:40.502Z",
+          "failureReason": "Response is not a recognized media header",
+          "httpStatus": 206
         }
       ]
     },
@@ -157,12 +202,12 @@
           "label": "دانلود 1080p",
           "quality": "1080p",
           "size": "1.61GB",
-          "extractedAt": "2026-11-17T07:22:28.829Z",
+          "extractedAt": "2026-12-01T12:52:07.994Z",
           "evidence": "public-anchor",
-          "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:53.504Z",
-          "failureReason": "ENOTFOUND",
-          "httpStatus": null
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:42.194Z",
+          "failureReason": null,
+          "httpStatus": 206
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Ice%20Age%205/Ice.Age.Collision.Course.2016.720p.Bluray.6CH.DTS.v2-GLORY%20(www.Glorytoon.com).mkv",
@@ -172,12 +217,12 @@
           "label": "دانلود 720p",
           "quality": "720p",
           "size": "945MB",
-          "extractedAt": "2026-11-17T07:22:28.829Z",
+          "extractedAt": "2026-12-01T12:52:07.994Z",
           "evidence": "public-anchor",
-          "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:54.525Z",
-          "failureReason": "ENOTFOUND",
-          "httpStatus": null
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:43.886Z",
+          "failureReason": null,
+          "httpStatus": 206
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Ice%20Age%205/Ice.Age.Collision.Course.2016.6CH.DTS.v2-GLORY_PersianSound%20(www.Glorytoon.com).rar",
@@ -187,12 +232,12 @@
           "label": "دانلود DTS 6CH Sound",
           "quality": null,
           "size": "310MB",
-          "extractedAt": "2026-11-17T07:22:28.829Z",
+          "extractedAt": "2026-12-01T12:52:07.994Z",
           "evidence": "public-anchor",
           "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:55.537Z",
-          "failureReason": "ENOTFOUND",
-          "httpStatus": null
+          "checkedAt": "2026-12-01T13:36:45.730Z",
+          "failureReason": "Response is not a recognized media header",
+          "httpStatus": 206
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Ice%20Age%205/Ice.Age.Collision.Course.2016.2CH.MP3.v2-GLORY_PersianSound%20(www.Glorytoon.com).rar",
@@ -202,12 +247,405 @@
           "label": "دانلود صوت دوبله فارسی",
           "quality": null,
           "size": null,
-          "extractedAt": "2026-11-17T07:22:28.829Z",
+          "extractedAt": "2026-12-01T12:52:07.994Z",
           "evidence": "public-anchor",
           "availability": "unverified",
-          "checkedAt": "2026-11-17T07:17:56.617Z",
-          "failureReason": "ENOTFOUND",
-          "httpStatus": null
+          "checkedAt": "2026-12-01T13:36:47.435Z",
+          "failureReason": "Response is not a recognized media header",
+          "httpStatus": 206
+        }
+      ]
+    },
+    "tt12801262": {
+      "title": "Luca",
+      "year": 2021,
+      "downloads": [
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/LucaPreOrder/Luca.2021.GLORY.1080p_www.Glorytoon.com_.mp4",
+          "sourceUrl": "https://glorytoon.com/luca-2021-glory",
+          "fileName": "Luca.2021.GLORY.1080p_www.Glorytoon.com_.mp4",
+          "kind": "video",
+          "label": "دانلود 1080p",
+          "quality": "1080p",
+          "size": "2.3GB",
+          "extractedAt": "2026-12-01T12:53:32.722Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:49.206Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/LucaPreOrder/Luca.2021.GLORY.720p_www.Glorytoon.com_.mp4",
+          "sourceUrl": "https://glorytoon.com/luca-2021-glory",
+          "fileName": "Luca.2021.GLORY.720p_www.Glorytoon.com_.mp4",
+          "kind": "video",
+          "label": "دانلود 720p",
+          "quality": "720p",
+          "size": "1.1GB",
+          "extractedAt": "2026-12-01T12:53:32.722Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:50.916Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/LucaPreOrder/Luca.2021.GLORY.408p_www.Glorytoon.com_.mp4",
+          "sourceUrl": "https://glorytoon.com/luca-2021-glory",
+          "fileName": "Luca.2021.GLORY.408p_www.Glorytoon.com_.mp4",
+          "kind": "video",
+          "label": "دانلود 480p",
+          "quality": "480p",
+          "size": "515MB",
+          "extractedAt": "2026-12-01T12:53:32.722Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:52.792Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/LucaPreOrder/Luca.2021.DD5.1.GLORY_PersianSound_www.Glorytoon.com_.rar",
+          "sourceUrl": "https://glorytoon.com/luca-2021-glory",
+          "fileName": "Luca.2021.DD5.1.GLORY_PersianSound_www.Glorytoon.com_.rar",
+          "kind": "dub-audio",
+          "label": "دانلود صوت دوبله فارسی",
+          "quality": null,
+          "size": null,
+          "extractedAt": "2026-12-01T12:53:32.722Z",
+          "evidence": "public-anchor",
+          "availability": "unverified",
+          "checkedAt": "2026-12-01T13:36:54.428Z",
+          "httpStatus": 206,
+          "failureReason": "Response is not a recognized media header"
+        }
+      ]
+    },
+    "tt0414853": {
+      "title": "Barnyard",
+      "year": 2006,
+      "downloads": [
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Barnyard/Barnyard.2006.BluRay.360p.x264-GLORY_www.Glorycartoon.com_.mkv",
+          "sourceUrl": "https://glorytoon.com/barnyard-2006-glory",
+          "fileName": "Barnyard.2006.BluRay.360p.x264-GLORY_www.Glorycartoon.com_.mkv",
+          "kind": "video",
+          "label": "دانلود 360p",
+          "quality": "360p",
+          "size": "362MB",
+          "extractedAt": "2026-12-01T12:53:41.530Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:56.191Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Barnyard/Barnyard.2006.BluRay.720p.x264-GLORY_www.Glorycartoon.com_.mkv",
+          "sourceUrl": "https://glorytoon.com/barnyard-2006-glory",
+          "fileName": "Barnyard.2006.BluRay.720p.x264-GLORY_www.Glorycartoon.com_.mkv",
+          "kind": "video",
+          "label": "دانلود 720p",
+          "quality": "720p",
+          "size": "849MB",
+          "extractedAt": "2026-12-01T12:53:41.530Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:57.921Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Barnyard/Barnyard.2006.BluRay.1080p.x264-GLORY_www.Glorycartoon.com_.mkv",
+          "sourceUrl": "https://glorytoon.com/barnyard-2006-glory",
+          "fileName": "Barnyard.2006.BluRay.1080p.x264-GLORY_www.Glorycartoon.com_.mkv",
+          "kind": "video",
+          "label": "دانلود 1080p",
+          "quality": "1080p",
+          "size": "1.60GB",
+          "extractedAt": "2026-12-01T12:53:41.530Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:36:59.634Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Barnyard/Barnyard.2006.BluRay.AUDIO-GLORY_www.Glorycartoon.com_.zip",
+          "sourceUrl": "https://glorytoon.com/barnyard-2006-glory",
+          "fileName": "Barnyard.2006.BluRay.AUDIO-GLORY_www.Glorycartoon.com_.zip",
+          "kind": "dub-audio",
+          "label": "دانلود صوت دوبله فارسی",
+          "quality": null,
+          "size": null,
+          "extractedAt": "2026-12-01T12:53:41.530Z",
+          "evidence": "public-anchor",
+          "availability": "unverified",
+          "checkedAt": "2026-12-01T13:37:02.238Z",
+          "httpStatus": 206,
+          "failureReason": "Response is not a recognized media header"
+        }
+      ]
+    },
+    "tt0327084": {
+      "title": "Over the Hedge",
+      "year": 2006,
+      "downloads": [
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Over%20the%20Hedge/Over%20the%20Hedge%20720p-GLORY%20%28www.Glorytoon.com%29.mkv",
+          "sourceUrl": "https://glorytoon.com/over-the-hedge-glory-dubbed",
+          "fileName": "Over the Hedge 720p-GLORY (www.Glorytoon.com).mkv",
+          "kind": "video",
+          "label": "دانلود 720p",
+          "quality": "720p",
+          "size": "588MB",
+          "extractedAt": "2026-12-01T12:53:46.128Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:37:05.177Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Over%20the%20Hedge/Over%20the%20Hedge_Sound.rar",
+          "sourceUrl": "https://glorytoon.com/over-the-hedge-glory-dubbed",
+          "fileName": "Over the Hedge_Sound.rar",
+          "kind": "dub-audio",
+          "label": "دانلود صوت دوبله فارسی",
+          "quality": null,
+          "size": null,
+          "extractedAt": "2026-12-01T12:53:46.128Z",
+          "evidence": "public-anchor",
+          "availability": "unverified",
+          "checkedAt": "2026-12-01T13:37:09.668Z",
+          "httpStatus": 206,
+          "failureReason": "Response is not a recognized media header"
+        }
+      ]
+    },
+    "tt0317705": {
+      "title": "The Incredibles",
+      "year": 2004,
+      "downloads": [
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/The%20Incredibles/Incredibles%201080p.mkv",
+          "sourceUrl": "https://glorytoon.com/the-incredibles-1-glory",
+          "fileName": "Incredibles 1080p.mkv",
+          "kind": "video",
+          "label": "دانلود 1080p",
+          "quality": "1080p",
+          "size": "1.2GB",
+          "extractedAt": "2026-12-01T12:53:50.258Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:37:16.560Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/The%20Incredibles/Incredibles%20720p.mkv",
+          "sourceUrl": "https://glorytoon.com/the-incredibles-1-glory",
+          "fileName": "Incredibles 720p.mkv",
+          "kind": "video",
+          "label": "دانلود 720p",
+          "quality": "720p",
+          "size": "681MB",
+          "extractedAt": "2026-12-01T12:53:50.258Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:37:22.304Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/The%20Incredibles/Incredibles_Sound.rar",
+          "sourceUrl": "https://glorytoon.com/the-incredibles-1-glory",
+          "fileName": "Incredibles_Sound.rar",
+          "kind": "dub-audio",
+          "label": "دانلود صوت دوبله فارسی",
+          "quality": null,
+          "size": null,
+          "extractedAt": "2026-12-01T12:53:50.258Z",
+          "evidence": "public-anchor",
+          "availability": "unverified",
+          "checkedAt": "2026-12-01T13:37:27.442Z",
+          "httpStatus": 206,
+          "failureReason": "Response is not a recognized media header"
+        }
+      ]
+    },
+    "tt0485601": {
+      "title": "The Secret of Kells",
+      "year": 2009,
+      "downloads": [
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/The%20Secret%20of%20Kells%202009%20720p/The%20Secret%20of%20Kells%202009%201080p.mkv",
+          "sourceUrl": "https://glorytoon.com/the-secret-of-kells-2009-glory",
+          "fileName": "The Secret of Kells 2009 1080p.mkv",
+          "kind": "video",
+          "label": "دانلود 1080p",
+          "quality": "1080p",
+          "size": "956MB",
+          "extractedAt": "2026-12-01T12:53:58.392Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:37:30.683Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/The%20Secret%20of%20Kells%202009%20720p/The%20Secret%20of%20Kells%202009%20720p.mkv",
+          "sourceUrl": "https://glorytoon.com/the-secret-of-kells-2009-glory",
+          "fileName": "The Secret of Kells 2009 720p.mkv",
+          "kind": "video",
+          "label": "دانلود 720p",
+          "quality": "720p",
+          "size": "512MB",
+          "extractedAt": "2026-12-01T12:53:58.392Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:37:33.397Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/The%20Secret%20of%20Kells%202009%20720p/25fps_The_Secret_of_Kells_Sound.rar",
+          "sourceUrl": "https://glorytoon.com/the-secret-of-kells-2009-glory",
+          "fileName": "25fps_The_Secret_of_Kells_Sound.rar",
+          "kind": "dub-audio",
+          "label": "دانلود صوت دوبله فارسی",
+          "quality": null,
+          "size": null,
+          "extractedAt": "2026-12-01T12:53:58.392Z",
+          "evidence": "public-anchor",
+          "availability": "unverified",
+          "checkedAt": "2026-12-01T13:37:35.155Z",
+          "httpStatus": 206,
+          "failureReason": "Response is not a recognized media header"
+        }
+      ]
+    },
+    "tt0361089": {
+      "title": "Valiant",
+      "year": 2005,
+      "downloads": [
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Valiant%202005%20720p/Valiant%202005%201080p.mkv",
+          "sourceUrl": "https://glorytoon.com/valiant-2005-glorydubbed",
+          "fileName": "Valiant 2005 1080p.mkv",
+          "kind": "video",
+          "label": "دانلود 1080p",
+          "quality": "1080p",
+          "size": "921MB",
+          "extractedAt": "2026-12-01T12:54:06.534Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:37:36.844Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Valiant%202005%20720p/Valiant%202005%20720p.mkv",
+          "sourceUrl": "https://glorytoon.com/valiant-2005-glorydubbed",
+          "fileName": "Valiant 2005 720p.mkv",
+          "kind": "video",
+          "label": "دانلود 720p",
+          "quality": "720p",
+          "size": "532MB",
+          "extractedAt": "2026-12-01T12:54:06.534Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:37:38.805Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Valiant%202005%20720p/Valiant_Sound.rar",
+          "sourceUrl": "https://glorytoon.com/valiant-2005-glorydubbed",
+          "fileName": "Valiant_Sound.rar",
+          "kind": "dub-audio",
+          "label": "دانلود صوت دوبله فارسی",
+          "quality": null,
+          "size": null,
+          "extractedAt": "2026-12-01T12:54:06.534Z",
+          "evidence": "public-anchor",
+          "availability": "unverified",
+          "checkedAt": "2026-12-01T13:37:40.997Z",
+          "httpStatus": 206,
+          "failureReason": "Response is not a recognized media header"
+        }
+      ]
+    },
+    "tt0298148": {
+      "title": "Shrek 2",
+      "year": 2004,
+      "downloads": [
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Shrek%202%202004%20720p/Shrek%202%202004%20720p.mkv",
+          "sourceUrl": "https://glorytoon.com/shrek-2-glory-2004",
+          "fileName": "Shrek 2 2004 720p.mkv",
+          "kind": "video",
+          "label": "دانلود 720p",
+          "quality": "720p",
+          "size": "642MB",
+          "extractedAt": "2026-12-01T12:54:54.941Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:37:42.693Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Shrek%202%202004%20720p/Shrek_2_Sound.rar",
+          "sourceUrl": "https://glorytoon.com/shrek-2-glory-2004",
+          "fileName": "Shrek_2_Sound.rar",
+          "kind": "dub-audio",
+          "label": "دانلود صوت دوبله فارسی",
+          "quality": null,
+          "size": null,
+          "extractedAt": "2026-12-01T12:54:54.941Z",
+          "evidence": "public-anchor",
+          "availability": "unverified",
+          "checkedAt": "2026-12-01T13:37:45.547Z",
+          "httpStatus": 206,
+          "failureReason": "Response is not a recognized media header"
+        }
+      ]
+    },
+    "tt0121164": {
+      "title": "Corpse Bride",
+      "year": 2005,
+      "downloads": [
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Corpse%20Bride%20720p/Corpse%20Bride%20720p.mkv",
+          "sourceUrl": "https://glorytoon.com/corpse-bride-2005",
+          "fileName": "Corpse Bride 720p.mkv",
+          "kind": "video",
+          "label": "دانلود 720p",
+          "quality": "720p",
+          "size": "505MB",
+          "extractedAt": "2026-12-01T12:54:59.572Z",
+          "evidence": "public-anchor",
+          "availability": "available",
+          "checkedAt": "2026-12-01T13:37:51.182Z",
+          "httpStatus": 206,
+          "failureReason": null
+        },
+        {
+          "url": "https://dl.glorycartoon.com/dl/glory/Corpse%20Bride%20720p/Corpse_Bride_Sound.rar",
+          "sourceUrl": "https://glorytoon.com/corpse-bride-2005",
+          "fileName": "Corpse_Bride_Sound.rar",
+          "kind": "dub-audio",
+          "label": "دانلود صوت دوبله فارسی",
+          "quality": null,
+          "size": null,
+          "extractedAt": "2026-12-01T12:54:59.572Z",
+          "evidence": "public-anchor",
+          "availability": "unverified",
+          "checkedAt": "2026-12-01T13:37:53.740Z",
+          "httpStatus": 206,
+          "failureReason": "Response is not a recognized media header"
         }
       ]
     }

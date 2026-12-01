@@ -35,6 +35,19 @@ test('same-named remix and original recordings do not collapse during batch matc
   assert.equal(mergeMeloobitTracks([original], [remix]).length, 2);
 });
 
+test('a parser availability flag is not media-prefix evidence, while a fresh proved prefix can be reused', async () => {
+  const claimed = track('claimed', 'https://cdn.test/claimed.mp3');
+  claimed.sources[0].available = true; claimed.sources[0].checkedAt = new Date().toISOString();
+  let requests = 0;
+  const invalid = await verifyMusicSources([claimed], { gapMs: 0, fetchImpl: async () => {
+    requests++; return new Response('<html>missing file</html>', { headers: { 'content-type': 'text/html' } });
+  } });
+  assert.equal(requests, 1); assert.equal(invalid.tracks.length, 0);
+  const proved = structuredClone(claimed); proved.sources[0].verification = 'media-prefix-v1';
+  const reused = await verifyMusicSources([proved], { gapMs: 0, fetchImpl: async () => { throw Error('must reuse checked evidence'); } });
+  assert.equal(reused.tracks.length, 1); assert.equal(reused.checks[0].reused, true);
+});
+
 test('ambiguous same-title/year source IDs do not create duplicate new cards or cross-attach files', () => {
   const old = { id: 'familymovie-a', title: 'Film', originalTitle: 'Film', type: 'movie', year: 2026, links: [{ url: 'https://one.test/a.mp4' }] };
   const fresh = { ...old, id: 'moviesho-new', persianTitle: 'فیلم نمونه', links: [{ url: 'https://two.test/b.mp4' }] };

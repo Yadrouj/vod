@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { unzipSync } from 'fflate';
 import path from "node:path";
-import { appReleaseUrl, bundledAppReleases } from "../../lib/app-releases";
+import { appReleaseUrl, publicAppReleaseUrl, bundledAppReleases } from "../../lib/app-releases";
 import { BRAND_SLOGAN_FA } from "../../lib/brand";
 import staged from '../../lib/data/android-app-staged.json';
 import { APP_WEB_ORIGIN } from '../../lib/app-origin';
@@ -18,7 +18,7 @@ test("release buttons accept only explicit credential-free HTTPS URLs", () => {
 test("bundled preview downloads exist, match their checksums and native versions, and contain no signing keys", () => {
   for (const [edition, release] of Object.entries(bundledAppReleases)) {
     const url = new URL(release.url);
-    assert.equal(url.origin, APP_WEB_ORIGIN);
+    assert.equal(url.origin, "https://sarvnema.ir");
     assert.match(url.pathname, /^\/apps\/releases\/sarvnema-(?:android|tv)-[\d.]+-preview\.apk$/);
     assert.equal(appReleaseUrl(release.url), release.url);
     const bytes = readFileSync(path.join("public", url.pathname));
@@ -41,13 +41,14 @@ test("bundled preview downloads exist, match their checksums and native versions
   }
 });
 
-test("promoted app releases and installation guidance use the verified app origin", () => {
+test("app downloads stay public without advertising the alternate app origin", () => {
   assert.equal(staged.ready, true);
   assert.equal(staged.origin, APP_WEB_ORIGIN);
   assert.deepEqual(staged.editions, bundledAppReleases);
   const page = readFileSync("app/apps/page.tsx", "utf8");
-  assert.match(page, /data-app-pwa/);
-  assert.match(page, /href=\{APP_WEB_ORIGIN\}/);
+  assert.doesNotMatch(page, /data-app-pwa|APP_WEB_ORIGIN|staged\.origin/);
+  assert.ok(!page.includes(APP_WEB_ORIGIN));
+  assert.equal(publicAppReleaseUrl(APP_WEB_ORIGIN + '/apps/releases/app.apk'), 'https://sarvnema.ir/apps/releases/app.apk');
   assert.doesNotMatch(page, /خطای ۵۰۲|فقط برای تست پس از اتصال دامنه/);
 });
 

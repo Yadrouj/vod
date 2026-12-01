@@ -58,7 +58,7 @@ export async function verifyMusicSources(tracks, { fetchImpl = fetch, gapMs = 35
   const check = source => {
     if (!checks.has(source.url)) checks.set(source.url, (async () => {
       // Meloobit's bounded source scraper already inspected the file signature.
-      if (source.available === true && Date.now() - Date.parse(source.checkedAt) >= 0 && Date.now() - Date.parse(source.checkedAt) < 86400000) return { available: true, checkedAt: source.checkedAt, reused: true };
+      if (source.available === true && source.verification === 'media-prefix-v1' && Date.now() - Date.parse(source.checkedAt) >= 0 && Date.now() - Date.parse(source.checkedAt) < 86400000) return { available: true, checkedAt: source.checkedAt, verification: 'media-prefix-v1', reused: true };
       const start = Math.max(Date.now(), nextStart); nextStart = start + gapMs;
       await new Promise(resolve => setTimeout(resolve, Math.max(0, start - Date.now())));
       const checkedAt = new Date().toISOString(); let reader;
@@ -69,7 +69,7 @@ export async function verifyMusicSources(tracks, { fetchImpl = fetch, gapMs = 35
         const bytes = Buffer.from(prefix?.value || []);
         const available = [200, 206].includes(response.status) && !/text|html|json|xml|image\//i.test(response.headers.get('content-type') || '')
           && Boolean(isMp3Prefix(bytes) || bytes.toString('ascii', 4, 8) === 'ftyp');
-        return { available, checkedAt, status: response.status };
+        return { available, checkedAt, status: response.status, ...(available ? { verification: 'media-prefix-v1' } : {}) };
       } catch { return { available: false, checkedAt, reason: 'unreachable-or-timeout' }; }
       finally { await reader?.cancel().catch(() => {}); }
     })());
@@ -118,7 +118,12 @@ async function main() {
   const root = `.media-cache/refresh-${day}`;
   const observedAt = new Date().toISOString();
   const option = name => process.argv.find(arg => arg.startsWith(`${name}=`))?.slice(name.length + 1);
-  const incoming = combineVideoSources(await Promise.all(['public/source.json', 'curated-source.json', 'series-source.json', 'f2my-source.json'].map(file => read(path.join(root, file), { items: [] }))));
+  const inputs = option('--inputs') ? await read(option('--inputs'), null) : null;
+  if (inputs && (!Array.isArray(inputs.video) || !Array.isArray(inputs.music)
+    || [...inputs.video, ...inputs.music].some(file => typeof file !== 'string' || path.isAbsolute(file) || file.split(/[\\/]/).includes('..'))
+    || inputs.video.length > 64 || inputs.music.length > 64)) throw new Error('Invalid local refresh input manifest');
+  const videoFiles = inputs?.video || ['public/source.json', 'curated-source.json', 'series-source.json', 'f2my-source.json'];
+  const incoming = combineVideoSources(await Promise.all(videoFiles.map(file => read(path.join(root, file), { items: [] }))));
   // A previous release may already be visible through an overlay while the large
   // raw/LFS archive is intentionally untouched. Match against that effective
   // snapshot so yesterday's additions aren't counted or attributed as new again.
@@ -139,7 +144,8 @@ async function main() {
   });
   videoReport.addedLinks += video.filter(item => !known.has(idOf(item))).reduce((n, item) => n + item.links.length, 0);
 
-  const musicSources = await Promise.all(['music/meloobit-source.json', 'music/musics-fa-checked.json', 'roz-source.json'].map(file => read(path.join(root, file), { tracks: [] })));
+  const musicFiles = inputs?.music || ['music/meloobit-source.json', 'music/musics-fa-checked.json', 'roz-source.json'];
+  const musicSources = await Promise.all(musicFiles.map(file => read(path.join(root, file), { tracks: [] })));
   const candidates = [...new Map(musicSources.flatMap(source => Array.isArray(source) ? source : source.tracks || []).map(track => [track.id, track])).values()];
   const compilations = candidates.filter(track => !isIndividualMusicRelease(track))
     .map(track => ({ id: track.id, title: track.title, sourceUrl: track.sourceUrl,
@@ -148,7 +154,7 @@ async function main() {
     const previous = new Map((await read(path.join(root, 'music-verification.json'), [])).map(check => [check.url, check]));
     for (const track of candidates) track.sources = track.sources.map(source => {
       const checked = previous.get(source.url);
-      return checked?.available && Date.now() - Date.parse(checked.checkedAt) < 86400000 ? { ...source, available: true, checkedAt: checked.checkedAt } : source;
+      return checked?.available && checked.verification === 'media-prefix-v1' && Date.now() - Date.parse(checked.checkedAt) >= 0 && Date.now() - Date.parse(checked.checkedAt) < 86400000 ? { ...source, available: true, verification: checked.verification, checkedAt: checked.checkedAt } : source;
     });
   }
   const verified = await verifyMusicSources(candidates.filter(isIndividualMusicRelease));
@@ -169,7 +175,12 @@ async function main() {
   const oldArtists = new Map(base.artists.map(artist => [artist.slug, artist]));
   const artists = buildArtists(tracks).map(artist => ({ ...oldArtists.get(artist.slug), ...artist }));
   const newTrackIds = tracks.filter(track => !oldById.has(track.id)).map(track => track.id);
-  if (!video.length || video.length > 500 || !tracks.length || tracks.length > 180) throw new Error('Empty or unexpectedly large batch; inspect source reports');
+  const maximum = (key, fallback, ceiling) => {
+    const value = Number(option(key) || fallback);
+    if (!Number.isSafeInteger(value) || value < 1 || value > ceiling) throw new Error(`Invalid ${key}`);
+    return value;
+  };
+  if (!video.length || video.length > maximum('--max-video', 500, 5000) || !tracks.length || tracks.length > maximum('--max-music', 180, 5000)) throw new Error('Empty or unexpectedly large batch; inspect source reports');
   await writeJsonAtomic(`lib/data/media-refresh-${day}-vod.json`, { version: 1, observedAt, items: video, newTitleIds: video.filter(item => !known.has(idOf(item))).map(idOf) });
   await writeJsonAtomic(`lib/data/media-refresh-${day}-music.json`, { version: 1, observedAt, tracks, artists, newTrackIds });
   const report = { observedAt, video: videoReport, music: { candidates: candidates.length, verified: tracks.length, added: newTrackIds.length,

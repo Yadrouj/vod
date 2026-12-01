@@ -12,6 +12,7 @@ import type { PartyMedia, PartyProfile, PartyRoomVisibility } from "@/lib/watch-
 import { WatchTogetherMark } from "@/components/watch-together-mark";
 import { contentRestriction, restrictionMessage } from '@/lib/content-restrictions.mjs';
 import { showAppMessage } from '@/lib/app-messages';
+import { localPartyInvite, publicPartyInvite } from '@/lib/party-invite-url';
 
 export type WatchTogetherPreset = {
   itemId: string;
@@ -316,7 +317,7 @@ export function WatchTogetherLauncher({
         throw new Error(result.error ?? text.createError);
       }
 
-      const roomUrl = `${window.location.origin}/watch-together/${result.roomId}?invite=${encodeURIComponent(result.inviteToken)}`;
+      const roomUrl = publicPartyInvite(result.roomId, result.inviteToken);
       setInviteUrl(roomUrl);
       setCopied(false);
       window.requestAnimationFrame(() => builderRef.current?.scrollTo({ top: 0, behavior: "smooth" }));
@@ -407,7 +408,7 @@ export function WatchTogetherLauncher({
                   <input value={inviteUrl} readOnly aria-label={text.copyLink} />
                 </div>
                 <div className="watch-builder-actions watch-builder-success-actions">
-                  <button type="button" className="play-glow" onClick={() => window.location.assign(inviteUrl)}>
+                  <button type="button" className="play-glow" onClick={() => window.location.assign(localPartyInvite(inviteUrl))}>
                     <WatchTogetherMark /> {text.enter}
                   </button>
                   <button type="button" className="watch-share-button" onClick={shareInvite}>

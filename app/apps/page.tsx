@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { ArrowLeft, Check, Download, Smartphone, Tv } from "lucide-react";
 import { titleMetadata } from "@/lib/seo";
-import { appReleaseUrl, bundledAppReleases } from "@/lib/app-releases";
+import { publicAppReleaseUrl, bundledAppReleases } from "@/lib/app-releases";
 import { BrandLogo } from "@/components/brand-logo";
 import styles from "./apps.module.css";
-import staged from '@/lib/data/android-app-staged.json';
-import { APP_WEB_ORIGIN } from "@/lib/app-origin";
 
 export const metadata = titleMetadata({
   title: "اپلیکیشن سرونما | اندروید موبایل و Android TV",
@@ -14,18 +12,17 @@ export const metadata = titleMetadata({
 });
 
 export default function ApplicationsPage() {
-  const mobileApk = appReleaseUrl(process.env.ANDROID_MOBILE_APK_URL) || bundledAppReleases.mobile.url;
-  const tvApk = appReleaseUrl(process.env.ANDROID_TV_APK_URL) || bundledAppReleases.tv.url;
+  const mobileApk = publicAppReleaseUrl(process.env.ANDROID_MOBILE_APK_URL) || bundledAppReleases.mobile.url;
+  const tvApk = publicAppReleaseUrl(process.env.ANDROID_TV_APK_URL) || bundledAppReleases.tv.url;
   const editions = [
-    { id: "android-mobile", icon: <Smartphone />, platform: "اندروید موبایل", english: "ANDROID · PHONE & TABLET", description: "همان سرونمایی که می‌شناسی، این‌بار در یک اپ سبک؛ بدون نوار آدرس و با دسترسی به فیلم، سریال و موسیقی.", packageId: "ir.sarvnema.app", href: `${APP_WEB_ORIGIN}/`, apk: mobileApk, version: mobileApk === bundledAppReleases.mobile.url ? bundledAppReleases.mobile.version : null,
+    { id: "android-mobile", icon: <Smartphone />, platform: "اندروید موبایل", english: "ANDROID · PHONE & TABLET", description: "همان سرونمایی که می‌شناسی، این‌بار در یک اپ سبک؛ بدون نوار آدرس و با دسترسی به فیلم، سریال و موسیقی.", packageId: "ir.sarvnema.app", href: "/", apk: mobileApk, version: mobileApk === bundledAppReleases.mobile.url ? bundledAppReleases.mobile.version : null,
       features: ["ادامهٔ موسیقی هنگام قفل صفحه و کوچک‌کردن اپ؛ کنترل از اعلان", "رابط واکنش‌گرای سایت، مناسب لمس و صفحهٔ گوشی", "پخش تمام‌صفحه، چرخش ویدئو و انتخاب فایل زیرنویس", "دانلود و دسترسی اختیاری دوربین و میکروفن برای اتاق‌ها"] },
-    { id: "android-tv", icon: <Tv />, platform: "اندروید TV", english: "ANDROID TV · BIG SCREEN", description: "چیدمانی جدا برای فاصلهٔ مبل تا تلویزیون؛ با نوشته‌های خوانا، انتخاب واضح و دکمه‌هایی که با ریموت راحت پیدا می‌شوند.", packageId: "ir.sarvnema.tv", href: `${APP_WEB_ORIGIN}/tv`, apk: tvApk, version: tvApk === bundledAppReleases.tv.url ? bundledAppReleases.tv.version : null,
+    { id: "android-tv", icon: <Tv />, platform: "اندروید TV", english: "ANDROID TV · BIG SCREEN", description: "چیدمانی جدا برای فاصلهٔ مبل تا تلویزیون؛ با نوشته‌های خوانا، انتخاب واضح و دکمه‌هایی که با ریموت راحت پیدا می‌شوند.", packageId: "ir.sarvnema.tv", href: "/tv", apk: tvApk, version: tvApk === bundledAppReleases.tv.url ? bundledAppReleases.tv.version : null,
       features: ["انتخاب با جهت‌ها و OK، بدون نیاز به موس", "انتخاب فصل و قسمت، دوبله یا زیرنویس و سپس کیفیت", "کنترل‌های بزرگ پخش و ادامهٔ تماشا روی همین دستگاه"] },
   ];
   return <div className={styles.page} dir="rtl">
     <header className={styles.header}><BrandLogo locale="fa" compact /><nav aria-label="نسخه‌های اپ سرونما"><a href="#android-mobile">موبایل</a><a href="#android-tv">تلویزیون</a><a href="#setup">راهنمای نصب</a></nav></header>
     <main>
-      <section className={styles.setup} aria-labelledby="app-origin-title"><div><span className={styles.kicker}>APP ADDRESS · 0.6.0 PREVIEW</span><h2 id="app-origin-title">آدرس جدید نسخهٔ اپ</h2><p dir="ltr">{staged.origin}</p>{staged.ready ? <><p>نسخهٔ جدید موبایل و تلویزیون از این آدرس باز می‌شوند؛ فایل نصب نسخهٔ ۰.۶ را پایین همین صفحه دریافت کن. برای نسخهٔ وب‌اپ، آدرس جدید را در مرورگر باز کن و «افزودن به صفحهٔ اصلی» یا «نصب برنامه» را بزن.</p><a className={styles.primary} href={APP_WEB_ORIGIN} data-app-pwa>باز کردن آدرس جدید و نصب وب‌اپ <ArrowLeft /></a></> : <p>اتصال آدرس جدید هنوز آماده نیست؛ تا فعال‌شدن آن از نسخهٔ فعلی پایین صفحه استفاده کن.</p>}<p>اگر وب‌اپ قبلی را نصب کرده‌ای، آن را از آدرس جدید دوباره نصب کن؛ تنظیمات و ورود قبلی خودکار منتقل نمی‌شوند. تغییر آدرس به معنی ناشناس‌شدن ترافیک نیست.</p></div></section>
       <section id="editions" className={styles.editions} aria-labelledby="edition-title"><span className={styles.kicker}>SARVNEMA  /  APPS</span><h1 id="edition-title">سرونما روی دستگاه تو</h1><p className={styles.sectionIntro}>نسخهٔ مناسب دستگاهت را انتخاب کن؛ آرشیو از همان سایت سرونما به‌روز می‌شود.</p>
         <div className={styles.editionGrid}>{editions.map(edition => <article key={edition.id} id={edition.id} className={styles.edition} data-app-edition={edition.id}>
           <div className={styles.editionHeading}><img src="/brand/sarvnema-mark.svg" width="52" height="60" alt="لوگوی سرونما" /><div><span>{edition.english}</span><h3>سرونما <small>برای {edition.platform}</small></h3></div>{edition.icon}</div>

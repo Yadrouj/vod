@@ -2,9 +2,15 @@ import type { VodLink } from "./types";
 import { isDonyayeSource } from "./alternative-source-links.mjs";
 import {videoCodecHint,sameVideoEdition,unsupportedVideoCodec} from './video-codec';
 import {qualityScore} from './release-options';
+import {donyayeLinkKey} from './donyaye-link-updates.mjs';
 
 export function isDonyayeSerial(link?: Partial<VodLink>) {
   return isDonyayeSource(link);
+}
+
+export function hasFreshPlaybackProof(link: Partial<VodLink>, now = Date.now()) {
+  const checked = Date.parse(link.verifiedAt || '');
+  return Number.isFinite(checked) && checked <= now && now - checked <= 7 * 86400000;
 }
 
 export function samePlaybackEpisode(a: Partial<VodLink>, b: Partial<VodLink>) {
@@ -43,7 +49,11 @@ export function preferredPlaybackIndex(sources: VodLink[], requested?: string, r
     return safer >= 0 ? safer : previous;
   }
   const alternative = sources.findIndex(link => !isDonyayeSerial(link) && samePlaybackEpisode(link, sources[previous]));
-  return alternative >= 0 ? alternative : previous;
+  if (alternative >= 0) return alternative;
+  const key = donyayeLinkKey(sources[previous].url);
+  const refreshed = key && !hasFreshPlaybackProof(sources[previous])
+    ? sources.findIndex(link => donyayeLinkKey(link.url) === key && hasFreshPlaybackProof(link)) : -1;
+  return refreshed >= 0 ? refreshed : previous;
 }
 
 export function regionalPlaybackHint(fa: boolean) {

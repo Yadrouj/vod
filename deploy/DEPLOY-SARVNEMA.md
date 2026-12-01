@@ -28,7 +28,7 @@ Routing inventory verified 2026-12-01: the shared nginx is container `arvan-edge
 (`nginx:alpine`, host networking), not a host-installed nginx executable. Its
 read-only config-directory mount is `/opt/arvan-edge/conf.d` → `/etc/nginx/conf.d`.
 The SarvNema server block is in `old-sites.conf` and accepts `sarvnema.ir`,
-`www.sarvnema.ir` and the app alias `sarvnema.zambeel.ir`, using the same app upstream.
+`www.sarvnema.ir` and the configured app alias, using the same app upstream.
 Adding that exact app alias was separately, explicitly requested by the owner;
 that one-time exception does **not** grant routine deployments permission to edit
 or reload the shared proxy. No other virtual host was modified. If direct SSH

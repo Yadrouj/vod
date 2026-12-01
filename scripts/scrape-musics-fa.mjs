@@ -29,11 +29,13 @@ async function main() {
     status.current = `archive page ${page}`; await saveStatus();
     try {
       const discovered = parseListing(await fetchText(listingUrl(page)), forcedCategory);
+      if (page === 1 && !discovered.length) throw new Error('No music entries found on the first listing page; parser/source needs review');
       for (const track of discovered) { const before = tracks.has(track.id); tracks.set(track.id, mergeTrack(tracks.get(track.id), track)); refreshedTrackIds.add(track.id); if (!refreshedTrackRanks.has(track.id)) refreshedTrackRanks.set(track.id, refreshedTrackOrder); refreshedTrackOrder++; if (before) status.tracks.updated++; else status.tracks.new++; }
       status.tracks.discovered += discovered.length; status.pages.complete++;
     } catch (error) { status.tracks.failures++; status.warnings.push(`page ${page}: ${message(error)}`); }
     await saveStatus(); await sleep(delayMs);
   });
+  if (!status.pages.complete) throw new Error('All requested music listings failed; existing source data was preserved');
   const forceDetails = args.has("--refresh-details");
   const recentDetailsOnly = args.has("--recent-details-only");
   const detailCandidates = [...tracks.values()]
@@ -56,7 +58,9 @@ async function main() {
     .filter((track) => !isExcluded(track))
     .map(normalizeArtistSelection)
     .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
-  status.state = "complete"; status.current = null; await Promise.all([writeJson(OUTPUT, data), saveStatus()]);
+  status.state = status.tracks.failures || status.warnings.length ? 'partial' : 'complete';
+  if (status.state === 'partial') process.exitCode = 1;
+  status.current = null; await Promise.all([writeJson(OUTPUT, data), saveStatus()]);
   console.log(JSON.stringify({ source: "musics-fa", tracks: data.length, ...status.tracks, details: status.details.complete }, null, 2));
 }
 

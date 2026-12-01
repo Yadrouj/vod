@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-01T13:36:19.442Z",
+  "video": {
+    "titles": 2340,
+    "movies": 2124,
+    "series": 216,
+    "newTitles": 156,
+    "links": 30620,
+    "episodeSlots": 7499,
+    "addedLinks": 20221,
+    "refreshedSignedLinks": 6077,
+    "existingTitlesReviewed": 2160,
+    "heldBackTitles": 42
+  },
+  "music": {
+    "candidates": 252,
+    "verified": 230,
+    "added": 222,
+    "enriched": 8,
+    "artists": 159,
+    "heldBackAttributions": 3,
+    "heldBackCompilations": 0,
+    "mediaChecked": 393,
+    "mediaAvailable": 392
+  },
+  "coverage": {
+    "video": "Recent public listing pages and current complete Donyaye archive; not a full recrawl of every provider history.",
+    "music": "All nine configured music source groups attempted; selected changed tracks passed media-prefix checks."
+  },
+  "verification": {
+    "type": "Byte-range media-prefix validation, not full-file playback or cross-browser decoding.",
+    "donyayeDeliveryUrls": 160,
+    "donyayeTitles": 80
+  },
+  "supplementaryPublisherDownloads": {
+    "titles": 13,
+    "files": 38,
+    "available": 25,
+    "unverified": 13,
+    "note": "Standalone dub-audio files remain separate from online video sources."
+  },
+  "heldBack": {
+    "unreviewedArchiveProfiles": 3209,
+    "unprovenHostRotations": 28382,
+    "musicAttributionConflicts": 3,
+    "ambiguousGlorytoonTitles": 7
+  },
+  "notes": [
+    "Episode-slot and link totals include historical episodes, qualities and mirrors; they are not counts of newly released episodes.",
+    "Gated, unavailable, app-only and unconfirmed sources were not imported.",
+    "Existing mounted production catalogs are retained; immutable checked release overlays add data without replacing live archives.",
+    "IMDb trends and news were not refreshed by this media-only batch."
+  ]
+}

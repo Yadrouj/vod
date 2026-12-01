@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
+const root=process.cwd();
+for(const provider of ['rozmusic','musics-fa'])test(`${provider}: empty/failed first listing is not a successful run and cannot erase the old source`,{timeout:20000},async t=>{
+  const temp=await mkdtemp(path.join(tmpdir(),'sarvnema-listing-test-'));
+  t.after(async()=>{assert.ok(path.resolve(temp).startsWith(path.join(path.resolve(tmpdir()),'sarvnema-listing-test-')));await rm(temp,{recursive:true,force:true});});
+  const output=path.join(temp,'source.json'),status=path.join(temp,'status.json');
+  const before=provider==='rozmusic'?JSON.stringify({tracks:[],artists:[],marker:'keep-existing'}):JSON.stringify([{id:'keep-existing',sources:[]}]);
+  await mkdir(path.join(temp,'data'),{recursive:true});await writeFile(output,before);
+  const env={...process.env,ROZMUSIC_OUTPUT:output,ROZMUSIC_STATUS_FILE:status,ROZMUSIC_CACHE_DIR:path.join(temp,'roz-cache'),MUSIC_SOURCE_CACHE_DIR:path.join(temp,'music-cache'),MUSICS_FA_OUTPUT:output,MUSICS_FA_STATUS_FILE:status};
+  const args=['--import',pathToFileURL(path.join(root,'scripts/tests/fixtures/unavailable-music-fetch.mjs')).href,path.join(root,`scripts/scrape-${provider}.mjs`),'--pages=1','--video-pages=1','--music-only','--concurrency=1','--delay-ms=180','--retries=2','--refresh-listings'];
+  const child=spawn(process.execPath,args,{cwd:temp,env,windowsHide:true,stdio:['ignore','pipe','pipe']});
+  let log='';child.stdout.on('data',b=>log+=b);child.stderr.on('data',b=>log+=b);
+  const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',resolve);});
+  assert.equal(code,1,log);assert.match(log,/listings failed/);assert.equal(await readFile(output,'utf8'),before);
+  const result=JSON.parse(await readFile(status,'utf8'));assert.equal(result.state,'failed');assert.match(result.error,/listings failed/);
+});

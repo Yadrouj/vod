@@ -96,6 +96,16 @@ test('re-extraction preserves health evidence; empty/blocked scans retain existi
   assert.equal(mergeGlorytoonDownloads(bundle, { version: 1, items: {} }).items[item.imdbCode].downloads.length, 1);
 });
 
+test('fresh checks retain user-supplied provenance without retaining obsolete health', () => {
+  const supplied = { version: 1, items: { [item.imdbCode]: { ...bundle.items[item.imdbCode], downloads: [{ ...video, evidence: 'user-provided', availability: 'unverified' }] } } };
+  const checked = { version: 1, items: { [item.imdbCode]: { ...bundle.items[item.imdbCode], downloads: [{ ...video, availability: 'available', checkedAt: '2026-12-01T10:00:00Z', httpStatus: 206 }] } } };
+  const result = mergeGlorytoonDownloads(supplied, checked).items[item.imdbCode].downloads[0];
+  assert.equal(result.evidence, 'user-provided');
+  assert.equal(result.availability, 'available');
+  assert.equal(result.checkedAt, '2026-12-01T10:00:00Z');
+  assert.equal(supplied.items[item.imdbCode].downloads[0].availability, 'unverified');
+});
+
 test('network verification uses range bytes and binary evidence, not an HTML 200 or fabricated timestamp', async () => {
   let options;
   const checked = await verifyGlorytoonDownload(video, { now, fetcher: async (_url, init) => { options = init; return new Response(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0]), { status: 206 }); } });

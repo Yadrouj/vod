@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { appSocketOrigins } from './lib/app-origin';
+import { appSocketOrigins, APP_PRIVATE_HEADERS, isPrivateAppHost, privateAppDiscoveryResponse } from './lib/app-origin';
 import { randomBytes, randomUUID } from "node:crypto";
 import { createRequestAdmission, RequestBudget, verifiedClientIp } from "./lib/request-admission";
 import next from "next";
@@ -312,6 +312,15 @@ async function start() {
 await Promise.all([app.prepare(), initializeTempPartyMediaStore()]);
 const httpServer = createServer((request, response) => admission.run(request, response, () => {
   const pathname = request.url?.split("?", 1)[0];
+  if (isPrivateAppHost(request.headers.host)) {
+    for (const header of APP_PRIVATE_HEADERS) response.setHeader(header.key, header.value);
+    const discovery = privateAppDiscoveryResponse(request.headers.host, pathname || '/');
+    if (discovery && ['GET', 'HEAD'].includes(request.method || '')) {
+      response.writeHead(discovery.status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' });
+      response.end(request.method === 'HEAD' ? undefined : discovery.body);
+      return;
+    }
+  }
   // Health probes are not visitor traffic; otherwise a 20s Docker probe alone
   // exceeds the nightly idle threshold of 12 requests per five minutes.
   if (pathname !== "/readyz" && pathname !== "/healthz") recordHttpRequest();

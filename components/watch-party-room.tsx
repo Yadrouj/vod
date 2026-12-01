@@ -23,6 +23,7 @@ import { WatchTogetherMark } from "@/components/watch-together-mark";
 import { BRAND_MARK } from "@/lib/brand";
 import { mirroredImageUrl, sizedImageUrl } from "@/lib/image-url";
 import { showAppMessage } from "@/lib/app-messages";
+import { publicPartyInvite } from '@/lib/party-invite-url';
 import type { SubtitleSelection } from "@/lib/subtitle-types";
 import { inferPersonalMediaKind, isSupportedPersonalMediaFile, type PersonalMediaFields, type PersonalMediaKind, type PersonalMediaMode } from "@/lib/watch-party-personal-media";
 import { isDonyayeSerial, needsPlaybackBuffer, playbackFailureText, recoverySources, regionalPlaybackHint, samePlaybackEpisode } from "@/lib/playback-help";
@@ -522,7 +523,7 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
   }
   async function copyInvite() {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(publicPartyInvite(roomId, inviteToken));
       setInviteCopied(true);
       showAppMessage({ title: "لینک رفت توی کلیپ‌بورد ✨", message: "حالا بفرست برای رفیقات؛ تنهایی فیلم دیدن دیگه بهانه نیست.", tone: "success" });
     } catch {
@@ -532,7 +533,7 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
   async function shareInvite() {
     if (navigator.share) {
       try {
-        await navigator.share({ title: playbackTitle(), text: "Join my synchronized watch room on SarvNema.", url: window.location.href });
+        await navigator.share({ title: playbackTitle(), text: "Join my synchronized watch room on SarvNema.", url: publicPartyInvite(roomId, inviteToken) });
         return;
       } catch (reason) {
         if ((reason as { name?: string })?.name === "AbortError") return;

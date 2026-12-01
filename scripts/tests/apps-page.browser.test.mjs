@@ -3,6 +3,7 @@ import test from "node:test";
 import { mkdir, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import staged from '../../lib/data/android-app-staged.json' with { type: 'json' };
 
 test("applications page: mobile/TV editions, real branding, safe release state and responsive layouts", { skip: !process.env.APPS_TEST_ORIGIN || !process.env.PLAYWRIGHT_MODULE, timeout: 180000 }, async () => {
   const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
@@ -24,7 +25,8 @@ test("applications page: mobile/TV editions, real branding, safe release state a
       });
       assert.match(await page.title(), /اندروید موبایل.*Android TV/);
       assert.equal(await page.locator('[data-app-edition]').count(), 2);
-      assert.equal(await page.locator('[data-app-pwa]').getAttribute('href'), 'https://sarvnema.zambeel.ir');
+      assert.equal(await page.locator('[data-app-pwa]').count(), 0);
+      assert.ok(!(await page.content()).includes(staged.origin), 'public page must not serialize the alternate app address');
       assert.doesNotMatch(await page.locator('main').innerText(), /خطای ۵۰۲/);
       for (const [edition, id] of [["android-mobile", "ir.sarvnema.app"], ["android-tv", "ir.sarvnema.tv"]]) {
         const card = page.locator(`[data-app-edition="${edition}"]`);
@@ -37,7 +39,7 @@ test("applications page: mobile/TV editions, real branding, safe release state a
         assert.equal(await download.getAttribute("href"), release.url);
         assert.notEqual(await download.getAttribute("download"), null);
         assert.ok((await card.innerText()).includes(release.version));
-        assert.equal(new URL(release.url).origin, 'https://sarvnema.zambeel.ir');
+        assert.equal(new URL(release.url).origin, 'https://sarvnema.ir');
         assert.match(await card.innerText(), /نسخهٔ آزمایشی/);
         if (width === 320) {
           const response = await page.request.get(new URL(new URL(release.url).pathname, process.env.APPS_TEST_ORIGIN).href);
