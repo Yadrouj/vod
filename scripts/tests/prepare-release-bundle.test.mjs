@@ -5,6 +5,13 @@ import { mergeMeloobitTracks } from '../meloobit-source.mjs';
 
 const track = (id, url) => ({ id, title: 'Song', persianTitle: 'آهنگ', kind: 'track', artist: { name: 'Singer', slug: 'singer', sourceUrl: 'https://publisher.test/' }, artists: [{ name: 'Singer', slug: 'singer', sourceUrl: 'https://publisher.test/' }], sourceUrl: 'https://publisher.test/song/', sources: [{ url, kind: 'download', provider: 'meloobit' }] });
 
+test('archive directory indexes, publisher pages and trailers cannot masquerade as playable releases',()=>{
+  const entry={id:'tt1234567',title:'Series',links:[{url:'https://cdn.test/SoftSub/S01/1080p.BluRay'},{url:'https://publisher.test/title/'},{url:'https://cdn.test/trailer.mp4',mediaKind:'trailer'},{url:'https://cdn.test/S01E02.mp4'}]};
+  const result=combineVideoSources([{items:[entry]}]);
+  assert.deepEqual(result[0].links.map(link=>link.url),['https://cdn.test/S01E02.mp4']);
+  assert.equal(combineVideoSources([{items:[{...entry,links:entry.links.slice(0,3)}]}]).length,0);
+});
+
 test('video batches exclude takedowns, merge only exact IDs and retain publisher pages', () => {
   const first = { id: 'tt1234567', imdbCode: 'tt1234567', title: 'Film', sourcePageUrl: 'https://first.test/', links: [{ url: 'https://cdn.test/a.mkv' }] };
   const second = { ...first, sourcePageUrl: 'https://second.test/', links: [{ url: 'https://cdn.test/b.mkv' }] };

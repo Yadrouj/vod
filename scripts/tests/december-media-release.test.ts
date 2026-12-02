@@ -6,8 +6,13 @@ import {applyCurrentMusicReleases} from '../../lib/current-music-release';
 import {musicSourceStamp} from '../../lib/music-suggest';
 import type {VodCatalogIndex} from '../../lib/types';
 import type {MusicIndex} from '../../lib/music-types';
-const video=JSON.parse(readFileSync('lib/data/media-refresh-2026-12-01-vod.json','utf8'));
-const music=JSON.parse(readFileSync('lib/data/media-refresh-2026-12-01-music.json','utf8'));
+const video=JSON.parse(readFileSync('lib/data/media-refresh-2026-12-02-vod.json','utf8'));
+const music=JSON.parse(readFileSync('lib/data/media-refresh-2026-12-02-music.json','utf8'));
+
+test('new release overlays contain actual media files, never archive folder indexes',()=>{
+  for(const item of video.items) for(const link of item.links)
+    assert.match(new URL(link.url).pathname,/\.(?:mkv|mp4|m4v|webm|avi|mov|wmv|ts|m3u8|mpd)$/i,item.imdbCode);
+});
 
 test('prebuilt music suggestions become stale when the current checked release changes',async()=>{
   assert.ok((await musicSourceStamp()).includes(music.observedAt));

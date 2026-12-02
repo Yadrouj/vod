@@ -5,6 +5,12 @@ import { MELOOBIT_ROOT, MELOOBIT_ARCHIVE, MELOOBIT_DOWNLOAD_ROOT, siteUrl, downl
   parseMeloobitDetail, parseMeloobitCollections, matchingIndexSources, mergeSources } from './meloobit-source.mjs';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+export function staleMeloobitLock(lock, now = Date.now(), probe = pid => process.kill(pid,0)) {
+  if (Number.isFinite(lock?.expiresAt) && now >= lock.expiresAt) return true;
+  if (!Number.isSafeInteger(lock?.pid) || lock.pid <= 0) return false;
+  try { probe(lock.pid); return false; }
+  catch (error) { return error.code === 'ESRCH'; }
+}
 async function readJson(file, fallback) { try { return JSON.parse(await readFile(file,'utf8')); } catch (e) { if(e.code !== 'ENOENT') throw e; return fallback; } }
 async function atomic(file, value) {
   await mkdir(path.dirname(file), {recursive:true});
@@ -36,7 +42,7 @@ export async function scrapeMeloobit(options = cliOptions()) {
   try { lock=await open(lockFile,'wx'); } catch(e) {
     if(e.code !== 'EEXIST') throw e;
     const old=await readJson(lockFile,{});
-    if(!old.expiresAt || Date.now() < old.expiresAt) return {state:'locked'};
+    if(!staleMeloobitLock(old)) return {state:'locked'};
     await unlink(lockFile); lock=await open(lockFile,'wx');
   }
   const startedAt=new Date().toISOString(), deadline=Date.now()+options.budgetMs;

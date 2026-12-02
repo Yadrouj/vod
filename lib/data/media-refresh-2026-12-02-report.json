@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-02T07:59:57.512Z",
+  "video": {
+    "titles": 394,
+    "movies": 176,
+    "series": 218,
+    "newTitles": 117,
+    "links": 29701,
+    "episodeSlots": 7826,
+    "addedLinks": 18691,
+    "refreshedSignedLinks": 5841,
+    "existingTitlesReviewed": 180,
+    "heldBackTitles": 24
+  },
+  "music": {
+    "candidates": 96,
+    "verified": 83,
+    "added": 79,
+    "enriched": 4,
+    "artists": 36,
+    "heldBackAttributions": 2,
+    "heldBackCompilations": 0,
+    "mediaChecked": 314,
+    "mediaAvailable": 313
+  },
+  "editorial": [
+    {
+      "file": "vod-news.json",
+      "observedAt": "2026-12-02T07:05:26.071Z",
+      "items": 10
+    },
+    {
+      "file": "magazine.json",
+      "observedAt": "2026-12-02T07:05:19.930Z",
+      "items": 30
+    },
+    {
+      "file": "imdb-trending.json"
+    },
+    {
+      "file": "imdb-hero-art.json"
+    },
+    {
+      "file": "iran-box-office.json",
+      "observedAt": "2026-12-02T07:39:59.000Z",
+      "items": 39
+    },
+    {
+      "file": "world-box-office.json",
+      "observedAt": "2026-12-02T07:05:19.831Z",
+      "items": 30
+    }
+  ],
+  "regionalTracksChecked": 328,
+  "regionalNewIds": 0,
+  "previousRegionalTracks": 328,
+  "verification": "Music prefix checks validate small media responses, not full playback; video links are extracted from public publisher pages.",
+  "imdbChartRefresh": { "state": "retained", "reason": "Public chart requests returned HTTP 403 locally and fetch errors on the normal server retry; existing observation dates were preserved.", "movieObservedAt": "2026-11-22T00:00:00Z", "seriesObservedAt": "2026-09-07T13:32:54Z" },
+  "scope": "Bounded recent-page refresh, not a full history crawl of every source.",
+  "sources": {
+    "videoArchive": "complete public archive checked; existing file URLs retained, unverified mirror rotations and directory indexes excluded",
+    "curated": "138 usable profiles from 140 detail-page budget",
+    "f2my": "100 detail profiles checked",
+    "public": "177 profiles checked; archive listing remains partial",
+    "music": "All nine configured source groups attempted; Meloobit reached its bounded time budget with 58 checked tracks and retained a resume checkpoint",
+    "news": "10 dated items from public feeds; IMDb news rejected access and was not bypassed",
+    "magazine": "30 existing articles revalidated, 10 revised; original publication dates preserved"
+  },
+  "notes": [
+    "Directory URLs are never treated as downloadable episodes.",
+    "Episode and link totals include historical variants, not only newly released episodes.",
+    "This report describes local refreshed artifacts; publication requires deploying the committed release."
+  ]
+}

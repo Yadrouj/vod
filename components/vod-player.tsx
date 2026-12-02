@@ -25,6 +25,8 @@ import { useMediaWarmup } from './use-media-warmup';
 import { useVideoFrameGuard } from './use-video-frame-guard';
 import { playbackFailureText } from '@/lib/playback-help';
 import { mirroredImageUrl } from "@/lib/image-url";
+import { NextEpisode } from './next-episode';
+import { nextEpisodeIndex as findNextEpisode } from '@/lib/next-episode';
 
 export function VodPlayer({
   title,
@@ -198,10 +200,15 @@ export function VodPlayer({
     ? [...new Set(sources.map((source) => source.season).filter((season): season is number => season != null))].sort((a, b) => a - b)
     : [];
 
-  const nextEpisodeIndex = hasStructuredEpisodes ? sources.map((source, index) => ({ source, index }))
-    .filter(({ source }) => source.season != null && source.episode != null &&
-      (source.season > (active?.season ?? 0) || (source.season === active?.season && source.episode > (active?.episode ?? 0))))
-    .sort((a, b) => a.source.season! - b.source.season! || a.source.episode! - b.source.episode!)[0]?.index ?? -1 : -1;
+  const nextEpisodeIndex = useMemo(() => isSeries ? findNextEpisode(playableSources,active) : -1,[isSeries,playableSources,active]);
+  function playNextEpisode() {
+    if (nextEpisodeIndex < 0) return;
+    changeSource(String(nextEpisodeIndex));
+    // Ended media is paused: explicitly continue and never restore old progress
+    // from another visit to the next episode.
+    pendingSeekRef.current = 0;
+    playAfterSourceReadyRef.current = true;
+  }
 
   function openEpisodes() { setChoiceIndex(activeIndex); setSelectionOpen(true); setSettingsOpen(false); }
   const episodes = hasStructuredEpisodes
@@ -306,7 +313,8 @@ export function VodPlayer({
     setDelivery({ url: next.url, index: 0 });
     const sameEpisode = !isSeries || (next.season === active?.season && next.episode === active?.episode);
     pendingSeekRef.current = sameEpisode ? pendingSeekRef.current ?? videoRef.current?.currentTime ?? 0 : null;
-    saveProgress(videoRef.current?.currentTime ?? 0);
+    // onEnded already removed the completed episode from resume history.
+    if (!videoRef.current?.ended) saveProgress(videoRef.current?.currentTime ?? 0);
     setMediaError(0);
     setMediaErrorDetail("");
     setMessage("");
@@ -482,9 +490,12 @@ export function VodPlayer({
           onChooseSource={openEpisodes}
           source={String(activeIndex)} onSource={changeSource} settingsOpen={settingsOpen} onSettings={open => { setSettingsOpen(open); if (open) setSubtitlesOpen(false); }}
           onSubtitles={itemId ? () => { setSubtitlesOpen(value => !value); setSettingsOpen(false); } : undefined}
-          onEpisodes={hasStructuredEpisodes ? openEpisodes : undefined} onNext={nextEpisodeIndex >= 0 ? () => changeSource(String(nextEpisodeIndex)) : undefined}
+          onEpisodes={hasStructuredEpisodes ? openEpisodes : undefined} onNext={nextEpisodeIndex >= 0 ? playNextEpisode : undefined}
           onVisibility={setControlsVisible} panelOpen={subtitlesOpen || selectionOpen}
         />
+        {sourceReady && nextEpisodeIndex >= 0 && <NextEpisode key={`next:${mediaKey}`} mediaRef={videoRef} next={playableSources[nextEpisodeIndex]}
+          time={time} duration={duration} paused={paused} suspended={Boolean(mediaError || settingsOpen || subtitlesOpen || selectionOpen)}
+          onNext={playNextEpisode} fa={locale==='fa'}/>}
         {itemId && (
           <PlayerSubtitles
             key={`${itemId}:${active?.season || ''}:${active?.episode || ''}`}

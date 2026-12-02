@@ -13,12 +13,12 @@
           "label": "دانلود 1080p",
           "quality": "1080p",
           "size": "882MB",
-          "extractedAt": "2026-12-01T12:51:59.053Z",
+          "extractedAt": "2026-12-02T07:10:35.402Z",
           "evidence": "public-anchor",
-          "availability": "available",
-          "checkedAt": "2026-12-01T13:36:16.343Z",
-          "failureReason": null,
-          "httpStatus": 206
+          "availability": "unverified",
+          "checkedAt": "2026-11-17T07:17:45.263Z",
+          "failureReason": "ENOTFOUND",
+          "httpStatus": null
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/The%20Emperors%20New%20Groove%202000%20720p/The%20Emperors%20New%20Groove%202000%20720p.mkv",
@@ -28,12 +28,12 @@
           "label": "دانلود 720p",
           "quality": "720p",
           "size": "513MB",
-          "extractedAt": "2026-12-01T12:51:59.053Z",
+          "extractedAt": "2026-12-02T07:10:35.402Z",
           "evidence": "public-anchor",
-          "availability": "available",
-          "checkedAt": "2026-12-01T13:36:25.278Z",
-          "failureReason": null,
-          "httpStatus": 206
+          "availability": "unverified",
+          "checkedAt": "2026-11-17T07:17:46.357Z",
+          "failureReason": "ENOTFOUND",
+          "httpStatus": null
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/The%20Emperors%20New%20Groove%202000%20720p/The_Emporors_New_Groove_Sound.rar",
@@ -43,12 +43,12 @@
           "label": "دانلود صوت دوبله فارسی",
           "quality": null,
           "size": null,
-          "extractedAt": "2026-12-01T12:51:59.053Z",
+          "extractedAt": "2026-12-02T07:10:35.402Z",
           "evidence": "public-anchor",
           "availability": "unverified",
-          "checkedAt": "2026-12-01T13:36:26.928Z",
-          "failureReason": "Response is not a recognized media header",
-          "httpStatus": 206
+          "checkedAt": "2026-11-17T07:17:47.377Z",
+          "failureReason": "ENOTFOUND",
+          "httpStatus": null
         }
       ]
     },
@@ -58,18 +58,18 @@
       "downloads": [
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Encanto/Encanto.2021.GLORY.720p_Sub_www.Glorytoon.com_.mp4",
-          "sourceUrl": "https://glorytoon.com/encanto-2021-glory",
-          "fileName": "Encanto.2021.GLORY.720p_Sub_www.Glorytoon.com_.mp4",
+          "sourceUrl": "https://glorytoon.com/playonline?id=5540&row=1",
           "kind": "video",
           "label": "دانلود 720p",
           "quality": "720p",
-          "size": "1.6GB",
-          "extractedAt": "2026-12-01T12:53:16.575Z",
+          "size": null,
+          "fileName": "Encanto.2021.GLORY.720p_Sub_www.Glorytoon.com_.mp4",
+          "extractedAt": "2026-11-17T00:00:00.000Z",
           "evidence": "user-provided",
-          "availability": "available",
-          "checkedAt": "2026-12-01T13:36:28.558Z",
-          "failureReason": null,
-          "httpStatus": 206
+          "availability": "unverified",
+          "checkedAt": "2026-11-17T07:17:48.388Z",
+          "httpStatus": null,
+          "failureReason": "ENOTFOUND"
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Encanto/Encanto.2021.GLORY.1080p_Sub_www.Glorytoon.com_.mp4",
@@ -132,10 +132,10 @@
           "fileName": "Ice Age 4 Continental Drift 1080p-GLORY (www.Glorytoon.com).mkv",
           "extractedAt": "2026-11-17T00:00:00.000Z",
           "evidence": "user-provided",
-          "availability": "available",
-          "checkedAt": "2026-12-01T13:36:35.224Z",
-          "httpStatus": 206,
-          "failureReason": null
+          "availability": "unverified",
+          "checkedAt": "2026-11-17T07:17:49.406Z",
+          "httpStatus": null,
+          "failureReason": "ENOTFOUND"
         }
       ]
     },
@@ -151,12 +151,12 @@
           "label": "دانلود 1080p",
           "quality": "1080p",
           "size": "959MB",
-          "extractedAt": "2026-12-01T12:52:04.075Z",
+          "extractedAt": "2026-12-02T07:10:40.235Z",
           "evidence": "public-anchor",
-          "availability": "available",
-          "checkedAt": "2026-12-01T13:36:37.136Z",
-          "failureReason": null,
-          "httpStatus": 206
+          "availability": "unverified",
+          "checkedAt": "2026-11-17T07:17:50.411Z",
+          "failureReason": "ENOTFOUND",
+          "httpStatus": null
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Legend%20of%20the%20Guardians%20The%20Owls%20of%20Gahool%20720p/Legend%20of%20the%20Guardians%20The%20Owls%20of%20Gahool%20720p.mkv",
@@ -166,12 +166,12 @@
           "label": "دانلود 720p",
           "quality": "720p",
           "size": "672MB",
-          "extractedAt": "2026-12-01T12:52:04.075Z",
+          "extractedAt": "2026-12-02T07:10:40.235Z",
           "evidence": "public-anchor",
-          "availability": "available",
-          "checkedAt": "2026-12-01T13:36:38.823Z",
-          "failureReason": null,
-          "httpStatus": 206
+          "availability": "unverified",
+          "checkedAt": "2026-11-17T07:17:51.489Z",
+          "failureReason": "ENOTFOUND",
+          "httpStatus": null
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Legend%20of%20the%20Guardians%20The%20Owls%20of%20Gahool%20720p/Legend_of_the_Guardians_Sound.rar",
@@ -181,12 +181,12 @@
           "label": "دانلود صوت دوبله فارسی",
           "quality": null,
           "size": null,
-          "extractedAt": "2026-12-01T12:52:04.075Z",
+          "extractedAt": "2026-12-02T07:10:40.235Z",
           "evidence": "public-anchor",
           "availability": "unverified",
-          "checkedAt": "2026-12-01T13:36:40.502Z",
-          "failureReason": "Response is not a recognized media header",
-          "httpStatus": 206
+          "checkedAt": "2026-11-17T07:17:52.496Z",
+          "failureReason": "ENOTFOUND",
+          "httpStatus": null
         }
       ]
     },
@@ -202,12 +202,12 @@
           "label": "دانلود 1080p",
           "quality": "1080p",
           "size": "1.61GB",
-          "extractedAt": "2026-12-01T12:52:07.994Z",
+          "extractedAt": "2026-12-02T07:10:48.384Z",
           "evidence": "public-anchor",
-          "availability": "available",
-          "checkedAt": "2026-12-01T13:36:42.194Z",
-          "failureReason": null,
-          "httpStatus": 206
+          "availability": "unverified",
+          "checkedAt": "2026-11-17T07:17:53.504Z",
+          "failureReason": "ENOTFOUND",
+          "httpStatus": null
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Ice%20Age%205/Ice.Age.Collision.Course.2016.720p.Bluray.6CH.DTS.v2-GLORY%20(www.Glorytoon.com).mkv",
@@ -217,12 +217,12 @@
           "label": "دانلود 720p",
           "quality": "720p",
           "size": "945MB",
-          "extractedAt": "2026-12-01T12:52:07.994Z",
+          "extractedAt": "2026-12-02T07:10:48.384Z",
           "evidence": "public-anchor",
-          "availability": "available",
-          "checkedAt": "2026-12-01T13:36:43.886Z",
-          "failureReason": null,
-          "httpStatus": 206
+          "availability": "unverified",
+          "checkedAt": "2026-11-17T07:17:54.525Z",
+          "failureReason": "ENOTFOUND",
+          "httpStatus": null
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Ice%20Age%205/Ice.Age.Collision.Course.2016.6CH.DTS.v2-GLORY_PersianSound%20(www.Glorytoon.com).rar",
@@ -232,12 +232,12 @@
           "label": "دانلود DTS 6CH Sound",
           "quality": null,
           "size": "310MB",
-          "extractedAt": "2026-12-01T12:52:07.994Z",
+          "extractedAt": "2026-12-02T07:10:48.384Z",
           "evidence": "public-anchor",
           "availability": "unverified",
-          "checkedAt": "2026-12-01T13:36:45.730Z",
-          "failureReason": "Response is not a recognized media header",
-          "httpStatus": 206
+          "checkedAt": "2026-11-17T07:17:55.537Z",
+          "failureReason": "ENOTFOUND",
+          "httpStatus": null
         },
         {
           "url": "https://dl.glorycartoon.com/dl/glory/Ice%20Age%205/Ice.Age.Collision.Course.2016.2CH.MP3.v2-GLORY_PersianSound%20(www.Glorytoon.com).rar",
@@ -247,12 +247,12 @@
           "label": "دانلود صوت دوبله فارسی",
           "quality": null,
           "size": null,
-          "extractedAt": "2026-12-01T12:52:07.994Z",
+          "extractedAt": "2026-12-02T07:10:48.384Z",
           "evidence": "public-anchor",
           "availability": "unverified",
-          "checkedAt": "2026-12-01T13:36:47.435Z",
-          "failureReason": "Response is not a recognized media header",
-          "httpStatus": 206
+          "checkedAt": "2026-11-17T07:17:56.617Z",
+          "failureReason": "ENOTFOUND",
+          "httpStatus": null
         }
       ]
     },

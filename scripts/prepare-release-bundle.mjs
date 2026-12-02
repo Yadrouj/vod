@@ -22,7 +22,12 @@ export function combineVideoSources(sources) {
   for (const source of sources) for (const item of source.items || []) {
     if (!idOf(item) || contentRestriction(item)) continue;
     const old = items.get(idOf(item));
-    const links = [...new Map([...(old?.links || []), ...(item.links || [])].filter(link => /^https?:\/\//.test(link.url)).map(link => [link.url, link])).values()];
+    const links = [...new Map([...(old?.links || []), ...(item.links || [])].filter(link => {
+      try { const url = new URL(link.url); return /^https?:$/.test(url.protocol) && !url.username && !url.password
+        && /\.(?:mkv|mp4|m4v|webm|avi|mov|wmv|ts|m3u8|mpd)$/i.test(url.pathname) && link.mediaKind !== 'trailer'; }
+      catch { return false; }
+    }).map(link => [link.url, link])).values()];
+    if (!links.length) continue;
     items.set(idOf(item), { ...old, ...item, links,
       groups: unique([...(old?.groups || []), ...(item.groups || []), ...links.map(link => link.group)]),
       qualities: unique([...(old?.qualities || []), ...(item.qualities || []), ...links.map(link => link.quality)]),
