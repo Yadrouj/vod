@@ -44,6 +44,12 @@ export function MobileAppShell({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     const updateConnection = () => setOffline(!navigator.onLine);
+    const installed = window.matchMedia('(display-mode: standalone)');
+    const syncPresentation = () => {
+      const apple = navigator as Navigator & {standalone?:boolean};
+      document.documentElement.toggleAttribute('data-app-installed', installed.matches || apple.standalone === true || /\bSarvNemaAndroid\//.test(navigator.userAgent));
+    };
+    syncPresentation(); installed.addEventListener?.('change',syncPresentation);
     let availableHeight = innerHeight;
     const updateViewport = () => {
       const editing = Boolean(document.activeElement?.matches("input:not([type=range]):not([type=checkbox]), textarea, [contenteditable=true]"));
@@ -69,6 +75,8 @@ export function MobileAppShell({ locale }: { locale: Locale }) {
       document.removeEventListener("focusout", updateViewport);
       window.visualViewport?.removeEventListener("resize", updateViewport);
       delete document.documentElement.dataset.appKeyboard;
+      delete document.documentElement.dataset.appInstalled;
+      installed.removeEventListener?.('change',syncPresentation);
     };
   }, []);
 

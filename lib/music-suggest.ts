@@ -10,7 +10,8 @@ import type { MusicArtist, MusicIndex, MusicTrack } from "./music-types";
 import { currentMusicReleaseStamp } from './current-music-release';
 
 const unzip=promisify(gunzip);
-export const suggestFile=path.resolve("public/data/music-suggest-v1.json.gz");
+export const suggestFile=path.resolve("public/data/music-suggest-v2.json.gz");
+export const bundledSuggestFile=path.resolve("lib/data/music-suggest-v2.json.gz");
 export async function musicSourceStamp() {
   const parts=await Promise.all(["music-artists","hosted-music","melodify-library"].map(async name=>{
     const f=await open(path.resolve("public/data",name+".json"),"r").catch(()=>null);
@@ -23,13 +24,14 @@ export async function musicSourceStamp() {
 export function projectMusic(index:Pick<MusicIndex,"tracks"|"artists">, stamp:string, normalize:(t:MusicTrack)=>MusicTrack=t=>t) {
   const tracks=index.tracks.map(normalize).sort((a,b)=>compareMusicPopularityYear(a,b)||Number(!!b.coverUrl)-Number(!!a.coverUrl)||a.title.localeCompare(b.title)).map(t=>{
     const artists=t.artists.map(a=>a.name);
-    const names=[...new Set([t.title,t.persianTitle,...t.artists.flatMap(a=>[a.name,a.slug,...a.aliases??[]])].filter(Boolean))];
-    const title=searchText([...new Set([t.title,t.persianTitle])].join(" ")), artist=searchText(t.artists.flatMap(a=>[a.name,a.slug,...a.aliases??[]]).join(" "));
-    return {id:t.id,name:t.persianTitle||t.title,names,artists,title,artist,text:searchText([t.title,t.persianTitle,t.category,...t.moods??[],...t.artists.flatMap(a=>[a.name,a.slug,...a.aliases??[]])].join(" ")),
+    const names=[...new Set([t.title,t.persianTitle,t.album?.title,...t.artists.flatMap(a=>[a.name,a.slug,...a.aliases??[]])].filter((name):name is string=>Boolean(name)))];
+    const title=searchText(t.title), localized=searchText(t.persianTitle||t.title), artist=searchText(t.artists.map(a=>a.name).join(' '));
+    return {id:t.id,name:t.persianTitle||t.title,artists,title,localized,artist,text:searchText([...names,t.category,...t.moods??[]].join(" "),1600),
+      ...(t.album?.id && t.album.title ? {album:[t.album.id,t.album.title,t.album.coverUrl] as const} : {}),
       video:t.kind==="video",cover:t.coverUrl,date:t.publishedAt,updated:t.detailCheckedAt??t.publishedAt,folderDate:[t.folder.year,t.folder.month,t.folder.day].filter(Boolean).join("-")};
   });
   const artists=index.artists.map(a=>({slug:a.slug,name:a.name,aliases:a.aliases,coverUrl:a.profileImageUrl||a.coverUrl,trackCount:a.trackCount??a.trackIds.length,playCount:a.playCount,trackIds:[],sourceUrl:"",categories:[]} satisfies MusicArtist));
-  return {version:1,stamp,tracks,artists};
+  return {version:2,stamp,tracks,artists};
 }
 type Snapshot=ReturnType<typeof projectMusic>;
 export function musicSuggestionReader(data:Snapshot) {
@@ -39,14 +41,19 @@ export function musicSuggestionReader(data:Snapshot) {
     let mode:"exact"|"none"|"similar"="exact",matchedQuery=key,corrections:string[]=[];
     let hits=key?data.tracks.filter(t=>t.text.includes(key)):[];
     if(!hits.length && key.length>=3){
-      fuzzy??=new TypoSearchIndex(data.tracks.map(t=>({item:t,text:t.text,names:t.names})));
+      // Keep spelling correction bounded. Exact matching still covers the whole archive.
+      fuzzy??=new TypoSearchIndex(data.tracks.slice(0,8000).map(t=>({item:t,text:t.text,names:[t.title,t.localized,t.artist,t.album?.[1]||'']})));
       const result=fuzzy.search(query); hits=result.items; mode=result.mode; matchedQuery=result.matchedQuery; corrections=result.corrections;
     } else if(!hits.length) mode="none";
     const needle=searchText(matchedQuery), buckets:typeof hits[]=[[],[],[],[]];
-    for(const t of hits){const b=t.title===needle?0:t.title.startsWith(needle)?1:t.artist.startsWith(needle)?2:3;if(buckets[b].length<limit)buckets[b].push(t);}
+    const albums=new Map<string,Snapshot['tracks'][number]>();
+    for(const t of hits){const b=t.title===needle||t.localized===needle?0:t.title.startsWith(needle)||t.localized.startsWith(needle)?1:t.artist.startsWith(needle)?2:3;if(buckets[b].length<limit)buckets[b].push(t);
+      if(t.album&&searchText(t.album[1]).includes(needle)&&albums.size<4)albums.set(t.album[0],t);
+    }
     const now=Date.now();
     return {corrections,matchedQuery,mode,artists:includeArtists?matchingMusicArtists(data.artists,matchedQuery).slice(0,4).map(a=>({imdbCode:"artist:"+a.slug,title:a.name,href:"/music/artists/"+encodeURIComponent(a.slug),type:"artist",year:null,posterUrl:a.coverUrl,imdbRating:null,trackCount:a.trackCount})):[],
-      items:buckets.flat().slice(0,limit).map(t=>{const age=now-Date.parse(t.date||t.folderDate);return {imdbCode:t.id,title:t.name,year:Number(t.date?.match(/\b(19|20)\d{2}\b/)?.[0])||null,type:t.video?"Music video":"Track",posterUrl:t.cover,imdbRating:null,artists:t.artists,updatedAt:t.updated,isFresh:age>=0&&age<=7*86400000};})};
+      items:[...Array.from(albums.values(),t=>({imdbCode:'album:'+t.album![0],title:t.album![1],href:'/music?album='+encodeURIComponent(t.album![0]),year:null,type:'Album',posterUrl:t.album![2],imdbRating:null,artists:t.artists})),
+        ...buckets.flat().slice(0,limit).map(t=>{const age=now-Date.parse(t.date||t.folderDate);return {imdbCode:t.id,title:t.name,year:Number(t.date?.match(/\b(19|20)\d{2}\b/)?.[0])||null,type:t.video?"Music video":"Track",posterUrl:t.cover,imdbRating:null,artists:t.artists,updatedAt:t.updated,isFresh:age>=0&&age<=7*86400000};})].slice(0,limit)};
   }
   const cache=new TtlLruCache<string,ReturnType<typeof find>>(500,60000);
   return (q:string,n:number,a:boolean)=>{const k=JSON.stringify([q,n,a]);return cache.get(k)??cache.set(k,find(q,n,a));};
@@ -60,8 +67,14 @@ export async function loadMusicSuggestions(){
     const rev=stamp+":"+info?.mtimeMs;
     if(!reader || rev!==revision){
       let data:Snapshot|undefined;
-      if(info){try{const file=JSON.parse((await unzip(await readFile(suggestFile))).toString()) as Snapshot;if(file.version===1&&file.stamp===stamp&&file.tracks?.length&&Array.isArray(file.artists))data=file;}catch{/* Fall back to the current catalogue during a failed refresh. */}}
-      if(!data){const {loadMusicArtistIndex,normalizeMusicTrack}=await import("./music");data=projectMusic(await loadMusicArtistIndex(),stamp,normalizeMusicTrack);}
+      // An outdated index can still answer queries. Never rebuild a hundreds-of-MB
+      // catalog inside a live search worker while the application shares its RAM limit.
+      for(const file of [suggestFile,bundledSuggestFile]){
+        try{const snapshot=JSON.parse((await unzip(await readFile(file))).toString()) as Snapshot;
+          if(snapshot.version===2&&snapshot.tracks?.length&&Array.isArray(snapshot.artists)){data=snapshot;break;}}
+        catch{/* Try the packaged snapshot. */}
+      }
+      if(!data)throw Error('Music suggestion snapshot missing');
       reader=musicSuggestionReader(data);revision=rev;
     }
     checkAt=Date.now()+30000;return reader;

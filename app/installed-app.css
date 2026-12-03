@@ -1,0 +1,14 @@
+html:not(:has([data-tv-player],.tv-shell)) :is(a,button,summary,input,select,textarea,[role=button]){ -webkit-tap-highlight-color:transparent }
+html:not(:has([data-tv-player],.tv-shell)) :is(a,button,summary,[role=button]):focus:not(:focus-visible){outline:none!important}
+html:not(:has([data-tv-player],.tv-shell)) :is(a,button,summary,select,[role=button]):focus-visible{outline:2px solid #d3e9ed!important;outline-offset:3px}
+html .suggest-input-shell:focus-within{border-color:#c9dbe67a!important;box-shadow:0 0 0 2px #d0dce71b!important}
+[data-app-installed] [data-site-footer]{display:none}
+@media(display-mode:standalone){[data-site-footer]{display:none}}
+@media(max-width:760px){
+  html[data-app-installed]{--app-nav-space:calc(62px + env(safe-area-inset-bottom,0px));background:#0d1112}
+  html[data-app-installed] .app-mobile-nav{inset:auto 0 0;width:100%;max-width:none;min-height:var(--app-nav-space);padding:4px 8px env(safe-area-inset-bottom,0px);border:0;border-top:1px solid #ffffff16;border-radius:0!important;background:#14191af7;box-shadow:none;backdrop-filter:blur(16px);animation:none}
+  html[data-app-installed] .app-mobile-nav .watch-together-launcher-icon{box-shadow:none}
+  html[data-app-installed] .app-mobile-nav :is(a,button):active{background:#ffffff12;transform:scale(.97)}
+  html[data-app-installed] .app-search-dialog[open]{inset:0;margin:0;width:100%;height:100dvh;max-height:none;border:0;border-radius:0!important;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px));background:#101615}
+  html[data-app-installed] .app-search-dialog .suggest-results{max-height:unset}
+}

@@ -59,7 +59,7 @@ export function MusicPlayerEngine({
   const selectedSourceIndex = settings?.trackId === activeTrack.id ? streams.findIndex(item => item.url === settings.sourceUrl) : -1;
   const defaultSourceIndex = selectedSourceIndex >= 0 ? selectedSourceIndex : preferredSourceIndex(streams, activeTrack.kind);
   const [sourceIndex, setSourceIndex] = useState(defaultSourceIndex);
-  const source = streams[sourceIndex] ?? null;
+  const source = streams[sourceIndex] ?? streams[defaultSourceIndex] ?? null;
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -173,7 +173,6 @@ export function MusicPlayerEngine({
     if (!player) return;
     const start = () => {
       if (autoplayTrackId.current !== activeTrack.id) return;
-      autoplayTrackId.current = null;
       void player.play().catch(() => setPlaying(false));
     };
     if (player.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) start();
@@ -197,7 +196,6 @@ export function MusicPlayerEngine({
 
     const start = () => {
       if (autoplayTrackId.current !== activeTrack.id) return;
-      autoplayTrackId.current = null;
       void player.play().catch(() => setPlaying(false));
     };
 
@@ -279,11 +277,13 @@ export function MusicPlayerEngine({
     if (!player) return;
     if (terminalError || player.error) { retrySource(); return; }
     if (player.paused) {
+      autoplayTrackId.current = activeTrack.id;
       try { await player.play(); } catch (error) { setPlaying(false); if ((error as { name?: string }).name === "NotAllowedError") setSourceIssue("برای شروع پخش، یک بار دیگر دکمهٔ پخش را بزن."); }
-    } else player.pause();
+    } else { autoplayTrackId.current = null; player.pause(); }
   }
 
   function handlePlay() {
+    autoplayTrackId.current = null;
     setPlaying(true);
     setSourceIssue(""); setTerminalError(false);
     onTrackPlay?.(activeTrack);
@@ -352,25 +352,21 @@ export function MusicPlayerEngine({
     const directAllowed = source?.provider !== "melodify" && source?.provider !== "sarvnema-hosted" && source?.url && (source.url.startsWith("https:") || window.location.protocol !== "https:");
     if (!useDirectSource && directAllowed) {
       setSourceIssue("در حال امتحان منبع اصلی…");
+      if(resume)autoplayTrackId.current=activeTrack.id;
       setUseDirectSource(true);
-      window.setTimeout(() => {
-        const player = media.current;
-        if (!player) return;
-        player.load();
-        if (resume) void player.play().catch(() => undefined);
-      }, 0);
       return;
     }
     if (source?.url) failedSources.current.add(source.url);
     const nextIndex = nextUntriedMusicSource(streams, sourceIndex, failedSources.current);
     if (nextIndex >= 0) {
       setSourceIssue("این نسخه در دسترس نیست؛ منبع دیگری را امتحان می‌کنیم…");
+      if(resume)autoplayTrackId.current=activeTrack.id;
       setSourceIndex(nextIndex);
       setUseDirectSource(false);
-      if (resume) window.setTimeout(() => void media.current?.play().catch(() => undefined), 80);
       return;
     }
     setTerminalError(true);
+    autoplayTrackId.current=null;
     setSourceIssue(source?.provider === "melodify" ? "نسخهٔ آرشیو این آهنگ فعلاً در دسترس نیست. پخش را تازه کن یا منبع دیگری انتخاب کن." : "این نسخه پخش نشد؛ مشکل می‌تواند از منبع یا قالب فایل باشد. دوباره تلاش کن یا نسخهٔ دیگری انتخاب کن.");
     setPlaying(false);
   }
@@ -424,7 +420,7 @@ export function MusicPlayerEngine({
       {!hasVideo && !preview && <details className={albumStyles.fx}><summary>FX · افکت صدا</summary><div role="group" aria-label="افکت سرعت و زیر و بمی">
         {([[1,"طبیعی"],[.88,"آهسته و بم"],[1.12,"تند و زیر"]] as const).map(([value,name])=><button key={name} type="button" aria-pressed={rate===value && toneShift===(value!==1)} onClick={()=>{setToneShift(value!==1);setRate(value);}}>{name}</button>)}
       </div></details>}
-      {sourceIssue && <div className="music-player-source-issue" role="status"><p>{sourceIssue}</p>{terminalError && <div className="playback-help-actions"><button type="button" onClick={retrySource}><RotateCw size={16} /> تازه‌سازی پخش</button><button type="button" onClick={() => setSettingsOpen(true)}>انتخاب منبع</button></div>}</div>}
+      {sourceIssue && <div className="music-player-source-issue" role="status"><p>{sourceIssue}</p>{terminalError && <div className="playback-help-actions"><button type="button" onClick={retrySource}><RotateCw size={16} /> تازه‌سازی پخش</button>{streams.length > 1 && <button type="button" onClick={() => setSettingsOpen(true)}>انتخاب منبع</button>}{library.length > 1 && <button type="button" onClick={() => chooseTrack((activeIndex + 1) % library.length, true)}>قطعهٔ بعدی</button>}</div>}</div>}
 
       <MusicLyrics key={activeTrack.id} trackId={activeTrack.id} title={activeTrack.persianTitle || activeTrack.title} artist={activeTrack.artists.map((item) => item.name).join(" · ")} currentTime={currentTime} duration={duration} open={lyricsOpen || (immersive && !mobile)} immersive={immersive} onSeek={seek} onClose={() => setLyricsOpen(false)} />
 

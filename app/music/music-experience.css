@@ -1,0 +1,22 @@
+[data-music-experience]{--music-ink:#f2f6f4;--music-muted:#a3b1ae;--music-surface:#151d1c;--music-line:#ffffff16;--music-accent:#b8f2d8;min-width:0;color:var(--music-ink)}
+.music-section-tabs{display:none}
+[data-music-experience] .collection-intro{display:grid;grid-template-columns:102px minmax(0,1fr);align-items:center;gap:18px;padding:18px;background:linear-gradient(130deg,#19392e,#121d1b);border-radius:20px;margin-block:18px}
+.collection-intro img,.collection-intro .collection-placeholder{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;display:grid;place-items:center;background:#223630;color:#b8f2d8}
+.collection-intro h1{font-size:clamp(1.35rem,5.4vw,2.15rem);margin:3px 0;overflow-wrap:anywhere}.collection-intro p{margin:0;font-size:.82rem;color:var(--music-muted);line-height:1.8}.collection-intro small{color:var(--music-accent)}
+@media(max-width:760px){
+  .music-section-tabs{display:flex;gap:5px;overflow:auto;scrollbar-width:none;position:sticky;inset-block-start:env(safe-area-inset-top,0px);z-index:8;padding:8px 12px;background:#101615f5;border-bottom:1px solid #ffffff10}
+  .music-section-tabs a{display:flex;align-items:center;gap:6px;flex:none;min-height:43px;padding-inline:10px;color:var(--music-muted);font-size:12px;font-weight:650;border-radius:12px!important;text-decoration:none}
+  .music-section-tabs [aria-current=page]{color:var(--music-accent);background:#264137}
+  [data-music-experience] .music-discovery-grid{display:none}
+  html [data-music-experience] .music-spotify-page .music-landing-topbar{min-height:44px;margin-bottom:6px;padding-block:0}
+  html [data-app-installed] [data-music-experience] .music-landing-topbar .brand-logo{display:none}
+  [data-music-experience] main>.wrap,[data-music-experience] .music-landing-content,[data-music-experience] .music-landing-shell>.wrap{width:100%;max-width:none;padding-inline:14px;min-width:0}
+  [data-music-experience] .music-landing-content{display:flex;flex-direction:column;gap:22px}
+  [data-music-experience] .music-shelf{margin:0;min-width:0}
+  [data-music-experience] .music-section-head h2{font-size:1.12rem;line-height:1.45}
+  [data-music-experience] .music-section-head p{font-size:.68rem;color:var(--music-muted)}
+  [data-music-experience] .music-section-head a{flex:none;min-height:44px;align-content:center;white-space:nowrap}
+  [data-music-experience] .music-shelf-list{scroll-padding-inline:14px}
+  [data-music-experience] .collection-intro{grid-template-columns:72px minmax(0,1fr);padding:12px;gap:12px;margin-block:12px}
+  [data-music-experience] .music-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}

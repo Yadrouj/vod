@@ -3,7 +3,7 @@ import { TypoSearchIndex } from "./typo-search";
 import { currentSearchMetadata, type SearchMetadata } from './vod-search-metadata';
 
 const indexes = new WeakMap<VodCard[], {metadata:SearchMetadata;index:TypoSearchIndex<VodCard>}>();
-export function matchVodSearch(items: VodCard[], query: string) {
+export function vodSearchMatcher(items: VodCard[]) {
   const metadata=currentSearchMetadata(),cached=indexes.get(items);
   let index=cached?.metadata===metadata?cached.index:undefined;
   if (!index) {
@@ -18,5 +18,6 @@ export function matchVodSearch(items: VodCard[], query: string) {
     };}));
     indexes.set(items, {metadata,index});
   }
-  return index.search(query);
+  return index;
 }
+export function matchVodSearch(items: VodCard[], query: string) { return vodSearchMatcher(items).search(query); }

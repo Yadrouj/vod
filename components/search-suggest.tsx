@@ -90,7 +90,7 @@ export function SearchSuggest({
   const menuOpen = open && searchable;
   const anchored=portal&&!mobileExpanded;
   const visibleItems = items.slice(0, maxItems);
-  const onlyMusicMatches = includeMusic && visibleItems.length > 0 && visibleItems.every(item => item.type === "artist" || item.type === "Track" || item.type === "Music video");
+  const onlyMusicMatches = includeMusic && visibleItems.length > 0 && visibleItems.every(item => item.type === "artist" || item.type === "Album" || item.type === "Track" || item.type === "Music video");
   const [portalPosition, setPortalPosition] = useState<CSSProperties | null>(null);
   useEffect(()=>{
     if(contained||mobileExpanded)return;
@@ -145,7 +145,7 @@ export function SearchSuggest({
       const params = new URLSearchParams({
         q: query.trim(),
         limit: String(maxItems),
-        suggest: "spelling-v3",
+        suggest: "spelling-v4",
       });
       if (cinemaSearch) {
         params.set("type", effectiveKind);
@@ -181,7 +181,7 @@ export function SearchSuggest({
         };
         // Film results never wait for a slower, optional music lookup.
         const cinemaRequest = mainRequest.then(data => { cinema = data; settled++; publish(); }, error => { settled++; publish(); throw error; });
-        const musicRequest = request(`/api/music/search?q=${encodeURIComponent(query.trim())}&limit=6&includeArtists=1`)
+        const musicRequest = request(`/api/music/search?q=${encodeURIComponent(query.trim())}&limit=6&includeArtists=1&suggest=spelling-v4`)
           .then(data => { music = data; settled++; publish(!cinema); }, error => { settled++; publish(false); throw error; });
         void Promise.allSettled([cinemaRequest, musicRequest]).then(results => {
           if (results[0].status === "rejected" && results[1].status === "rejected") fail(results[0].reason);
@@ -356,10 +356,10 @@ export function SearchSuggest({
 
   function suggestionHref(item: Suggestion) {
     if (includeMusic && (item.type === "Track" || item.type === "Music video")) return `/music/${item.imdbCode}`;
-    return item.type === "artist" && item.href?.startsWith("/music/artists/") ? item.href : hrefForItem(item);
+    return item.href && (item.type === "artist" && item.href.startsWith("/music/artists/") || item.type === "Album" && item.href.startsWith("/music?album=")) ? item.href : hrefForItem(item);
   }
   function recordSelection(item: Suggestion) {
-    if (!cinemaSearch || item.type === "artist" || item.type === "Track" || item.type === "Music video") return;
+    if (!cinemaSearch || item.type === "artist" || item.type === "Album" || item.type === "Track" || item.type === "Music video") return;
     void fetch("/api/search/selection", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId: item.imdbCode }) }).catch(() => {});
   }
 

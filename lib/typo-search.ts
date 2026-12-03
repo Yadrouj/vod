@@ -47,6 +47,7 @@ export class TypoSearchIndex<T> {
   private readonly words = new Map<number, Map<string, number>>();
   private readonly names = new Map<string, string>();
   private readonly wordNames = new Map<string, Set<string>>();
+  private readonly wordDocuments = new Map<string, number[]>();
   private readonly compact = new Map<string, Set<string>>();
   private readonly compactLengths = new Map<number, Set<string>>();
   private readonly cache = new Map<string, SearchMatches<T>>();
@@ -56,9 +57,13 @@ export class TypoSearchIndex<T> {
     this.documents = documents.map(d=>({...d,text:searchText(d.text, 8000)}));
   }
 
+  prepareSpelling() {
+    this.buildDictionary();
+  }
+
   private buildDictionary() {
     if(this.dictionaryReady)return;
-    for(const document of this.documents){
+    for(const [position,document] of this.documents.entries()){
       const names = document.names.filter(Boolean).map(name => {
         const key = searchText(name);
         if (key) this.names.set(key, this.names.get(key) ?? name.trim());
@@ -78,6 +83,8 @@ export class TypoSearchIndex<T> {
         return key;
       });
       for (const word of new Set(names.flatMap(name => name.split(" ")))) {
+        const postings = this.wordDocuments.get(word);
+        if(postings)postings.push(position);else this.wordDocuments.set(word,[position]);
         if (word.length < 3 || word.length > 32 || !/^\p{L}+$/u.test(word)) continue;
         const bucket = this.words.get(word.length) ?? new Map<string, number>();
         bucket.set(word, (bucket.get(word) ?? 0) + 1);
@@ -204,9 +211,11 @@ export class TypoSearchIndex<T> {
       }
     }
     for (const name of this.compact.get(tokens.join("")) ?? []) phrases.set(name, .25);
-    const candidates = [...phrases].map(([phrase, cost]) => ({ phrase, cost,
-      hits: this.documents.filter(document => document.names.some(name => name.includes(phrase))),
-    })).filter(candidate => candidate.hits.length).sort((a, b) => a.cost - b.cost || b.hits.length - a.hits.length || a.phrase.localeCompare(b.phrase)).slice(0, 5);
+    const candidates = [...phrases].map(([phrase, cost]) => {
+      const postings=phrase.split(' ').map(word=>this.wordDocuments.get(word)||[]).sort((a,b)=>a.length-b.length)[0];
+      const hits=postings.map(index=>this.documents[index]).filter(document=>document.names.some(name=>` ${name} `.includes(` ${phrase} `)));
+      return {phrase,cost,hits};
+    }).filter(candidate => candidate.hits.length).sort((a, b) => a.cost - b.cost || b.hits.length - a.hits.length || a.phrase.localeCompare(b.phrase)).slice(0, 5);
     const best = candidates[0];
     if (!best) return empty;
     return { items: best.hits.map(hit => hit.item), corrections: candidates.map(candidate => this.names.get(candidate.phrase) ?? candidate.phrase),

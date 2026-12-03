@@ -7,6 +7,7 @@ import { susanRoshanTracks, susanRoshanCollections } from './susan-roshan-collec
 import iranianEditorial from './data/iranian-music-selections.json';
 import {selectedPublisherTracks,publisherMusicCollections} from './musicdel-selections';
 import { regionalMusic } from './regional-music-collections';
+import { findMusicTrack, loadMusicIndex, normalizeMusicTrack } from "./music";
 export type MoodPlaylist = { id: string; title: string; scope: string; mood: string; description: string; trackIds: string[]; covers: string[]; artistCount: number; updatedAt: string; selection?: string; publisher?: { name: string; url: string }; publishers?: { name: string; url: string }[]; artistSlug?: string };
 export type MoodPlaylistIndex = { version: number; updatedAt: string; uniqueTracks: number; playlists: MoodPlaylist[] };
 const cache: FileSnapshot<MoodPlaylistIndex> = {};
@@ -22,6 +23,37 @@ export async function loadMoodTracks() {
   ]);
   const ids = new Set(collections.playlists.flatMap(p => p.trackIds));
   return [...new Map([...(iranianEditorial.tracks as MusicTrack[]), ...selectedPublisherTracks, ...base.tracks, ...(hosted?.tracks ?? []).filter(t => ids.has(t.id)), ...sousanTracks, ...susanRoshanTracks, ...regionalMusic.tracks].map(track => [track.id, track])).values()];
+}
+
+export function hasPlayablePlaylistSource(track?: MusicTrack | null) {
+  // Some music publishers label their directly playable MP3s as downloads.
+  // Respect an explicit playback denial, but don't reject by that label alone.
+  return Boolean(track?.sources.some(source =>
+    source.available !== false && source.playback !== false &&
+    (source.kind === "stream" || /\.(?:mp3|m4a|aac|wav|ogg|opus|flac|mp4|webm)(?=$|[?#])/i.test(source.url))));
+}
+
+/** Prefer the current catalog only when the saved playlist copy cannot play. */
+export async function resolveMoodPlaylistTracks(playlist: MoodPlaylist, ids: string[]) {
+  const useCatalog = playlist.selection === "library-tags";
+  const moodTracks = useCatalog ? undefined : await loadMoodTracks();
+  const wanted = new Set(ids);
+  const byId = new Map(moodTracks?.filter(track => wanted.has(track.id)).map(track => [track.id, track]));
+  const catalog = useCatalog ? await loadMusicIndex() : undefined;
+  const tracks = ids.map(id => {
+    const track = byId?.get(id);
+    return catalog ? findMusicTrack(catalog, id) : track ? normalizeMusicTrack(track) : null;
+  });
+  if (!catalog && tracks.some(track => !hasPlayablePlaylistSource(track))) {
+    const current = await loadMusicIndex();
+    ids.forEach((id, i) => {
+      if (hasPlayablePlaylistSource(tracks[i])) return;
+      const replacement = findMusicTrack(current, id);
+      if (replacement && (!tracks[i] || hasPlayablePlaylistSource(replacement))) tracks[i] = replacement;
+    });
+  }
+  const seen = new Set<string>();
+  return tracks.filter((track): track is MusicTrack => !!track && !seen.has(track.id) && !!seen.add(track.id));
 }
 export async function loadMoodPlaylists(): Promise<MoodPlaylistIndex> {
   const [base, hosted] = await Promise.all([

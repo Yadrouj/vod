@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { LandingSeoContent } from "@/components/landing-seo-content";
 import { MusicArtistCard } from "@/components/music-artist-card";
+import { MusicArtistPlaylist } from "@/components/music-artist-playlist";
 import { MusicCard } from "@/components/music-card";
 import { MusicHorizontalRail } from "@/components/music-horizontal-rail";
 import { MusicLandingHero, type MusicArchiveStats, type MusicHeroTrack } from "@/components/music-landing-hero";
@@ -119,11 +120,9 @@ export default async function MusicPage({ searchParams }: Props) {
 
       <section className="wrap music-content music-landing-content">
         <FeaturedListening tracks={featuredTracks}/>
-        <DiscoveryUpdateStrip music title="تازه بشنو، راحت‌تر کشف کن"
-          description="موسیقی را با حال‌وهوا یا خواننده انتخاب کن." updatedAt={index.updatedAt}
-          links={[{ href: "/music?added=library", label: "تازه‌های آرشیو" }, { href: "/music/collections", label: "پلی‌لیست‌ها" }, { href: `/music?category=${encodeURIComponent("موسیقی خارجی")}`, label: "موسیقی خارجی" }, { href: "/music/artists", label: "هنرمندان" }]} />
-            <MusicShelf eyebrow="از لینک‌های عمومی ناشر · تازه‌اضافه‌شده به سرونما" title="تازه‌های ترکی و ریمیکس" tracks={publisherTracks} viewAll={'/music/collections/'+publisherMusicCollections[0].id} />
-            <Suspense fallback={null}><OptionalMoods/></Suspense>
+        <MusicShelf eyebrow="منتخب تازه‌های آرشیو" title="تازه‌های موسیقی" tracks={recentTracks} viewAll="/music?kind=track" />
+        <Suspense fallback={null}><OptionalMoods/></Suspense>
+        <MusicShelf eyebrow="ترکی · ریمیکس" title="از ناشرها" tracks={publisherTracks} viewAll={'/music/collections/'+publisherMusicCollections[0].id} />
             <MusicShelf eyebrow="اضافه‌شده به سرونما · دسته‌بندی با تگ‌ها" title="تازه‌های آرشیو" tracks={libraryArrivals} viewAll="/music?added=library" />
             <PublicPartyRooms mode="listen" locale={locale} />
             <nav className="music-discovery-grid" aria-label="میان‌برهای موسیقی">
@@ -138,7 +137,6 @@ export default async function MusicPage({ searchParams }: Props) {
               ))}
             </nav>
             <MusicPlaylistLeaderboard />
-            <MusicShelf eyebrow="تازه‌اضافه‌شده به سرونما" title="تازه‌های موسیقی؛ هر بار یک کشف" tracks={recentTracks} viewAll="/music?kind=track" />
             {remixes.length > 0 && <MusicShelf eyebrow={REMIX_CATEGORY} title={REMIX_CATEGORY} tracks={remixes} viewAll={`/music?category=${encodeURIComponent(REMIX_CATEGORY)}`} />}
             {classics.length > 0 && <MusicShelf eyebrow="آرشیو خاطره‌ها" title="موسیقی قدیمی فارسی" tracks={classics} viewAll={`/music?category=${encodeURIComponent("موسیقی قدیمی فارسی")}`} />}
             {artistOfMoment && <MusicShelf eyebrow="انتخاب امروز" title={`گلچین ${artistOfMoment.name}`} tracks={artistTracks} viewAll={`/music/artists/${encodeURIComponent(artistOfMoment.slug)}`} />}
@@ -154,6 +152,9 @@ export default async function MusicPage({ searchParams }: Props) {
           ))}
         </MusicHorizontalRail>
         <LandingSeoContent content={MUSIC_LANDING_SEO} />
+        <DiscoveryUpdateStrip music title="از آرشیو بیشتر کشف کن"
+          description="موسیقی را با حال‌وهوا یا خواننده انتخاب کن." updatedAt={index.updatedAt}
+          links={[{ href: "/music?added=library", label: "تازه‌های آرشیو" }, { href: "/music/collections", label: "پلی‌لیست‌ها" }, { href: `/music?category=${encodeURIComponent("موسیقی خارجی")}`, label: "موسیقی خارجی" }, { href: "/music/artists", label: "هنرمندان" }]} />
         <MusicCategoryNav categories={index.categories} categoryCounts={index.categoryCounts} libraryCategoryCounts={index.libraryCategoryCounts} />
       </section>
     </main>
@@ -166,12 +167,13 @@ function musicFilters(params: MusicParams) {
   const category = asText(params.category);
   const q = asText(params.q);
   const kind = asText(params.kind) || "all";
+  const album = asText(params.album);
   const fresh = asText(params.fresh);
   const libraryOnly = asText(params.added) === "library";
   const year = Number(asText(params.year)) || null;
   const filterLabel = q || category || (libraryOnly ? "تازه‌های آرشیو" : "") || (fresh === "week" ? "تازه‌های این هفته" : "") || (year ? String(year) : "") || kind;
-  const hasFilter = Boolean(q || category || kind !== "all" || year || fresh || libraryOnly);
-  return { category, q, kind, fresh, libraryOnly, year, filterLabel, hasFilter };
+  const hasFilter = Boolean(q || album || category || kind !== "all" || year || fresh || libraryOnly);
+  return { category, q, kind, album, fresh, libraryOnly, year, filterLabel, hasFilter };
 }
 
 function MusicHeader({locale}: {locale: Awaited<ReturnType<typeof getLocale>>}) {
@@ -186,9 +188,9 @@ function MusicHeader({locale}: {locale: Awaited<ReturnType<typeof getLocale>>}) 
 }
 
 async function FilteredMusic({params}: {params: MusicParams}) {
-  const { category, q, kind, fresh, libraryOnly, year, filterLabel } = musicFilters(params);
+  const { category, q, kind, album, fresh, libraryOnly, year, filterLabel } = musicFilters(params);
   const index = await loadMusicIndex();
-  const allMatches = searchMusic(index, q, kind, category)
+  const allMatches = (album ? index.tracks.filter(track=>track.album?.id===album).map(normalizeMusicTrack) : searchMusic(index, q, kind, category))
       .filter((track) => !year || trackPublishedYear(track) === year)
       .filter((track) => fresh !== "week" || isMusicReleasedThisWeek(track))
       .filter((track) => !libraryOnly || track.sources.some(source => source.provider === "melodify" || source.provider === "sarvnema-hosted"));
@@ -210,10 +212,12 @@ async function FilteredMusic({params}: {params: MusicParams}) {
     </details>
             {matchingArtists.length > 0 && <section><h2>خواننده‌ها</h2><MusicHorizontalRail label="خواننده‌های مرتبط">{matchingArtists.map(artist => <MusicArtistCard key={artist.slug} artist={artist} />)}</MusicHorizontalRail></section>}
             <div className="music-section-head music-search-results-head">
-              <div><p>نتایج جست‌وجو</p><h2>{allMatches.length.toLocaleString("fa-IR")} نتیجه برای «{filterLabel}»</h2></div>
+              <div><p>{album ? 'آلبوم' : 'نتایج جست‌وجو'}</p><h2>{album ? tracks[0]?.album?.title || 'آلبوم پیدا نشد' : `${allMatches.length.toLocaleString('fa-IR')} نتیجه برای «${filterLabel}»`}</h2></div>
               <span>{index.tracks.length.toLocaleString("fa-IR")} عنوان در آرشیو</span>
             </div>
-            <div className="music-grid">{tracks.map((track, trackIndex) => <MusicCard key={track.id} track={track} priority={trackIndex < 8} />)}</div>
+            {album && tracks.length
+              ? <MusicArtistPlaylist key={album} artistName={tracks[0].album?.title ?? "آلبوم"} tracks={tracks} />
+              : <div className="music-grid">{tracks.map((track, trackIndex) => <MusicCard key={track.id} track={track} priority={trackIndex < 8} />)}</div>}
             {pageCount > 1 && <nav className={styles.tools} aria-label="صفحه‌بندی آهنگ‌ها">
               {page > 1 && <Link href={pageHref(page - 1)}>← قبلی</Link>}
               <span>صفحهٔ {page.toLocaleString("fa-IR")} از {pageCount.toLocaleString("fa-IR")}</span>

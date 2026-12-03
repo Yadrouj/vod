@@ -63,8 +63,19 @@ export async function loadMusicIndex(): Promise<MusicIndex> {
   return cache.refreshing;
 }
 
+const musicTrackLookups = new WeakMap<MusicIndex, Map<string, MusicTrack | null>>();
+
 export function findMusicTrack(index: MusicIndex, id: string): MusicTrack | null {
-  const track = index.tracks.find((item) => item.id === id) || index.tracks.find(item => item.idAliases?.includes(id));
+  let lookup = musicTrackLookups.get(index);
+  if (!lookup) {
+    lookup = new Map();
+    for (const track of index.tracks) for (const alias of track.idAliases ?? []) {
+      lookup.set(alias, lookup.has(alias) && lookup.get(alias) !== track ? null : track);
+    }
+    for (const track of index.tracks) lookup.set(track.id, track);
+    musicTrackLookups.set(index, lookup);
+  }
+  const track = lookup.get(id);
   return track ? normalizeMusicTrack(track) : null;
 }
 
@@ -163,12 +174,12 @@ export function resolveMusicSearch(index: MusicIndex, query: string, kind = "all
   let result: Pick<SearchMatches<MusicTrack>,"corrections"|"matchedQuery"|"mode"> =
     { corrections: [], matchedQuery: key, mode: docs.length ? "exact" : "none" };
   if (raw && !docs.length && key.length >= 3) {
-    cached.matcher ??= new TypoSearchIndex(cached.documents.map(document => ({ item: document.track, text: document.text,
-      names: [document.track.title, document.track.persianTitle ?? "", ...document.track.artists.flatMap(artist => [artist.name, artist.slug, ...(artist.aliases ?? [])])],
+    cached.matcher ??= new TypoSearchIndex(cached.documents.slice(0, 8000).map(document => ({ item: document.track, text: document.text,
+      names: [document.track.title, document.track.persianTitle ?? "", document.track.album?.title ?? "", ...document.track.artists.flatMap(artist => [artist.name, artist.slug, ...(artist.aliases ?? [])])],
     })));
     const search = cached.matcher.search(query);
-    const matches = new Set(search.items.map(track => track.id));
-    docs = matches.size ? cached.documents.filter(doc => matches.has(doc.track.id)) : [];
+    const corrected = searchText(search.matchedQuery);
+    docs = search.items.length && corrected ? cached.documents.filter(doc => doc.text.includes(corrected)) : [];
     result = {corrections:search.corrections, matchedQuery:search.matchedQuery, mode:search.mode};
   }
   const needle = searchText(result.matchedQuery);
@@ -328,6 +339,7 @@ function musicSearchText(track: MusicTrack) {
   return normalizeSearchValue([
     track.title,
     track.persianTitle,
+    track.album?.title,
     track.category,
     ...(track.moods ?? []),
     ...track.artists.flatMap((artist) => [artist.name, artist.slug]),

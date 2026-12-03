@@ -3,6 +3,9 @@ import { HTML_METADATA_BOTS } from './lib/crawler-policy';
 import { APP_HOST_PATTERN, APP_PRIVATE_HEADERS } from './lib/app-origin';
 
 const nextConfig: NextConfig = {
+  // The music worker loads TS in Node; bundling its native esbuild loader
+  // makes Turbopack try to compile esbuild's platform binaries and README.
+  serverExternalPackages: ["tsx", "esbuild"],
   // Loopback aliases used by local browser tests; never allow arbitrary origins.
   allowedDevOrigins: ["localhost", "127.0.0.1"],
   poweredByHeader: false,

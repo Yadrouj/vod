@@ -3,10 +3,13 @@ import type { MusicTrack } from './music-types';
 const textKey = (value: string) => value.normalize('NFKC').toLowerCase()
   .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u064b-\u065f\u0670]/g, '')
   .replace(/[^\p{L}\p{N}]+/gu, '');
+const recordingKeys = new WeakMap<MusicTrack, string[]>();
 
 /** Exact recording identities only: never merge different singers or a remix
  * with its original. Provider IDs alone miss copies of the same recording. */
 export function musicRecordingKeys(track: MusicTrack): string[] {
+  const cached = recordingKeys.get(track);
+  if (cached) return cached;
   const keys = [track.id, ...(track.idAliases ?? [])].filter(Boolean).map(id => `id:${id}`);
   for (const source of track.sources) {
     try {
@@ -35,7 +38,9 @@ export function musicRecordingKeys(track: MusicTrack): string[] {
       keys.push(`recording:${performer}:${key}`);
     }
   }
-  return [...new Set(keys)];
+  const unique = [...new Set(keys)];
+  recordingKeys.set(track, unique);
+  return unique;
 }
 
 /** Request-local ownership, in visual order. Exhausted rails stay empty;

@@ -472,6 +472,9 @@ export function typeLabel(value: string, locale: Locale) {
   const t = getDictionary(locale).common;
   if (normalized === "series" || normalized === "tv") return t.series;
   if (normalized === "movie" || normalized === "film") return t.movie;
+  if (locale === "fa" && normalized === "album") return "آلبوم";
+  if (locale === "fa" && normalized === "track") return "آهنگ";
+  if (locale === "fa" && normalized === "music video") return "موزیک‌ویدیو";
   return value;
 }
 

@@ -6,6 +6,7 @@ import next from "next";
 import { startCryptoPaymentMonitor } from './lib/mcp/payments';
 import { Server } from "socket.io";
 import { loadVodHomeIndex, loadVodIndex } from "./lib/vod-index";
+import { warmVodSearch } from './lib/search-service';
 import type { PartyCapability, PartyChatMessage, PartyLiveCaption, PartyMedia, PartyParticipant, PartyPermissions, PartyPlayback, PartyProfile, PartyPublicRoom, PartyQueueItem, PartyRoomVisibility, PartySharedAudio, PartySnapshot } from "./lib/watch-party-types";
 import { DEFAULT_PARTY_PERMISSIONS } from "./lib/watch-party-types";
 import { contentRestriction, restrictionMessage } from './lib/content-restrictions.mjs';
@@ -823,6 +824,8 @@ setInterval(() => {
 // Load the two compact indexes before accepting production traffic. This avoids
 // making the first real search request pay the JSON read/parse cost.
 await Promise.all([loadVodHomeIndex(), loadVodIndex()]);
+// Reuse the already parsed catalog and normalize search fields before readiness.
+await warmVodSearch({ spelling: !dev });
 ready = true;
 
 httpServer.listen({ port, host: hostname, backlog: 2048 }, () => {
