@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import path from "node:path";
 import { searchText, TypoSearchIndex } from "./typo-search";
 import { TtlLruCache } from "./runtime-cache";
-import { compareMusicPopularityYear, matchingMusicArtists } from "./music-search-ranking";
+import { compareMusicPopularityYear, matchingMusicArtists, musicNameRank, musicTextMatches } from "./music-search-ranking";
 import type { MusicArtist, MusicIndex, MusicTrack } from "./music-types";
 import { currentMusicReleaseStamp } from './current-music-release';
 
@@ -39,20 +39,26 @@ export function musicSuggestionReader(data:Snapshot) {
   function find(query:string,limit:number,includeArtists:boolean) {
     const key=searchText(query);
     let mode:"exact"|"none"|"similar"="exact",matchedQuery=key,corrections:string[]=[];
-    let hits=key?data.tracks.filter(t=>t.text.includes(key)):[];
-    if(!hits.length && key.length>=3){
+    let hits=key?data.tracks.filter(t=>musicTextMatches(t.text,key)):[];
+    let artists=includeArtists?matchingMusicArtists(data.artists,key):[];
+    if(!hits.length && !artists.length && key.length>=3){
       // Keep spelling correction bounded. Exact matching still covers the whole archive.
-      fuzzy??=new TypoSearchIndex(data.tracks.slice(0,8000).map(t=>({item:t,text:t.text,names:[t.title,t.localized,t.artist,t.album?.[1]||'']})));
+      fuzzy??=new TypoSearchIndex(data.tracks.slice(0,8000).map(t=>({item:t,text:t.text,names:[t.title,t.localized,t.artist,t.album?.[1]||'']})),musicTextMatches);
       const result=fuzzy.search(query); hits=result.items; mode=result.mode; matchedQuery=result.matchedQuery; corrections=result.corrections;
-    } else if(!hits.length) mode="none";
+      if(includeArtists)artists=matchingMusicArtists(data.artists,matchedQuery);
+    } else if(!hits.length && !artists.length) mode="none";
     const needle=searchText(matchedQuery), buckets:typeof hits[]=[[],[],[],[]];
-    const albums=new Map<string,Snapshot['tracks'][number]>();
+    const albums:Array<Map<string,Snapshot['tracks'][number]>>=[new Map(),new Map(),new Map()];
     for(const t of hits){const b=t.title===needle||t.localized===needle?0:t.title.startsWith(needle)||t.localized.startsWith(needle)?1:t.artist.startsWith(needle)?2:3;if(buckets[b].length<limit)buckets[b].push(t);
-      if(t.album&&searchText(t.album[1]).includes(needle)&&albums.size<4)albums.set(t.album[0],t);
+      if(t.album){
+        const rank=musicNameRank(searchText(t.album[1]),needle);
+        const bucket=albums[rank];
+        if(bucket && bucket.size<4 && !bucket.has(t.album[0]))bucket.set(t.album[0],t);
+      }
     }
     const now=Date.now();
-    return {corrections,matchedQuery,mode,artists:includeArtists?matchingMusicArtists(data.artists,matchedQuery).slice(0,4).map(a=>({imdbCode:"artist:"+a.slug,title:a.name,href:"/music/artists/"+encodeURIComponent(a.slug),type:"artist",year:null,posterUrl:a.coverUrl,imdbRating:null,trackCount:a.trackCount})):[],
-      items:[...Array.from(albums.values(),t=>({imdbCode:'album:'+t.album![0],title:t.album![1],href:'/music?album='+encodeURIComponent(t.album![0]),year:null,type:'Album',posterUrl:t.album![2],imdbRating:null,artists:t.artists})),
+    return {corrections,matchedQuery,mode,artists:artists.slice(0,4).map(a=>({imdbCode:"artist:"+a.slug,title:a.name,href:"/music/artists/"+encodeURIComponent(a.slug),type:"artist",year:null,posterUrl:a.coverUrl,imdbRating:null,trackCount:a.trackCount})),
+      items:[...albums.flatMap(bucket=>[...bucket.values()]).slice(0,4).map(t=>({imdbCode:'album:'+t.album![0],title:t.album![1],href:'/music?album='+encodeURIComponent(t.album![0]),year:null,type:'Album',posterUrl:t.album![2],imdbRating:null,artists:t.artists})),
         ...buckets.flat().slice(0,limit).map(t=>{const age=now-Date.parse(t.date||t.folderDate);return {imdbCode:t.id,title:t.name,year:Number(t.date?.match(/\b(19|20)\d{2}\b/)?.[0])||null,type:t.video?"Music video":"Track",posterUrl:t.cover,imdbRating:null,artists:t.artists,updatedAt:t.updated,isFresh:age>=0&&age<=7*86400000};})].slice(0,limit)};
   }
   const cache=new TtlLruCache<string,ReturnType<typeof find>>(500,60000);

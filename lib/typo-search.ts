@@ -53,7 +53,7 @@ export class TypoSearchIndex<T> {
   private readonly cache = new Map<string, SearchMatches<T>>();
   private dictionaryReady = false;
 
-  constructor(documents: Document<T>[]) {
+  constructor(documents: Document<T>[], private readonly matchText = (text: string, query: string) => text.includes(query)) {
     this.documents = documents.map(d=>({...d,text:searchText(d.text, 8000)}));
   }
 
@@ -118,7 +118,7 @@ export class TypoSearchIndex<T> {
   }
 
   private resolve(key: string): SearchMatches<T> {
-    const exact = this.documents.filter(document => document.text.includes(key)).map(document => document.item);
+    const exact = this.documents.filter(document => this.matchText(document.text, key)).map(document => document.item);
     if (exact.length) return { items: exact, corrections: [], matchedQuery: key, mode: "exact" };
     const empty: SearchMatches<T> = { items: [], corrections: [], matchedQuery: key, mode: "none" };
     const tokens = key.split(" ");
@@ -165,7 +165,7 @@ export class TypoSearchIndex<T> {
       }
     }
     const candidates = [...new Map(beam.filter(candidate => candidate.text !== key).map(candidate => [candidate.text, candidate])).values()]
-      .map(candidate => ({ ...candidate, hits: this.documents.filter(document => document.names.some(name => name.includes(candidate.text))) }))
+      .map(candidate => ({ ...candidate, hits: this.documents.filter(document => document.names.some(name => this.matchText(name, candidate.text))) }))
       .filter(candidate => candidate.hits.length)
       .sort((a, b) => a.cost - b.cost || b.hits.length - a.hits.length || a.text.localeCompare(b.text))
       .slice(0, 5);

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { suggestMusicAsync } from "../../lib/music-search-worker";
 import { musicSuggestionReader, projectMusic } from "../../lib/music-suggest";
-import type { MusicArtist, MusicTrack } from "../../lib/music-types";
+import { searchMusic } from "../../lib/music";
+import type { MusicArtist, MusicIndex, MusicTrack } from "../../lib/music-types";
 import { hasPlayablePlaylistSource, loadMoodPlaylists, resolveMoodPlaylistTracks } from "../../lib/mood-playlists";
 
 const singer: MusicArtist = {
@@ -33,7 +34,36 @@ test("the actual worker can search the packaged catalog", { timeout: 20_000 }, a
     const result = await suggestMusicAsync(q, 8, true);
     assert.ok(result.items.length, q);
     assert.ok(result.artists.length, q);
+    if (q === "ABBA") {
+      assert.equal(result.artists[0].href, "/music/artists/abba");
+      assert.ok(result.items.every(item => !/sabbath/i.test(item.title)));
+    }
   }
+});
+
+test("music search keeps name prefixes, rejects inside-word coincidences and ranks exact albums", () => {
+  const abba: MusicArtist = { ...singer, name: "ABBA", slug: "abba", aliases: ["آبا"] };
+  const sabbath: MusicArtist = { ...singer, name: "Black Sabbath", slug: "black-sabbath", aliases: [] };
+  const make = (id: string, name: string, artist: MusicArtist, albumTitle: string, plays: number): MusicTrack => ({
+    ...song, id, title: name, persianTitle: name, artist, artists: [artist], playCount: plays,
+    album: { ...song.album!, id: "album:" + id, title: albumTitle },
+  });
+  const wrong = make("wrong", "Sabbath Bloody Sabbath", sabbath, "Black Sabbath, Vol. 4", 1000);
+  const deluxe = make("deluxe", "Dancing Queen", abba, "Arrival Deluxe", 100);
+  const original = make("original", "Knowing Me, Knowing You", abba, "Arrival", 0);
+  const index: MusicIndex = {
+    version: 1, source: "multi-source", updatedAt: "",
+    scanned: { musicPages: 0, videoPages: 0, full: false },
+    tracks: [wrong, deluxe, original], artists: [sabbath, abba], categories: [],
+  };
+  const find = musicSuggestionReader(projectMusic(index, "test"));
+  for (const q of ["abba", "abb", "آبا"]) {
+    assert.deepEqual(find(q, 12, true).artists.map(a => a.title), ["ABBA"]);
+    assert.deepEqual(find(q, 12, true).items.map(item => item.imdbCode), [deluxe.id, original.id]);
+    assert.deepEqual(searchMusic(index, q).map(track => track.id), [deluxe.id, original.id]);
+  }
+  assert.equal(find("arrival", 12, true).items[0]?.imdbCode, "album:album:original");
+  assert.ok(find("sabb", 12, true).items.some(item => item.imdbCode === wrong.id));
 });
 
 test("the first two Rain playlist tracks keep their identity and an available stream", { timeout: 40_000 }, async () => {

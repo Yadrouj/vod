@@ -1,7 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { combineMusicLibraries, HOSTED_MUSIC_FILE, loadHostedMusic } from "./hosted-music";
-import { compareMusicPopularityYear } from "./music-search-ranking";
+import { compareMusicPopularityYear, matchingMusicArtists, musicTextMatches } from "./music-search-ranking";
 import { mergeMelodifyCatalog, withRecoveredMusicSources } from "./music-library-merge";
 import { searchText, TypoSearchIndex, type SearchMatches } from "./typo-search";
 import type { MusicArtist, MusicArtistIndex, MusicIndex, MusicLandingIndex, MusicTrack } from "@/lib/music-types";
@@ -170,16 +170,16 @@ export function resolveMusicSearch(index: MusicIndex, query: string, kind = "all
   // A normal submitted search should not index alternative spellings for the
   // entire library or build a Set containing every track on a category page.
   const raw = query.trim(), key = searchText(raw.slice(0,160));
-  let docs = raw ? (key ? cached.documents.filter(doc => doc.text.includes(key)) : []) : cached.documents;
+  let docs = raw ? cached.documents.filter(doc => musicTextMatches(doc.text, key)) : cached.documents;
   let result: Pick<SearchMatches<MusicTrack>,"corrections"|"matchedQuery"|"mode"> =
     { corrections: [], matchedQuery: key, mode: docs.length ? "exact" : "none" };
-  if (raw && !docs.length && key.length >= 3) {
+  if (raw && !docs.length && key.length >= 3 && !matchingMusicArtists(index.artists, key).length) {
     cached.matcher ??= new TypoSearchIndex(cached.documents.slice(0, 8000).map(document => ({ item: document.track, text: document.text,
       names: [document.track.title, document.track.persianTitle ?? "", document.track.album?.title ?? "", ...document.track.artists.flatMap(artist => [artist.name, artist.slug, ...(artist.aliases ?? [])])],
-    })));
+    })), musicTextMatches);
     const search = cached.matcher.search(query);
     const corrected = searchText(search.matchedQuery);
-    docs = search.items.length && corrected ? cached.documents.filter(doc => doc.text.includes(corrected)) : [];
+    docs = search.items.length && corrected ? cached.documents.filter(doc => musicTextMatches(doc.text, corrected)) : [];
     result = {corrections:search.corrections, matchedQuery:search.matchedQuery, mode:search.mode};
   }
   const needle = searchText(result.matchedQuery);
@@ -336,7 +336,7 @@ export function relatedMusicArtistsIndex(index: Pick<MusicIndex, "artists">, art
 }
 
 function musicSearchText(track: MusicTrack) {
-  return normalizeSearchValue([
+  return searchText([
     track.title,
     track.persianTitle,
     track.album?.title,
@@ -344,7 +344,7 @@ function musicSearchText(track: MusicTrack) {
     ...(track.moods ?? []),
     ...track.artists.flatMap((artist) => [artist.name, artist.slug]),
     ...track.artists.flatMap((artist) => artist.aliases ?? []),
-  ].join(" "));
+  ].join(" "), 1600);
 }
 
 function artKey(track: MusicTrack) {
@@ -374,17 +374,6 @@ function musicSlug(value: string) {
     .toLocaleLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "");
-}
-
-function normalizeSearchValue(value: string) {
-  return String(value)
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase()
-    .replace(/[\u064a\u0649]/g, "\u06cc")
-    .replace(/\u0643/g, "\u06a9")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
 }
 
 type FileCache<T> = {
