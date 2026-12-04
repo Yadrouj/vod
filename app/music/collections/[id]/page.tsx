@@ -29,7 +29,8 @@ export default async function CollectionPage({ params, searchParams }: Props) {
   return <main className={`shell ${styles.page}`} dir="rtl"><div className="wrap"><Link href="/music/collections">← همهٔ مجموعه‌ها</Link>
     <header className="collection-intro">
       {art ? <img src={art} alt="" decoding="async" /> : <span className="collection-placeholder"><Music2 aria-hidden="true" /></span>}
-      <div><small>پلی‌لیست · {ids.length.toLocaleString("fa-IR")} قطعه</small><h1>{playlist.title}</h1><p>{playlist.description}</p></div>
+      <div><small>{playlist.mood} · {ids.length.toLocaleString("fa-IR")} قطعه · {playlist.artistCount.toLocaleString("fa-IR")} هنرمند</small><h1>{playlist.title}</h1><p>{playlist.description}</p>
+        {playlist.inspiration && <p>انتخاب سرونما · الهام از <a href={playlist.inspiration.url} target="_blank" rel="noreferrer">{playlist.inspiration.name} ↗</a></p>}</div>
     </header>
     {(playlist.publisher || playlist.artistSlug) && <nav className={styles.tools} aria-label="خواننده و ناشر مجموعه">
       {playlist.artistSlug && <Link href={`/music/artists/${encodeURIComponent(playlist.artistSlug)}`}>همهٔ آثار این خواننده</Link>}

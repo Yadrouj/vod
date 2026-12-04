@@ -33,9 +33,7 @@ export default async function MusicArtistsPage({ searchParams }: Props) {
   const visible = artists.slice((page - 1) * perPage, page * perPage);
 
   return <main className={`shell music-artists-page ${styles.directory}`} dir="rtl"><section className="wrap">
-    <nav className={styles.categories} aria-label="مجموعهٔ منتخب خوانندگان"><Link href="/music/artists/top-100">۱۰۰ خوانندهٔ برجسته؛ معرفی و آثار ←</Link></nav>
-    <Link href="/music" className="music-back"><ArrowLeft size={16} /> بازگشت به موسیقی</Link>
-    <header className={styles.intro}><div><p>صداهایی برای کشف کردن</p><h1>دنیای هنرمندان</h1><span>از صدای خاطره‌ها تا هنرمند بعدیِ پلی‌لیستت.</span></div><b>{directory.length.toLocaleString("fa-IR")} هنرمند</b></header>
+    <header className={styles.intro}><div><p>دفتر هنرمندان · سرونما</p><h1>صداها و چهره‌ها</h1><span>آهنگ یا آلبوم بعدی را از صفحهٔ خواننده پیدا کن.</span></div><Link href="/music/artists/top-100">۱۰۰ چهرهٔ منتخب <ArrowLeft size={16}/></Link></header>
     <form action="/music/artists" className={styles.search} role="search"><Search size={20} aria-hidden="true" /><input aria-label="جستجوی هنرمند" name="q" defaultValue={query} placeholder="نام هنرمند یا خواننده را بنویس…" />{query && <Link href="/music/artists">پاک کردن</Link>}<button type="submit">جستجو</button></form>
     <div className={styles.results}><h2>{query ? `نتیجه برای «${query}»` : "همهٔ هنرمندان"}</h2><span>{artists.length.toLocaleString("fa-IR")} هنرمند</span></div>
     {!visible.length && <div className={styles.empty}><h2>هنرمندی پیدا نشد</h2><p>نام دیگری را امتحان کنید یا به فهرست کامل برگردید.</p><Link href="/music/artists">دیدن همهٔ هنرمندان</Link></div>}

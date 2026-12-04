@@ -1,4 +1,5 @@
 import { decodedParams } from "@/lib/route-params";
+import {RelatedEditions} from '@/components/listening-room';
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
@@ -36,23 +37,24 @@ export default async function MusicDetailPage({ params }: { params: Promise<{ id
         <section id="downloads" className={styles.workspace} aria-label="آهنگ و کنترل‌های پخش">
           <MusicPlayer track={track} queue={more} />
         </section>
-
+        <RelatedEditions track={track.id}/>
         <details className={styles.about}><summary>دربارهٔ این اثر <span>{track.category}</span></summary><p>{track.description}</p><a href={track.sourceUrl} target="_blank" rel="noreferrer">منبع اثر <ExternalLink size={14} /></a></details>
-        <EntityFaqSection items={musicFaqs(track)} />
 
         {more.length > 0 && (
           <section className={styles.related}>
-            <h2>برای ادامهٔ شنیدن</h2>
+            <header className="music-queue-title"><small>بعد از این قطعه</small><h2>صف پیشنهادی</h2></header>
             <div className={styles.tracks}>
-              {more.map((item) => (
+              {more.map((item,i) => (
                 <Link key={item.id} href={`/music/${item.id}`}>
-                  {item.coverUrl && <img src={mirroredImageUrl(item.coverUrl)} alt="" />}
+                  <b className="music-queue-number" aria-hidden="true">{(i+1).toLocaleString('fa-IR')}</b>
+                  {item.coverUrl && <img src={mirroredImageUrl(item.coverUrl)} loading="lazy" decoding="async" alt="" />}
                   <span><strong>{item.persianTitle || item.title}</strong><small>{item.artists.map(artist => artist.name).join(" · ")}</small></span>
                 </Link>
               ))}
             </div>
           </section>
         )}
+        <EntityFaqSection items={musicFaqs(track)} />
       </div>
     </main>
   );

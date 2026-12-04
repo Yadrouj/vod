@@ -1,0 +1,13 @@
+.room{color:#f6eee8;min-width:0;margin-block:clamp(16px,3vw,36px)}
+.room header,.room header a,.room nav{display:flex;align-items:center;gap:8px}.room header{justify-content:space-between}
+.room header small,.label small{color:#e9aa87;font-size:.74rem}.room h2{font-size:clamp(1.55rem,4vw,2.7rem);margin:.12em 0;line-height:1.25}.room a{text-decoration:none;color:inherit}
+.room header a,.room nav a{min-height:44px;align-content:center;font-size:.82rem}.room nav{overflow-x:auto;scrollbar-width:thin;margin-block:10px 16px}
+.room nav a{border-bottom:2px solid transparent;padding-inline:12px;white-space:nowrap}.room nav a:hover,.room nav a[aria-current]{border-color:#f2b594;color:#fac2a4}
+.editions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(10px,1.8vw,25px)}
+.edition{--sleeve:#bc694e;display:block;min-width:0}.edition[data-tone="1"]{--sleeve:#427d92}.edition[data-tone="2"]{--sleeve:#985878}.edition[data-tone="3"]{--sleeve:#90703c}.edition[data-tone="4"]{--sleeve:#60779e}
+.sleeve{position:relative;isolation:isolate;aspect-ratio:1.2;overflow:hidden;border-radius:14px!important;background:repeating-radial-gradient(circle at 70% 65%,transparent 0 7px,#0002 8px 9px),var(--sleeve)}
+.sleeve img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;mix-blend-mode:luminosity;opacity:.68}.sleeve:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#15101aca,transparent 70%);z-index:-1}.sleeve span{position:absolute;bottom:12px;right:12px;color:white;font-size:.78rem}.sleeve svg{position:absolute;bottom:11px;left:12px;color:white}
+.label{padding:10px 2px}.label h3{font-size:clamp(1rem,2vw,1.25rem);margin:2px 0}.label p{color:#b9b4c0;font-size:.77rem;line-height:1.7;margin:3px 0}
+.edition:hover h3,.room header a:hover{color:#ffc3a1}.edition:focus-visible{outline:2px solid #ffc3a1;outline-offset:3px}
+@media(max-width:850px){.editions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:550px){.editions{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sleeve{aspect-ratio:1.6}.room header a{font-size:.76rem}.label p{font-size:.72rem}.room nav{margin-block:4px 12px}.editions>.edition:only-child{grid-column:1/-1}}

@@ -18,7 +18,9 @@ test('music landing has distinct rails and all five playable collection pages on
       const errors = []; page.on('pageerror', error => errors.push(error.message));
       await page.route('**/*', route => route.request().resourceType() === 'image' || new URL(route.request().url()).origin !== origin ? route.abort() : route.continue());
       await page.goto(origin + '/music', { waitUntil: 'domcontentloaded' });
-      const section = page.locator('section[aria-label="آواهای محلی و کشف‌های تازه"]');
+      // A streamed Suspense segment can coexist briefly with its hidden shell.
+      // Assert against the user-visible landmark, not React's transport DOM.
+      const section = page.getByRole('region',{name:'آواهای محلی و کشف‌های تازه',exact:true});
       await section.waitFor();
       for (const id of ids) assert.equal(await section.locator(`a[href="/music/collections/regional-${id}"]`).count(), 1);
       const cards = page.locator('a.music-card');

@@ -1,6 +1,7 @@
 import type { MoodPlaylist } from "@/lib/mood-playlists";
 
 export const playlistKinds = {
+  room: "اتاق شنیدن",
   regional: "آواهای محلی و انتخاب‌های ویژه",
   moods: "گلچین‌های حال‌وهوا",
   styles: "سبک‌ها",
@@ -10,6 +11,7 @@ export const playlistKinds = {
 };
 
 export function musicPlaylistKind(playlist: MoodPlaylist): keyof typeof playlistKinds {
+  if (playlist.selection === "listening-room") return "room";
   if (playlist.selection === "regional-publisher") return "regional";
   if (playlist.selection === "curated-mood" || playlist.selection === "editorial-tags") return "moods";
   if (playlist.selection === "genre-tags") return "styles";

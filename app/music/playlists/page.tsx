@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { MusicPlaylistStudio } from "@/components/music-playlist-studio";
 import { titleMetadata } from "@/lib/seo";
 
@@ -12,5 +11,5 @@ export const metadata: Metadata = titleMetadata({
 });
 
 export default function MusicPlaylistsPage() {
-  return <main className="shell music-playlists-page" dir="rtl"><section className="wrap"><Link href="/music" className="music-back"><ArrowLeft size={16} /> بازگشت به موسیقی</Link><header className="music-playlists-head"><p>فضای موسیقی تو</p><h1>پلی‌لیست خودت را بساز</h1><span>برای خودت خصوصی نگهش دار یا لینک آن را برای گوش‌دادن مشترک بفرست.</span><Link href="/music/collections">کشف مجموعه‌های سفر، ورزش، تمرکز و حال‌وهوا ↗</Link></header><MusicPlaylistStudio /></section></main>;
+  return <main className="shell music-playlists-page" dir="rtl"><section className="wrap"><header className="music-catalog-mast"><small>کتابخانهٔ شخصی</small><h1>میکس‌های من</h1><p>ترتیب آهنگ‌ها را خودت بچین. برای خودت نگه دار یا با یک لینک به اشتراک بگذار.</p><Link href="/music/collections?room=1">اول یک میکس آماده بشنو ←</Link></header><MusicPlaylistStudio /></section></main>;
 }

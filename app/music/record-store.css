@@ -1,0 +1,30 @@
+/* Music-only shell. Keep the site-wide player and the installed-app dock
+   outside the layout flow so navigation never interrupts a playing queue. */
+[data-music-experience]{--music-ink:#f8f0e9;--music-muted:#c4b8c6;--music-surface:#211d27;--music-accent:#ffc2a1;--music-line:#eacdda25;background:#15131a}
+[data-music-experience] main.shell{color:var(--music-ink);background:linear-gradient(168deg,#201c27 0,#15131a 560px);min-height:85svh}
+[data-music-experience] .music-section-tabs{display:flex;gap:8px;align-items:center;justify-content:center;padding:8px max(10px,env(safe-area-inset-left));border-bottom:1px solid var(--music-line);background:#1c1922;scrollbar-width:none}
+[data-music-experience] .music-section-tabs a{display:inline-flex;align-items:center;gap:7px;flex:none;min-height:44px;padding:0 16px;border-radius:22px!important;text-decoration:none;color:var(--music-muted);font-size:.86rem}
+[data-music-experience] .music-section-tabs a[aria-current=page]{background:#3f3035;color:#ffd0b6}
+[data-music-experience] :is(.collection-intro,.music-artist-hero,.music-catalog-mast,.music-playlists-head,.music-public-playlist-head,.music-artists-page header:has(h1),[data-creator-directory] section:has(>h1)){
+  border:0;border-inline-start:3px solid #e1a784;border-radius:0 14px 14px 0!important;
+  background:linear-gradient(110deg,#25212f,#352933);padding:clamp(14px,3vw,34px);margin-block:16px;color:var(--music-ink)}
+[data-music-experience] .music-catalog-mast :is(h1,p){margin:5px 0}.music-catalog-mast a,.collection-intro a{color:var(--music-accent)}
+[data-music-experience] .music-landing-shell{background:none}
+[data-music-experience] a.music-card{border:0;border-radius:10px!important;background:#221e29;color:var(--music-ink)}
+[data-music-experience] .music-section-head h2{color:var(--music-ink)}[data-music-experience] .music-section-head p{color:var(--music-accent)}
+[data-music-experience] .music-shelf{border-top:1px solid var(--music-line);padding-top:14px}
+[data-music-experience] :is(.music-playlist-studio,.music-public-playlist-tracks){background:#201c26;color:var(--music-ink);border-radius:16px!important}
+[data-music-experience] :is(a,button,input,select):focus-visible{outline:2px solid #ffcaac;outline-offset:3px}
+@media(max-width:760px){[data-music-experience] .music-section-tabs{justify-content:flex-start;overflow:auto;gap:3px;padding-block:4px}[data-music-experience] .music-section-tabs a{font-size:.75rem;padding-inline:10px}[data-music-experience] .collection-intro{grid-template-columns:70px minmax(0,1fr)}}
+.music-queue-title small{font-size:.76rem;color:var(--music-accent)}.music-queue-number{color:#b09eac;font-variant-numeric:tabular-nums;min-width:1.4em;text-align:center}
+.music-skip-to-tracks{display:flex;align-items:center;width:fit-content;min-height:44px;color:var(--music-accent);font-size:.85rem}
+[data-music-experience] #artist-tracks{scroll-margin-top:64px}
+[data-music-experience] #artist-tracks li[data-active=true]{background:#392b34;box-shadow:inset -3px 0 #ffa579}
+[data-music-experience] #artist-tracks li[data-active=true] strong{color:#ffd1b5}
+[data-music-experience] [data-music-inline]{background:linear-gradient(145deg,#322635,#1d1a23);border-color:var(--music-line)}
+.music-daily-edition{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:linear-gradient(100deg,#3f2634,#302533 55%,#292331);padding:clamp(14px,2.6vw,28px);border-inline-start:3px solid #f4b48f;border-radius:14px!important}.music-daily-edition small{color:#ffc5a7}.music-daily-edition h2{font-size:clamp(1.35rem,2.7vw,2.2rem);margin:3px 0}.music-daily-edition p{font-size:.83rem;color:#d2c2cb;margin:0}
+.music-edition-play{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;background:#ffd0b0;color:#2a1e25;border:none;border-radius:24px!important;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}
+.music-in-editions{display:flex;gap:8px;min-width:0;align-items:center;flex-wrap:wrap;margin:14px 0}.music-in-editions small{color:var(--music-muted);margin-inline-end:5px}.music-in-editions a{display:inline-flex;min-height:44px;align-items:center;gap:5px;color:var(--music-accent);padding-inline:12px;border:1px solid var(--music-line);border-radius:22px!important;font-size:.8rem}
+[data-music-experience] .music-public-playlist-hero{background:linear-gradient(125deg,#302539,#231e2c);border:0;border-inline-start:3px solid #f2b28b}
+[data-music-experience] .music-playlist-list .is-active{background:#48303c;color:#ffcdab}
+[data-music-experience] [data-creator-directory=singer] header{border-bottom:1px solid var(--music-line)}

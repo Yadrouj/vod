@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-04T13:23:07.214Z",
+  "scope": "Incremental review of recent publisher listings against the effective catalog, not a full re-crawl or playback test of every historical link.",
+  "video": {
+    "candidateProfiles": 302,
+    "changedCandidates": 232,
+    "heldBackAmbiguousProfiles": 22,
+    "moviesUpdated": 97,
+    "seriesUpdated": 113,
+    "newMovies": 59,
+    "newSeries": 34,
+    "fileLinksInDelta": 15009,
+    "episodeSlotsInDelta": 4837
+  },
+  "music": {
+    "candidates": 84,
+    "newTracks": 36,
+    "enrichedTracks": 5,
+    "mediaChecked": 128,
+    "mediaWithConfirmedPrefix": 62,
+    "heldBackArtistConflicts": 1
+  },
+  "listeningRoom": {
+    "editions": 50,
+    "tracksPerEdition": 50,
+    "uniqueCatalogRecordings": 2474,
+    "confirmedOpeners": 50,
+    "verification": "A short range request confirmed the audio signature for each selected opener, not uninterrupted playback of every recording."
+  },
+  "retainedSources": "The dedicated DonyayeSerial feed and the Meloobit listing were unavailable from the tested connections. Their previous catalog records were not removed. Some public sources and archive pages were unavailable or had no eligible files."
+}

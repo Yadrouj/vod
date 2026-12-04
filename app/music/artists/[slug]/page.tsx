@@ -1,4 +1,5 @@
 import { decodedParams } from "@/lib/route-params";
+import {RelatedEditions} from '@/components/listening-room';
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -70,8 +71,10 @@ export default async function MusicArtistPage({ params, searchParams }: { params
             <h1>{artist.name}</h1>
             {profile && profile.name !== artist.name && <p lang="en" dir="ltr">{profile.name}</p>}
             <span>{allTracks.length.toLocaleString("fa-IR")} اثر · {activeCategory ? `فیلتر: ${activeCategory}` : 'آهنگ‌ها و موزیک‌ویدیوها'}</span>
+            {!!allTracks.length && <a className="music-skip-to-tracks" href="#artist-tracks">رفتن به فهرست آثار ↓</a>}
           </div>
         </header>
+        <RelatedEditions artist={artist.name}/>
         {artistCategories.length > 0 && <details className={artistStyles.categoryDetails} open={Boolean(activeCategory)}><summary>فیلتر بر اساس دسته‌بندی</summary><nav className={artistStyles.categories} aria-label="دسته‌بندی‌های این خواننده">
           <Link className={!activeCategory ? artistStyles.categoryActive : undefined} href={artistPath}>همهٔ آهنگ‌ها <small>{allTracks.length.toLocaleString("fa-IR")}</small></Link>
           {artistCategories.map((category) => <Link className={activeCategory === category ? artistStyles.categoryActive : undefined} href={`${artistPath}?category=${encodeURIComponent(category)}`} key={category}>

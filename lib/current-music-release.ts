@@ -2,13 +2,14 @@ import previous from './data/media-refresh-2026-11-14-music.json';
 import latest from './data/media-refresh-2026-11-17-music.json';
 import refreshed from './data/media-refresh-2026-12-01-music.json';
 import today from './data/media-refresh-2026-12-02-music.json';
+import december4 from './data/media-refresh-2026-12-04-music.json';
 import { applyMusicReleaseBundle, type MusicReleaseBundle } from './bundled-music-release';
 import type { MusicIndex } from './music-types';
 import {musicdelRelease} from './musicdel-selections';
 import { regionalMusicReleases } from './regional-music-collections';
 
 const batches: MusicReleaseBundle[] = [];
-for (const fresh of [refreshed,today] as unknown as MusicReleaseBundle[])
+for (const fresh of [refreshed,today,december4] as unknown as MusicReleaseBundle[])
   for (let start = 0; start < fresh.tracks.length; start += 180) batches.push({ ...fresh, tracks: fresh.tracks.slice(start, start + 180) });
 const releases = [previous, latest, musicdelRelease, ...regionalMusicReleases, ...batches] as unknown as MusicReleaseBundle[];
 /** Invalidate compact suggestion snapshots whenever a bundled refresh changes. */

@@ -8,7 +8,17 @@ import iranianEditorial from './data/iranian-music-selections.json';
 import {selectedPublisherTracks,publisherMusicCollections} from './musicdel-selections';
 import { regionalMusic } from './regional-music-collections';
 import { findMusicTrack, loadMusicIndex, normalizeMusicTrack } from "./music";
-export type MoodPlaylist = { id: string; title: string; scope: string; mood: string; description: string; trackIds: string[]; covers: string[]; artistCount: number; updatedAt: string; selection?: string; publisher?: { name: string; url: string }; publishers?: { name: string; url: string }[]; artistSlug?: string };
+import room from './data/listening-room.json';
+import { readFile } from 'node:fs/promises';
+import { gunzip } from 'node:zlib';
+import { promisify } from 'node:util';
+export type MoodPlaylist = { id: string; title: string; scope: string; mood: string; description: string; trackIds: string[]; covers: string[]; artistCount: number; updatedAt: string; selection?: string; inspiration?: {name:string;url:string}; publisher?: { name: string; url: string }; publishers?: { name: string; url: string }[]; artistSlug?: string };
+let roomTracks: Promise<Map<string,MusicTrack>> | undefined;
+function roomSnapshot() {
+  return roomTracks ??= readFile(path.join(process.cwd(),'lib/data/listening-room-tracks.json.gz'))
+    .then(buf=>promisify(gunzip)(buf)).then(buf=>new Map((JSON.parse(buf.toString()) as MusicTrack[]).map(t=>[t.id,t])))
+    .catch(err=>{roomTracks=undefined;throw err});
+}
 export type MoodPlaylistIndex = { version: number; updatedAt: string; uniqueTracks: number; playlists: MoodPlaylist[] };
 const cache: FileSnapshot<MoodPlaylistIndex> = {};
 const tracksCache: FileSnapshot<{ tracks: MusicTrack[] }> = {};
@@ -35,6 +45,12 @@ export function hasPlayablePlaylistSource(track?: MusicTrack | null) {
 
 /** Prefer the current catalog only when the saved playlist copy cannot play. */
 export async function resolveMoodPlaylistTracks(playlist: MoodPlaylist, ids: string[]) {
+  if (playlist.selection === 'listening-room') {
+    const snapshot = await roomSnapshot().catch(()=>null);
+    if (snapshot && ids.every(id=>snapshot.has(id))) return ids.map(id=>normalizeMusicTrack(snapshot.get(id)!));
+    const current = await loadMusicIndex();
+    return ids.map(id=>findMusicTrack(current,id)).filter((t): t is MusicTrack=>!!t && hasPlayablePlaylistSource(t));
+  }
   const useCatalog = playlist.selection === "library-tags";
   const moodTracks = useCatalog ? undefined : await loadMoodTracks();
   const wanted = new Set(ids);
@@ -60,7 +76,7 @@ export async function loadMoodPlaylists(): Promise<MoodPlaylistIndex> {
     readFileSnapshot(path.join(process.cwd(), "public/data/music-mood-playlists.json"), cache).catch(() => ({ version: 1, updatedAt: "", uniqueTracks: 0, playlists: [] } as MoodPlaylistIndex)), hostedPlaylists(),
   ]);
   const instagramTrack = sousanTracks.find(track => track.id === 'editorial-sousan-mikham-beram-az-in-diyar-remix');
-  const editorial: MoodPlaylist[] = [...regionalMusic.playlists, ...iranianEditorial.playlists, ...publisherMusicCollections, sousanCollection, ...susanRoshanCollections];
+  const editorial: MoodPlaylist[] = [...room.playlists, ...regionalMusic.playlists, ...iranianEditorial.playlists, ...publisherMusicCollections, sousanCollection, ...susanRoshanCollections];
   const editorialIds = new Set(editorial.map(playlist => playlist.id));
   const playlists = [...editorial, ...hosted.playlists.filter(playlist => !editorialIds.has(playlist.id)), ...base.playlists.filter(playlist => !editorialIds.has(playlist.id))].map(playlist => {
     if (playlist.id !== 'library-tag-instagram-trends' || !instagramTrack) return playlist;

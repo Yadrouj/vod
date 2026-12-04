@@ -18,7 +18,9 @@ test('prebuilt music suggestions become stale when the current checked release c
   assert.ok((await musicSourceStamp()).includes(music.observedAt));
 });
 
-test('December video updates expose every new reviewed title without losing old data or takedowns',()=>{
+test('December video updates expose every new reviewed title at publication without losing old data or takedowns',t=>{
+  // This is a historical snapshot with short-lived publisher signatures.
+  t.mock.timers.enable({apis:['Date'],now:new Date(video.observedAt)});
   for(const id of video.newTitleIds){const item=mergeCurrentVideoRelease(null,id);assert.ok(item,id);assert.ok(item.links.length>0,id);}
   assert.equal(mergeCurrentVideoRelease(null,'tt33184638'),null);
   const empty={items:[],sections:[],totalTitles:0,generatedAt:'2026-11-01T00:00:00Z'} as unknown as VodCatalogIndex;
