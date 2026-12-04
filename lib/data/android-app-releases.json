@@ -1,10 +1,10 @@
 {
   "mobile": {
     "packageId": "ir.sarvnema.app",
-    "url": "https://sarvnema.ir/apps/releases/sarvnema-android-0.6.0-preview.apk",
-    "version": "0.6.0-preview",
-    "bytes": 398758,
-    "sha256": "b3f67495a7ca8adc34eb037447f9601ba06b0405adc44716b53fa88e0edf9218"
+    "url": "https://sarvnema.ir/apps/releases/sarvnema-android-0.7.0-preview.apk",
+    "version": "0.7.0-preview",
+    "bytes": 402923,
+    "sha256": "9b9bfae228cb6248e337051d2bbefdf8e5b5e4e4e9807e443e7b7ebfa9ed0515"
   },
   "tv": {
     "packageId": "ir.sarvnema.tv",

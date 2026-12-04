@@ -13,6 +13,9 @@ export function useMediaWarmup(ref: RefObject<HTMLMediaElement | null>, source?:
     if (!source || !media) return;
     const connection = (navigator as Navigator & { connection?: MediaConnection & EventTarget }).connection;
     const update = () => {
+      // Screen lock changes visibility, not playback intent. Don't downgrade a
+      // playing audio stream's preload hint (and potentially discard its buffer).
+      if (media.tagName === 'AUDIO' && !media.paused && document.hidden) return;
       const warm = shouldWarmMedia(connection, document.visibilityState !== 'hidden');
       media.preload = warm && (!media.paused || !hasWarmBuffer(media)) ? 'auto' : 'metadata';
     };

@@ -6,56 +6,98 @@ import android.os.*;
 import android.webkit.*;
 import ir.sarvnema.shell.UrlPolicy;
 import org.json.*;
+import java.io.*;
 
-/** Read-only, origin-checked snapshots: no JavaScript interface exposed to frames. */
+/** Read-only snapshots from the trusted top-level page; no privileged JS interface. */
 final class BackgroundAudio {
+    private final String bridge;
     private final Activity activity;
     private final WebView web;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private JSONObject snapshot;
+    private String capturedPage;
     private long captured;
+    private int epoch;
     private boolean foreground;
     private final Runnable poll=new Runnable(){@Override public void run(){
         if(!foreground)return;
+        int generation=epoch;
         String originPage=web.getUrl();
-        restoreNativeAudio();
-        if(UrlPolicy.trusted(originPage))web.evaluateJavascript("(function(){var a=document.querySelector('.music-player-audio audio[data-analytics-media=audio]');if(!a||a.paused||a.ended||!a.currentSrc)return null;var m=navigator.mediaSession&&navigator.mediaSession.metadata;return JSON.stringify({id:(a.dataset.analyticsId||'').replace(/^music:/,''),queue:a.dataset.nativeQueue||'[]',repeat:a.dataset.nativeRepeat||'off',shuffle:a.dataset.nativeShuffle==='true',url:a.currentSrc,position:a.currentTime,rate:a.playbackRate,gain:a.muted?0:a.volume,title:m?m.title:document.title,artist:m?m.artist:''});})()",value->{
-            if(!foreground||!originPage.equals(web.getUrl()))return;
-            try{Object decoded=new JSONTokener(value).nextValue();snapshot=decoded instanceof String?new JSONObject((String)decoded):null;captured=SystemClock.elapsedRealtime();}catch(JSONException bad){snapshot=null;}
-        });
+        if(UrlPolicy.trusted(originPage)){
+            restoreNativeAudio(originPage,generation);
+            web.evaluateJavascript(bridge+".capture()",value->{
+                if(epoch!=generation||!originPage.equals(web.getUrl()))return;
+                snapshot=decode(value);capturedPage=originPage;captured=SystemClock.elapsedRealtime();
+            });
+        }
         handler.postDelayed(this,750);
     }};
-    BackgroundAudio(Activity activity,WebView web){this.activity=activity;this.web=web;}
-    void resume(){
-        foreground=true;web.onResume();
-        handler.removeCallbacks(poll);handler.post(poll);
+    BackgroundAudio(Activity activity,WebView web){
+        this.activity=activity;this.web=web;
+        try(BufferedReader reader=new BufferedReader(new InputStreamReader(activity.getResources().openRawResource(R.raw.audio_handoff),"UTF-8"))){
+            StringBuilder js=new StringBuilder();String line;
+            while((line=reader.readLine())!=null)js.append(line).append('\n');
+            bridge=js.toString().trim();
+        }catch(IOException unavailable){throw new IllegalStateException("Missing packaged audio handoff",unavailable);}
     }
-    private void restoreNativeAudio(){
+    private static JSONObject decode(String value){
+        try{Object raw=new JSONTokener(value==null?"null":value).nextValue();return raw instanceof String?new JSONObject((String)raw):null;}
+        catch(JSONException bad){return null;}
+    }
+    void resume(){
+        ++epoch;foreground=true;snapshot=null;web.onResume();
+        handler.removeCallbacksAndMessages(null);handler.post(poll);
+    }
+    private void restoreNativeAudio(String originPage,int generation){
         Bundle state=AudioPlaybackService.snapshot();
-        if(state==null||!UrlPolicy.trusted(web.getUrl()))return;
-        String url=JSONObject.quote(state.getString("url","")), id=JSONObject.quote(state.getString("id",""));
-        double seconds=state.getLong("position")/1000.0;
-        // Native audio continues until the visible document has the matching, ready player.
-        web.evaluateJavascript("(function(){var a=document.querySelector('.music-player-audio audio[data-analytics-media=audio]');if(!a)return false;if(a.dataset.analyticsId!=='music:'+"+id+"){if(!a.paused)return true;window.dispatchEvent(new CustomEvent('sarvnema:native-resume',{detail:{id:"+id+"}}));return false;}if(a.readyState<2)return false;a.currentTime="+seconds+";"+(state.getBoolean("playing")?"a.play().catch(function(){});":"a.pause();")+"return true;})()",value->{if(foreground&&"true".equals(value))AudioPlaybackService.reclaim();});
+        if(state==null)return;
+        long session=state.getLong("session");
+        String script=bridge+".restore("+JSONObject.quote(state.getString("id",""))+","+JSONObject.quote(generation+":"+session)+","+(state.getLong("position")/1000.0)+","+state.getBoolean("playing")+")";
+        web.evaluateJavascript(script,value->{
+            if(epoch==generation&&foreground&&originPage.equals(web.getUrl())&&"true".equals(value))AudioPlaybackService.reclaim(session);
+        });
     }
     void pause(){
-        foreground=false;handler.removeCallbacks(poll);
-        if(snapshot!=null&&SystemClock.elapsedRealtime()-captured<2500&&UrlPolicy.trusted(web.getUrl())){
-            String url=snapshot.optString("url");
-            if(UrlPolicy.https(url)){
-                Intent start=new Intent(activity,AudioPlaybackService.class).setAction(AudioPlaybackService.PLAY)
-                    .putExtra("url",url).putExtra("position",(long)(snapshot.optDouble("position",0)*1000)+Math.min(1000,SystemClock.elapsedRealtime()-captured))
-                    .putExtra("title",snapshot.optString("title","سرونما")).putExtra("artist",snapshot.optString("artist",""))
-                    .putExtra("rate",(float)snapshot.optDouble("rate",1)).putExtra("gain",(float)snapshot.optDouble("gain",1));
-                if(UrlPolicy.trusted(url)){String cookie=CookieManager.getInstance().getCookie(url);if(cookie!=null)start.putExtra("cookie",cookie);}
-                start.putExtra("id",snapshot.optString("id")).putExtra("queue",snapshot.optString("queue","[]"))
-                    .putExtra("repeat",snapshot.optString("repeat","off")).putExtra("shuffle",snapshot.optBoolean("shuffle",false));
-                try{activity.startForegroundService(start);}catch(RuntimeException restricted){/* The visible player remains resumable; never crash on OEM restrictions. */}
-            }
-        }
-        snapshot=null;
-        web.evaluateJavascript("(function(){var a=document.querySelector('.music-player-audio audio[data-analytics-media=audio]');var playing=!!a&&!a.paused&&!a.ended;document.querySelectorAll('video,audio').forEach(function(m){m.pause();});return playing;})()",value->{if(!foreground&&"false".equals(value))activity.stopService(new Intent(activity,AudioPlaybackService.class));});
-        web.onPause();
+        int generation=++epoch;
+        foreground=false;handler.removeCallbacksAndMessages(null);
+        String originPage=web.getUrl();
+        if(!UrlPolicy.trusted(originPage)){web.onPause();return;}
+        // Ask once more BEFORE suspending the renderer (including a first play between polls).
+        // If Android has already frozen it, consume only a recent snapshot from this very page.
+        Runnable fallback=()->{
+            long age=SystemClock.elapsedRealtime()-captured;
+            finishPause(generation,originPage,originPage.equals(capturedPage)&&age<2500?snapshot:null,age);
+        };
+        handler.postDelayed(fallback,220);
+        web.evaluateJavascript(bridge+".capture()",value->{
+            if(epoch!=generation)return;
+            handler.removeCallbacks(fallback);
+            finishPause(generation,originPage,decode(value),0);
+        });
     }
-    void destroy(){foreground=false;handler.removeCallbacksAndMessages(null);if(activity.isFinishing())activity.stopService(new Intent(activity,AudioPlaybackService.class));}
+    private void finishPause(int generation,String originPage,JSONObject track,long age){
+        if(epoch!=generation||foreground)return;
+        ++epoch; // exactly one owner even if the late callback follows the timeout
+        snapshot=null;
+        if(!originPage.equals(web.getUrl())){web.onPause();return;}
+        // On rapid unlock/relock, native can still own the track. Don't reload or stop it.
+        boolean transferred=AudioPlaybackService.snapshot()!=null || (track!=null&&startNative(track,age));
+        web.evaluateJavascript("document.querySelectorAll('"+(transferred?"video,audio":"video")+"').forEach(function(m){m.__sarvPlayingSrc='';m.pause();})",null);
+        // If the OS rejected the service, leave active web audio available as a fallback.
+        if(transferred||track==null)web.onPause();
+    }
+    private boolean startNative(JSONObject track,long age){
+        String url=track.optString("url");
+        if(!UrlPolicy.https(url))return false;
+        float rate=(float)track.optDouble("rate",1);
+        Intent start=new Intent(activity,AudioPlaybackService.class).setAction(AudioPlaybackService.PLAY)
+            .putExtra("url",url).putExtra("position",(long)(track.optDouble("position",0)*1000+Math.min(1000,age)*rate))
+            .putExtra("title",track.optString("title","سرونما")).putExtra("artist",track.optString("artist",""))
+            .putExtra("rate",rate).putExtra("gain",(float)track.optDouble("gain",1));
+        if(UrlPolicy.trusted(url)){String cookie=CookieManager.getInstance().getCookie(url);if(cookie!=null)start.putExtra("cookie",cookie);}
+        start.putExtra("id",track.optString("id")).putExtra("queue",track.optString("queue","[]"))
+            .putExtra("repeat",track.optString("repeat","off")).putExtra("shuffle",track.optBoolean("shuffle",false));
+        try{activity.startForegroundService(start);return true;}catch(RuntimeException restricted){return false;}
+    }
+    void destroy(){++epoch;foreground=false;handler.removeCallbacksAndMessages(null);if(activity.isFinishing())activity.stopService(new Intent(activity,AudioPlaybackService.class));}
 }

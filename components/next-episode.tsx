@@ -8,10 +8,11 @@ import type { VodLink } from '@/lib/types';
 import styles from './next-episode.module.css';
 
 const preference = 'sarvnema-autoplay-next';
+type Preview = { title: string; summary: string | null; image: string | null; position?: string; fit?: 'cover'|'contain' };
 
 /** Mounted per episode: seeking, replacing a source and opening menus never advance a stale timer. */
-export function NextEpisode({mediaRef,next,time,duration,paused,suspended,onNext,fa}: {
-  mediaRef: RefObject<HTMLVideoElement | null>; next: VodLink; time: number; duration: number;
+export function NextEpisode({mediaRef,itemId,next,time,duration,paused,suspended,onNext,fa}: {
+  mediaRef: RefObject<HTMLVideoElement | null>; itemId?: string; next: VodLink; time: number; duration: number;
   paused: boolean; suspended: boolean; onNext: () => void; fa: boolean;
 }) {
   const [enabled,setEnabled] = useState(true);
@@ -47,6 +48,19 @@ export function NextEpisode({mediaRef,next,time,duration,paused,suspended,onNext
     return () => clearTimeout(timer);
   },[ended,enabled,cancelled,suspended,visible,seconds]);
   const warm = enabled && !cancelled && !paused && !suspended && visible && nearEpisodeEnd(time,duration,60);
+  const path = itemId && /^tt\d+$/.test(itemId) ? `${itemId}/${next.season}/${next.episode}` : null;
+  const wantPreview = !cancelled && visible && (ended || nearEpisodeEnd(time,duration,60));
+  const [detail,setDetail] = useState<{ path:string; data:Preview } | null>(null);
+  useEffect(() => {
+    if (!wantPreview || !path || detail?.path === path) return;
+    const controller = new AbortController();
+    void fetch('/api/episode-preview/'+path, { signal: controller.signal }).then(async response => {
+      if (!response.ok) return;
+      const data: Preview = await response.json();
+      if (!controller.signal.aborted) setDetail({path,data});
+    }).catch(() => { /* Keep the episode number and controls available offline. */ });
+    return () => controller.abort();
+  }, [wantPreview,path,detail?.path]);
   useEffect(() => {
     const connection = (navigator as Navigator & {connection?: MediaConnection & EventTarget}).connection;
     if (!warm || !shouldWarmMedia(connection) || warmed.current.has(next.url)) return;
@@ -59,10 +73,26 @@ export function NextEpisode({mediaRef,next,time,duration,paused,suspended,onNext
     return () => { controller.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange',cancel); connection?.removeEventListener?.('change',cancel); };
   },[warm,next.url]);
   if (cancelled || suspended || (!ended && (!nearEpisodeEnd(time,duration) || paused))) return null;
+  const preview = detail && detail.path === path ? detail.data : null;
+  const fallback = path ? '/api/episode-art/'+path : null;
+  const art = preview?.image || fallback;
+  const number = fa?`فصل ${next.season} · قسمت ${next.episode}`:`Season ${next.season} · Episode ${next.episode}`;
   return <aside className={styles.card} dir={fa?'rtl':'ltr'} data-next-episode aria-label={fa?'قسمت بعدی':'Up next'}>
     <button className={styles.close} type="button" onClick={() => setCancelled(true)} aria-label={fa?'لغو پخش خودکار این قسمت':'Cancel next episode'}><X size={16}/></button>
-    <div><small>{ended && enabled ? fa?`پخش بعدی تا ${seconds} ثانیه`:`Up next in ${seconds}s`:fa?'قسمت بعدی':'Up next'}</small>
-      <strong>{fa?`فصل ${next.season} · قسمت ${next.episode}`:`Season ${next.season} · Episode ${next.episode}`}</strong></div>
+    <div className={styles.preview}>
+      <div className={styles.art}><span dir="ltr">S{next.season} · E{next.episode}</span>
+        {/* Episode images may be local mirror routes or custom stills. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {art && <img key={art} src={art} alt="" style={{objectFit:preview?.fit,objectPosition:preview?.position}} onError={e=>{
+          const img=e.currentTarget;
+          if(fallback && img.getAttribute('src')!==fallback) img.src=fallback; else img.hidden=true;
+        }}/>}
+      </div>
+      <div className={styles.copy}><small>{ended && enabled ? fa?`پخش بعدی تا ${seconds} ثانیه`:`Up next in ${seconds}s`:fa?'قسمت بعدی':'Up next'}{preview?.title && <> · {number}</>}</small>
+        <strong dir="auto">{preview?.title || number}</strong>
+        {preview?.summary && <p dir="auto">{preview.summary}</p>}
+      </div>
+    </div>
     <button type="button" className={styles.play} data-play-next onClick={() => { fired.current=true; callback.current(); }}><Play size={16} fill="currentColor"/>{fa?'پخش بعدی':'Play next'}</button>
     <label><input type="checkbox" checked={enabled} onChange={e => { setEnabled(e.target.checked); setSeconds(5); try { localStorage.setItem(preference,e.target.checked?'on':'off'); } catch {} }}/>{fa?'پخش خودکار':'Autoplay'}</label>
   </aside>;

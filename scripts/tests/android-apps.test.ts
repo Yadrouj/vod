@@ -26,6 +26,12 @@ test("bundled preview downloads exist, match their checksums and native versions
     assert.equal(bytes.subarray(0, 2).toString(), "PK", "an APK is a ZIP, not an HTML error");
     assert.equal(createHash("sha256").update(bytes).digest("hex"), release.sha256);
     const archive = unzipSync(bytes);
+    if (edition === 'mobile') {
+      const js=Object.keys(archive).find(key=>key.endsWith('/audio_handoff.js'));
+      assert.ok(js,'mobile release bundles the tested background handoff');
+      assert.equal(Buffer.from(archive[js]).toString('utf8').replace(/\r\n/g,'\n'),
+        readFileSync('applications/android-mobile/res/raw/audio_handoff.js','utf8').replace(/\r\n/g,'\n'));
+    }
     for (const name of ['startup_scene_01.webp', 'startup_scene_02.webp', 'startup_scene_03.webp', 'alibaba_black.ttf', 'alibaba_regular.ttf']) {
       const entry = Object.keys(archive).find(key => key.endsWith('/' + name));
       assert.ok(entry, `${release.packageId}: bundled ${name}`);

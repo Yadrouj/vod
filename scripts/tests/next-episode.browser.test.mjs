@@ -14,6 +14,7 @@ test('series up-next countdown, cancel, preference and bounded warmup on desktop
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>{
       const req=route.request(),url=new URL(req.url());if(req.isNavigationRequest())navigations++;
+      if(req.resourceType()==='image'&&url.pathname.startsWith('/api/episode-image/'))return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"/>'});
       if(req.resourceType()==='media'||/\.(mkv|mp4)(?:\?|$)/i.test(url.href)){
         const range=req.headers().range,match=range?.match(/^bytes=(\d+)-(\d*)$/),start=Number(match?.[1]||0),end=Math.min(Number(match?.[2]||bytes.length-1),bytes.length-1);
         if(req.resourceType()==='fetch')warmups.push({url:url.href,range});
@@ -28,6 +29,12 @@ test('series up-next countdown, cancel, preference and bounded warmup on desktop
     await page.locator('[data-player-center]:visible').click();
     await media.evaluate(v=>{v.currentTime=v.duration-3;v.dispatchEvent(new Event('timeupdate'));});
     await page.locator('[data-next-episode]').waitFor();await page.waitForTimeout(250);
+    const card=page.locator('[data-next-episode]');
+    await card.getByText('The Bicycle Thief',{exact:true}).waitFor();
+    assert.match(await card.locator('p').innerText(),/Phil is determined/);
+    assert.match(await card.locator('img').getAttribute('src'),/tt1442437\/1\/2$/);
+    const bounds=await card.boundingBox(),frame=await media.boundingBox();
+    assert.ok(bounds.y>=frame.y-1&&bounds.y+bounds.height<=frame.y+frame.height+1,JSON.stringify({width,bounds,frame}));
     const initialWarm=await page.evaluate(()=>({requests:window.__warmRequests,media:[...document.querySelectorAll('video.player')].filter(v=>v.getBoundingClientRect().width).map(v=>({time:v.currentTime,duration:v.duration,paused:v.paused})),card:document.querySelector('[data-next-episode]')?.textContent}));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     if(width===390){
@@ -43,7 +50,8 @@ test('series up-next countdown, cancel, preference and bounded warmup on desktop
     const attempted=await page.evaluate(()=>({requests:window.__warmRequests,visible:document.visibilityState,saveData:navigator.connection?.saveData,type:navigator.connection?.effectiveType}));
     assert.ok(warmups.some(r=>r.range==='bytes=0-524287')||attempted.requests.some(r=>r.range==='bytes=0-524287')||initialWarm.requests.some(r=>r.range==='bytes=0-524287'),JSON.stringify({warmups,attempted,initialWarm}));
     await media.evaluate(v=>{v.currentTime=v.duration-3;v.dispatchEvent(new Event('timeupdate'));});
-    const toggle=page.locator('[data-next-episode] input');await toggle.waitFor();await toggle.uncheck();
+    const toggle=page.locator('[data-next-episode] input');await toggle.waitFor();await toggle.uncheck({timeout:3500});
+    assert.equal(await page.evaluate(()=>localStorage.getItem('sarvnema-autoplay-next')),'off','toggle persists before playback ends at width '+width);
     await page.waitForTimeout(8500);
     assert.equal(await media.getAttribute('src'),next);assert.equal(await page.evaluate(()=>localStorage.getItem('sarvnema-autoplay-next')),'off');
     assert.equal(navigations,width===390?2:1);assert.deepEqual(errors,[]);await page.close();

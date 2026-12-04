@@ -11,6 +11,7 @@ import { musicPartyMedia } from "@/lib/watch-party-music";
 import { downloadGateUrl } from "@/lib/download-gate";
 import { compatibleMediaIndex, nextUntriedMusicSource } from "@/lib/media-compatibility";
 import { useMediaWarmup } from './use-media-warmup';
+import { attachMusicLockScreen } from '@/lib/music-lock-screen';
 import { mirroredImageUrl } from "@/lib/image-url";
 import albumStyles from './album-library.module.css';
 
@@ -233,27 +234,33 @@ export function MusicPlayerEngine({
 
   useEffect(() => {
     const player = media.current;
-    if (!player || !("mediaSession" in navigator)) return;
+    if (!player || preview) return;
+    const detach = !hasVideo ? attachMusicLockScreen(player,navigator) : undefined;
+    if (!("mediaSession" in navigator)) return detach;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: activeTrack.persianTitle || activeTrack.title,
       artist: activeTrack.artists.map((artist) => artist.name).join(" · "),
       album: activeTrack.category || "SarvNema Music",
       artwork: activeTrack.coverUrl ? [{ src: activeTrack.coverUrl, sizes: "512x512", type: "image/jpeg" }] : [],
     });
-    navigator.mediaSession.setActionHandler("play", () => void player.play());
-    navigator.mediaSession.setActionHandler("pause", () => player.pause());
-    navigator.mediaSession.setActionHandler("seekbackward", () => seek(Math.max(0, player.currentTime - 10)));
-    navigator.mediaSession.setActionHandler("seekforward", () => seek(Math.min(player.duration || 0, player.currentTime + 10)));
-    navigator.mediaSession.setActionHandler("previoustrack", previous);
-      navigator.mediaSession.setActionHandler("nexttrack", () => next());
+    const handlers: Partial<Record<MediaSessionAction,MediaSessionActionHandler>> = {
+      play: () => { void player.play().catch(() => {}); }, pause: () => player.pause(),
+      seekto: e => { if (typeof e.seekTime === 'number') seek(e.seekTime); },
+      seekbackward: e => seek(Math.max(0, player.currentTime - (e.seekOffset ?? 10))),
+      seekforward: e => seek(Math.min(player.duration || 0, player.currentTime + (e.seekOffset ?? 10))),
+      previoustrack: previous, nexttrack: () => next(),
+    };
+    const registered: MediaSessionAction[] = [];
+    for (const action of Object.keys(handlers) as MediaSessionAction[]) {
+      try { navigator.mediaSession.setActionHandler(action,handlers[action]!); registered.push(action); } catch { /* Per-action OS support varies. */ }
+    }
     return () => {
-      for (const action of ["play", "pause", "seekbackward", "seekforward", "previoustrack", "nexttrack"] as MediaSessionAction[]) {
-        navigator.mediaSession.setActionHandler(action, null);
-      }
+      for (const action of registered) navigator.mediaSession.setActionHandler(action, null);
+      detach?.();
     };
   // Media Session needs the latest commands, not an extra player abstraction.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTrack.id, playbackUrl]);
+  }, [activeTrack.id, mediaKey, preview, hasVideo]);
 
   if (!source) return <div className="music-player music-player-unavailable">No playable source is available for this release yet.</div>;
 

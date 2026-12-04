@@ -56,8 +56,11 @@ under `.media-cache/`. This artifact is debug-signed, **not a store release**.
   document-picker workflow; local file access is disabled.
 - SarvNema cookies are **never** forwarded to external CDN downloads. First-party
   download cookies are scoped to the matching first-party URL.
-- No background audio/foreground playback service, offline movie library, casting,
-  DRM bypass, codec conversion or native YouTube downloader is added.
+- Audio tracks transfer to a foreground media service on screen lock or minimize.
+  The lock screen shows the track and transport controls. On return, the service
+  keeps ownership until the web player acknowledges playback at the native position.
+  Movies do not continue in the background. Swiping the app away stops playback.
+- No offline movie library, casting, DRM bypass, codec conversion or native YouTube downloader.
 - The web catalog/player keeps its existing source restrictions and copyright
   takedowns. A WebView cannot make an unavailable source or unsupported codec work.
 - Update Android System WebView on test devices. Camera/mic, file picker, downloads,

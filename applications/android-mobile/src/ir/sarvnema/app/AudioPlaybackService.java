@@ -14,6 +14,8 @@ import org.json.*;
 /** Owns audio while the WebView is suspended. Never hosts a WebView or microphone. */
 public final class AudioPlaybackService extends Service {
     static AudioPlaybackService current;
+    private static long sequence;
+    private long sessionId;
     static final String PLAY="ir.sarvnema.app.AUDIO_PLAY", PAUSE="ir.sarvnema.app.AUDIO_PAUSE", STOP="ir.sarvnema.app.AUDIO_STOP", NEXT="ir.sarvnema.app.AUDIO_NEXT";
     private MediaPlayer player;
     private MediaSession session;
@@ -32,7 +34,8 @@ public final class AudioPlaybackService extends Service {
     private final AudioManager.OnAudioFocusChangeListener focusListener=change->{
         if(change==AudioManager.AUDIOFOCUS_GAIN){if(player!=null&&prepared)player.setVolume(gain,gain);if(resumeAfterFocus){resumeAfterFocus=false;play();}}
         else if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK){if(player!=null&&prepared)player.setVolume(.2f*gain,.2f*gain);}
-        else {boolean resume=change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT&&wantsPlay;pause();resumeAfterFocus=resume;}
+        else if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT){if(wantsPlay){pause(false);resumeAfterFocus=true;}}
+        else if(change==AudioManager.AUDIOFOCUS_LOSS){pause();}
     };
     private final BroadcastReceiver noisy=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){pause();}};
     @Override public void onCreate(){
@@ -69,6 +72,8 @@ public final class AudioPlaybackService extends Service {
         if(!UrlPolicy.https(source)){stopSelf();return START_NOT_STICKY;}
         title=intent.getStringExtra("title");artist=intent.getStringExtra("artist");url=source;
         currentId=intent.getStringExtra("id");
+        sessionId=++sequence;
+        handler.removeCallbacks(prepareTimeout);handler.removeCallbacks(expire);resumeAfterFocus=false;
         if(intent.hasExtra("queue")){
             queue.clear();String raw=intent.getStringExtra("queue");
             try{if(raw!=null&&raw.length()<131072){JSONArray items=new JSONArray(raw);for(int i=0;i<Math.min(100,items.length());i++){
@@ -111,10 +116,12 @@ public final class AudioPlaybackService extends Service {
         try{player.setPlaybackParams(new PlaybackParams().setSpeed(rate));player.start();}catch(RuntimeException failed){wantsPlay=false;}
         update();
     }
-    private void pause(){
+    private void pause(){pause(true);}
+    private void pause(boolean abandonFocus){
         wantsPlay=false;resumeAfterFocus=false;
         try{if(prepared&&player!=null&&player.isPlaying())player.pause();}catch(RuntimeException ignored){}
-        audio.abandonAudioFocusRequest(focus);update();handler.removeCallbacks(expire);handler.postDelayed(expire,300000);
+        if(abandonFocus)audio.abandonAudioFocusRequest(focus);
+        update();handler.removeCallbacks(expire);handler.postDelayed(expire,300000);
     }
     private long position(){try{return prepared&&player!=null?player.getCurrentPosition():initialPosition;}catch(RuntimeException unavailable){return initialPosition;}}
     private void seek(long value){if(prepared&&player!=null)player.seekTo(Math.max(0,Math.min(value,player.getDuration())),MediaPlayer.SEEK_CLOSEST);}
@@ -151,12 +158,12 @@ public final class AudioPlaybackService extends Service {
     }
     /** Called on the main thread; resume the exact source and position in the visible WebView. */
     static Bundle snapshot(){
-        AudioPlaybackService service=current;if(service==null)return null;
+        AudioPlaybackService service=current;if(service==null||service.sessionId==0)return null;
         Bundle state=new Bundle();state.putString("url",service.url);state.putLong("position",service.position());state.putBoolean("playing",service.wantsPlay);
-        state.putString("id",service.currentId);
+        state.putString("id",service.currentId);state.putLong("session",service.sessionId);
         return state;
     }
-    static void reclaim(){AudioPlaybackService service=current;if(service!=null){service.pause();service.stopSelf();}}
+    static void reclaim(long session){AudioPlaybackService service=current;if(service!=null&&service.sessionId==session){service.sessionId=0;service.pause();service.stopSelf();}}
     @Override public IBinder onBind(Intent intent){return null;}
     @Override public void onTaskRemoved(Intent rootIntent){stopSelf();}
     @Override public void onDestroy(){

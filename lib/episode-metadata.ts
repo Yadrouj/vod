@@ -20,7 +20,7 @@ export type EpisodeArtworkOverride = {
   imagePosition?: string | null;
   imageFit?: EpisodeImageFit;
 };
-export type EpisodeMetadataOptions = {fallbackImage?: string | null};
+export type EpisodeMetadataOptions = {fallbackImage?: string | null; savedOnly?: boolean};
 type Snapshot = {checkedAt: string; episodes: EpisodeMetadata[]; seriesTitle?: string | null};
 type ArtworkOverrides = Record<string, Record<string, EpisodeArtworkOverride>>;
 export type TheTvdbEpisodeArtwork = {season: number; episode: number; title: string; imageUrl: string};
@@ -237,7 +237,7 @@ export function parseEpisodeMetadata(value: unknown): EpisodeMetadata[] {
   });
 }
 
-function decodeHtmlText(value: string) {
+export function decodeEpisodeText(value: string) {
   const namedEntities: Record<string, string> = {
     amp: "&", apos: "'", copy: "©", eacute: "é", egrave: "è", euml: "ë", iacute: "í", igrave: "ì",
     laquo: "«", ldquo: "“", lsquo: "‘", nbsp: " ", ndash: "–", ntilde: "ñ", oacute: "ó", oslash: "ø",
@@ -257,7 +257,7 @@ function decodeHtmlText(value: string) {
 }
 
 function normalizeEpisodeTitle(value: string) {
-  return decodeHtmlText(value)
+  return decodeEpisodeText(value)
     .normalize("NFKD")
     .toLowerCase()
     .replace(/[\u0300-\u036f]/g, "")
@@ -298,7 +298,7 @@ export function parseTheTvdbEpisodeArtwork(value: unknown) {
     const imageUrl = safeImageUrl(imageMatch?.[1]?.replace(/&amp;/g, "&"));
     if (!Number.isInteger(season) || season < 0 || !Number.isInteger(episode) || episode < 1 || !imageUrl || !isStorableEpisodeImage(imageUrl)) continue;
     const titleMatch = row.match(/<a[^>]+\/episodes\/[^>]*>[\s\S]*?<\/a>/i);
-    const title = titleMatch ? decodeHtmlText(titleMatch[0]) : "";
+    const title = titleMatch ? decodeEpisodeText(titleMatch[0]) : "";
     artwork.push({season, episode, title, imageUrl});
   }
   return artwork;
@@ -485,7 +485,6 @@ export function createEpisodeMetadataLoader(root = process.cwd(), request: typeo
   }
   return async (id: string, season: number, options: EpisodeMetadataOptions = {}) => {
     if (!/^tt\d+$/.test(id)) return [];
-    void options;
     const present = async (episodes: EpisodeMetadata[]) => {
       const [customizations] = await Promise.all([readOverrides()]);
       const customized = episodes.filter(row => row.season === season).map(row => {
@@ -510,6 +509,8 @@ export function createEpisodeMetadataLoader(root = process.cwd(), request: typeo
     };
     const cached = memory.get(id);
     if (cached && cached.expires > Date.now()) return present(cached.episodes);
+    // The end-of-playback overlay must not block on a provider refresh.
+    if (options.savedOnly) return present((await readSavedEpisodeSnapshot(id, root))?.episodes ?? []);
     let job = pending.get(id);
     if (!job) {
       job = load(id).then(episodes => {

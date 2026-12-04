@@ -493,7 +493,7 @@ export function VodPlayer({
           onEpisodes={hasStructuredEpisodes ? openEpisodes : undefined} onNext={nextEpisodeIndex >= 0 ? playNextEpisode : undefined}
           onVisibility={setControlsVisible} panelOpen={subtitlesOpen || selectionOpen}
         />
-        {sourceReady && nextEpisodeIndex >= 0 && <NextEpisode key={`next:${mediaKey}`} mediaRef={videoRef} next={playableSources[nextEpisodeIndex]}
+        {sourceReady && nextEpisodeIndex >= 0 && <NextEpisode key={`next:${mediaKey}`} itemId={itemId} mediaRef={videoRef} next={playableSources[nextEpisodeIndex]}
           time={time} duration={duration} paused={paused} suspended={Boolean(mediaError || settingsOpen || subtitlesOpen || selectionOpen)}
           onNext={playNextEpisode} fa={locale==='fa'}/>}
         {itemId && (

@@ -1,12 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 const read=name=>readFileSync(`applications/android-mobile/${name}`,'utf8');
 test('background audio uses an unexported foreground media service with a real player and media session',()=>{
  const manifest=read('AndroidManifest.xml'),service=read('src/ir/sarvnema/app/AudioPlaybackService.java');
  for(const value of ['FOREGROUND_SERVICE_MEDIA_PLAYBACK','WAKE_LOCK','android:foregroundServiceType="mediaPlayback"','android:exported="false"'])assert.ok(manifest.includes(value));
  for(const value of ['new MediaPlayer()','new MediaSession(','startForeground(','AUDIO_BECOMING_NOISY','OnAudioFocusChangeListener','START_NOT_STICKY','prepareTimeout','STOP_FOREGROUND_REMOVE'])assert.ok(service.includes(value));
  assert.doesNotMatch(service,/import android.webkit|RECORD_AUDIO|getUserMedia/);
+});
+const handoff=(tracks,document={})=>runInNewContext(read('res/raw/audio_handoff.js'),{
+  document:Object.assign(document,{querySelectorAll:()=>tracks,title:'Music'}),navigator:{mediaSession:{metadata:{title:'Track',artist:'Singer'}}}
+});
+const song=()=>Object.assign(new EventTarget(),{dataset:{analyticsId:'music:a'},paused:true,ended:false,currentSrc:'https://example.com/song.mp3',
+  currentTime:10,readyState:4,playbackRate:1,volume:.5,pause(){this.paused=true;this.dispatchEvent(new Event('pause'));}});
+test('capture skips paused players and never revives a manually paused track',()=>{
+  const idle=song(),active=Object.assign(song(),{paused:false,dataset:{analyticsId:'music:b'}});
+  const bridge=handoff([idle,active]);assert.equal(JSON.parse(bridge.capture()).id,'b');
+  active.pause();assert.equal(bridge.capture(),null);
+});
+test('screen-off pause transfers the interrupted track; a visible manual pause before lock does not',()=>{
+  const a=song(),doc={hidden:false},bridge=handoff([a],doc);
+  bridge.capture();a.paused=false;a.dispatchEvent(new Event('playing'));
+  doc.hidden=true;a.pause();assert.equal(JSON.parse(bridge.capture()).id,'a');
+  doc.hidden=false;a.pause();doc.hidden=true;assert.equal(bridge.capture(),null);
+});
+test('native keeps ownership through pending and rejected play; returning from lock restores once',async()=>{
+  const a=song(),bridge=handoff([a]);let resolve,reject,calls=0;
+  a.play=()=>{calls++;return new Promise((ok,no)=>{resolve=ok;reject=no;});};
+  const restore=()=>bridge.restore('a','1:1',21,true);
+  assert.equal(restore(),false);assert.equal(restore(),false);assert.equal(calls,1);
+  reject(new Error('interrupted'));await Promise.resolve();assert.equal(restore(),false);assert.equal(calls,1);
+  assert.equal(bridge.restore('a','2:1',35,true),false);assert.equal(a.currentTime,35);
+  a.paused=false;resolve();await Promise.resolve();a.currentTime=36;
+  assert.equal(bridge.restore('a','2:1',35,true),true);assert.equal(a.currentTime,36);
+  assert.equal(bridge.restore('a','3:1',38,false),true);assert.ok(a.paused);assert.equal(calls,2);
 });
 test('handoff is origin-scoped, preserves position/rate/volume, and does not expose a JS bridge',()=>{
  const bridge=read('src/ir/sarvnema/app/BackgroundAudio.java'),activity=read('src/ir/sarvnema/app/MainActivity.java');

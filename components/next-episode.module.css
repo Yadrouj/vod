@@ -1,6 +1,15 @@
-.card{position:absolute;inset:auto 16px 96px auto;z-index:25;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;width:min(340px,calc(100% - 32px));padding:18px;background:#17191af5;color:#fff;border:1px solid #ffffff26;border-radius:14px!important;box-shadow:0 8px 30px #0008;cursor:auto;animation:appear .2s ease-out}
-.card small,.card strong{display:block}.card small{font-size:11px;color:#ccc}.card strong{font-size:15px;margin-block-start:4px}.card label{display:flex;align-items:center;gap:7px;font-size:11px;color:#ddd;grid-column:1/-1;cursor:pointer}.card input{accent-color:#eed17d;width:16px;height:16px}.card button{font:inherit;cursor:pointer}.play{display:flex;gap:6px;align-items:center;justify-content:center;border:0;border-radius:9px!important;padding:10px;background:#eed17d;color:#151515;font-size:12px!important;min-height:44px;white-space:nowrap}.close{position:absolute;inset:2px 2px auto auto;width:28px;height:28px;padding:4px;background:transparent;color:#ddd;border:0}.card[dir=rtl] .close{right:auto;left:2px}.card :focus-visible{outline:2px solid white;outline-offset:2px}
-@keyframes appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media(max-width:760px){.card{inset:auto 10px calc(86px + env(safe-area-inset-bottom,0px)) auto;width:min(300px,calc(100% - 20px));padding:12px;gap:5px 10px}.card strong{font-size:13px}.play{padding:8px}.card label{font-size:10px}}
-@media(max-height:420px){.card{bottom:76px;padding:10px;gap:4px}.card label{grid-column:auto}}
+.card{position:absolute;inset:auto 16px 96px auto;z-index:31;box-sizing:border-box;width:min(410px,calc(100% - 32px));display:grid;grid-template-columns:auto 1fr;gap:8px 14px;padding:12px;background:#151719f5;color:#fff;border:1px solid #ffffff30;border-radius:14px!important;box-shadow:0 6px 24px #0008;cursor:auto;animation:appear .2s ease-out}
+.preview{grid-column:1/-1;display:grid;grid-template-columns:clamp(74px,18vw,112px) minmax(0,1fr);align-items:center;gap:10px;padding-inline-end:22px}
+.art{position:relative;display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;border-radius:7px;background:#353431;color:#eed17d;font:600 13px system-ui}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.art img[hidden]{display:none}
+.copy{min-width:0}.copy small,.copy strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.copy small{font-size:11px;color:#e3ce92}.copy strong{font-size:15px;line-height:1.35;margin-block:2px;text-align:start}
+.copy p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;color:#ddd;font-size:12px;line-height:1.4;text-align:start}
+.card button{font:inherit;cursor:pointer}.play,.card label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px}
+.play{padding:0 14px;border:0;border-radius:8px!important;background:#eed17d;color:#181818;font-size:12px!important}.card label{justify-self:end;color:#ddd;font-size:12px;cursor:pointer}.card input{accent-color:#eed17d;width:16px;height:16px}
+.close{position:absolute;inset-block-start:1px;inset-inline-end:1px;display:grid;place-items:center;width:34px;height:34px;padding:0;color:#ddd;background:transparent;border:0}.card :focus-visible{outline:2px solid white;outline-offset:2px}
+@keyframes appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(max-width:760px),(max-height:420px){.card{inset:auto 6px 54px auto;width:min(368px,calc(100% - 12px));padding:7px 10px;gap:2px 8px}.copy strong{font-size:13px}.copy small,.copy p{font-size:11px}.preview{gap:7px}.play,.card label{min-height:36px}}
 @media(prefers-reduced-motion:reduce){.card{animation:none}}
+/* On phones the transport is a separate row below the 16:9 picture. Anchor
+   within the picture, not to the bottom of the combined frame and transport. */
+@media(max-width:760px) and (orientation:portrait){.card{top:clamp(6px,calc(56.25vw - 150px),58px);bottom:auto}}
