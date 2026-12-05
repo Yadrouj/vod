@@ -7,11 +7,12 @@ import { applyMusicReleaseBundle, type MusicReleaseBundle } from './bundled-musi
 import type { MusicIndex } from './music-types';
 import {musicdelRelease} from './musicdel-selections';
 import { regionalMusicReleases } from './regional-music-collections';
+import { uploadedMusic } from './uploaded-music';
 
 const batches: MusicReleaseBundle[] = [];
 for (const fresh of [refreshed,today,december4] as unknown as MusicReleaseBundle[])
   for (let start = 0; start < fresh.tracks.length; start += 180) batches.push({ ...fresh, tracks: fresh.tracks.slice(start, start + 180) });
-const releases = [previous, latest, musicdelRelease, ...regionalMusicReleases, ...batches] as unknown as MusicReleaseBundle[];
+const releases = [previous, latest, musicdelRelease, ...regionalMusicReleases, ...batches, uploadedMusic] as unknown as MusicReleaseBundle[];
 /** Invalidate compact suggestion snapshots whenever a bundled refresh changes. */
 export const currentMusicReleaseStamp = releases.map(release => release.observedAt).join('|');
 

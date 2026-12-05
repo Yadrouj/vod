@@ -28,6 +28,7 @@ import { mirroredImageUrl } from "@/lib/image-url";
 import {requestedMusic,selectedPublisherTracks,publisherMusicCollections} from '@/lib/musicdel-selections';
 import {FeaturedListening} from '@/components/featured-listening';
 import { createMusicLandingSelection } from '@/lib/music-landing-selection';
+import { newUploadedMusic } from '@/lib/uploaded-music';
 
 const REMIX_CATEGORY = "\u0631\u06cc\u0645\u06cc\u06a9\u0633";
 const REMIX_DESCRIPTION = "\u0631\u06cc\u0645\u06cc\u06a9\u0633\u200c\u0647\u0627\u06cc \u0634\u0627\u062f\u060c \u067e\u0627\u062f\u06a9\u0633\u062a \u0648 \u0627\u0646\u062a\u062e\u0627\u0628\u200c\u0647\u0627\u06cc \u062a\u0627\u0632\u0647";
@@ -70,6 +71,9 @@ export default async function MusicPage({ searchParams }: Props) {
   };
   const featuredArtists = pickFeaturedArtists(index.artists, 12);
   const selection = createMusicLandingSelection();
+  // Reserve new owner-supplied recordings for the arrivals shelf, not another
+  // section. Their arrival date must not invent an original release date.
+  const uploadedArrivals = selection.take(newUploadedMusic(), MUSIC_SHELF_SIZE);
   // One owner per recording across the whole landing, including the hero's
   // slides and requested performances. Full category pages remain unfiltered.
   const featuredTracks = selection.take(requestedMusic, requestedMusic.length);
@@ -92,7 +96,7 @@ export default async function MusicPage({ searchParams }: Props) {
     source.provider === 'melodify' || source.provider === 'sarvnema-hosted')), MUSIC_SHELF_SIZE, selectLibraryArrivals);
   // Weekly, annual and latest releases used to repeat the same twelve songs.
   // Keep a single fresh rail; date filters are still available via the links.
-  const recentTracks = selection.take(shelfTracks.filter(track => track.kind === 'track'), MUSIC_SHELF_SIZE, selectMusicShelfTracks);
+  const recentTracks = [...uploadedArrivals, ...selection.take(shelfTracks.filter(track => track.kind === 'track'), MUSIC_SHELF_SIZE - uploadedArrivals.length, selectMusicShelfTracks)];
   const remixes = selection.take(shelfTracks.filter(track => track.category === REMIX_CATEGORY), MUSIC_SHELF_SIZE, selectMusicShelfTracks);
   const classics = selection.take(shelfTracks.filter(track => track.category === 'موسیقی قدیمی فارسی'), MUSIC_SHELF_SIZE, selectMusicShelfTracks);
   const recentVideos = selection.take(shelfTracks.filter(track => track.kind === 'video'), MUSIC_SHELF_SIZE, selectMusicShelfTracks);

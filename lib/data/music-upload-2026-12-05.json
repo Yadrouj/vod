@@ -1,0 +1,36 @@
+{
+  "observedAt": "2026-12-05T09:33:08.000Z",
+  "tracks": [{
+    "id": "upload-c1f6e803cd49450bf3fb",
+    "kind": "track",
+    "title": "Khodahafez Ey Javani",
+    "persianTitle": "خداحافظ ای جوانی",
+    "artist": {
+      "slug": "uncredited-c1f6e803cd49450bf3fb",
+      "name": "نام خواننده مشخص نشده",
+      "sourceUrl": "https://sarvnema.ir/music/upload-c1f6e803cd49450bf3fb"
+    },
+    "artists": [{
+      "slug": "uncredited-c1f6e803cd49450bf3fb",
+      "name": "نام خواننده مشخص نشده",
+      "sourceUrl": "https://sarvnema.ir/music/upload-c1f6e803cd49450bf3fb"
+    }],
+    "coverUrl": "/media/music/uploads/khodahafez-ey-javani-cover.jpg",
+    "description": "فایل ارسالی به سرونما با عنوان «خداحافظ ای جوانی» و تصویر جلد ارسالی. نام خواننده و تاریخ انتشار اصلی در اطلاعات فایل مشخص نشده‌اند.",
+    "sourceUrl": "https://sarvnema.ir/music/upload-c1f6e803cd49450bf3fb",
+    "publishedAt": null,
+    "addedAt": "2026-12-05T09:33:08.000Z",
+    "category": "آهنگ فارسی",
+    "moods": [],
+    "folder": { "root": "Music", "year": null, "month": null, "day": null },
+    "sources": [{
+      "url": "https://sarvnema.ir/media/music/uploads/c1f6e803cd49450bf3fb22baade3e6ff5626caf4c8ccc69679051a252faba82e.mp3",
+      "label": "فایل ارسالی · MP3",
+      "kind": "stream",
+      "provider": "sarvnema-upload",
+      "available": true,
+      "checkedAt": "2026-12-05T09:33:08.000Z"
+    }]
+  }],
+  "newTrackIds": ["upload-c1f6e803cd49450bf3fb"]
+}

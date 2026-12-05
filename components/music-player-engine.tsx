@@ -14,6 +14,7 @@ import { useMediaWarmup } from './use-media-warmup';
 import { attachMusicLockScreen } from '@/lib/music-lock-screen';
 import { mirroredImageUrl } from "@/lib/image-url";
 import albumStyles from './album-library.module.css';
+import { uploadedMusicPath } from '@/lib/uploaded-music';
 
 const PLAYBACK_KEY = "sarvnema-music-playback";
 const LIKES_KEY = "sarvnema-music-likes";
@@ -470,6 +471,8 @@ function uniqueSources(sources: MusicSource[]) {
 }
 
 function musicPlaybackUrl(trackId: string, sourceUrl: string) {
+  const local = uploadedMusicPath(sourceUrl);
+  if (local) return local;
   return `/api/music/media?id=${encodeURIComponent(trackId)}&url=${encodeURIComponent(sourceUrl)}`;
 }
 
