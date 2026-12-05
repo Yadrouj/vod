@@ -22,11 +22,9 @@ test('uploaded new item has its supplied cover and plays the original MP3 withou
       const audio=page.locator('audio[data-analytics-media="audio"]').first();
       await audio.waitFor({state:'attached'});
       await page.waitForFunction(()=>[...document.querySelectorAll('audio')].some(a=>a.readyState>=2),null,{timeout:30000});
-      const result=await audio.evaluate(async a=>{
-        await a.play();
-        await new Promise(resolve=>setTimeout(resolve,1200));
-        return {duration:a.duration,time:a.currentTime,paused:a.paused,src:a.currentSrc};
-      });
+      await audio.evaluate(a=>a.play());
+      await page.waitForFunction(()=>[...document.querySelectorAll('audio')].some(a=>!a.paused&&a.currentTime>0.05),null,{timeout:20000});
+      const result=await audio.evaluate(a=>({duration:a.duration,time:a.currentTime,paused:a.paused,src:a.currentSrc}));
       assert.ok(result.duration>30&&result.time>0&&!result.paused,JSON.stringify(result));
       assert.ok(result.src.startsWith(origin+'/media/music/uploads/'),result.src);
       assert.equal(await page.locator('h1').first().innerText(),track.persianTitle);
