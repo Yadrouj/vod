@@ -54,10 +54,22 @@ final class BackgroundAudio {
         ++epoch;foreground=true;snapshot=null;web.onResume();
         handler.removeCallbacksAndMessages(null);handler.post(poll);
     }
+    /** A chooser/permission sheet can cover us without actually backgrounding music. */
+    void hold(){
+        int generation=++epoch;foreground=false;handler.removeCallbacksAndMessages(null);
+        String originPage=web.getUrl();if(!UrlPolicy.trusted(originPage))return;
+        // Prime the already-warm decoder near the live clock BEFORE onStop.
+        // No focus request, native start, web pause, or renderer suspension here.
+        web.evaluateJavascript(bridge+".capture()",value->{
+            if(epoch!=generation||!originPage.equals(web.getUrl()))return;
+            snapshot=decode(value);capturedPage=originPage;captured=SystemClock.elapsedRealtime();
+            if(snapshot!=null)AudioPlaybackService.prime(snapshot.optString("url"),(long)(snapshot.optDouble("position",0)*1000),(float)snapshot.optDouble("rate",1));
+        });
+    }
     private void restoreNativeAudio(String originPage,int generation){
         Bundle state=AudioPlaybackService.snapshot();
         if(state==null)return;
-        if(state.getBoolean("playing")&&!state.getBoolean("ready"))return;
+        if(!state.getBoolean("ready")&&!state.getBoolean("paused"))return;
         long session=state.getLong("session");
         String script=bridge+".restore("+JSONObject.quote(state.getString("id",""))+","+JSONObject.quote(generation+":"+session)+","+(state.getLong("position")/1000.0)+","+state.getBoolean("playing")+")";
         web.evaluateJavascript(script,value->{

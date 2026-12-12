@@ -196,6 +196,11 @@ public final class AudioPlaybackService extends Service {
         return state;
     }
     static boolean warm(String url){AudioPlaybackService s=current;return s!=null&&s.standby&&s.url.equals(UrlPolicy.appUrl(url));}
+    static void prime(String url,long position,float speed){
+        AudioPlaybackService s=current;if(s==null||!s.standby||!s.url.equals(UrlPolicy.appUrl(url)))return;
+        s.initialPosition=Math.max(0,position);s.positionCapturedAt=SystemClock.elapsedRealtime();s.rate=Math.max(.5f,Math.min(2f,speed));
+        if(s.prepared)s.alignAndPlay();
+    }
     static void discardStandby(){AudioPlaybackService s=current;if(s!=null&&s.standby)s.stopSelf();}
     static void reclaim(long session){AudioPlaybackService service=current;if(service!=null&&service.sessionId==session){service.sessionId=0;service.pause();service.stopSelf();}}
     @Override public IBinder onBind(Intent intent){return null;}

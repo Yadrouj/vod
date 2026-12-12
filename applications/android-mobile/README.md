@@ -57,6 +57,10 @@ under `.media-cache/`. This artifact is debug-signed, **not a store release**.
 - SarvNema cookies are **never** forwarded to external CDN downloads. First-party
   download cookies are scoped to the matching first-party URL.
 - Audio tracks transfer to a foreground media service on screen lock or minimize.
+  Preview 0.9.0 distinguishes partial coverage (`onPause`, e.g. a share chooser)
+  from actual backgrounding (`onStop`). Partial coverage only primes the warm
+  decoder; it does not pause web audio or request playback focus. Explicit pause
+  intent is preserved even while a share sheet covers the app.
   Preview 0.8.0 warms the current source while the web player is visible, reuses
   that prepared decoder on lock, seeks against the elapsed playback clock, and
   suspends web audio only after the native player confirms it is playing. A failed
@@ -66,6 +70,9 @@ under `.media-cache/`. This artifact is debug-signed, **not a store release**.
   keeps ownership until the web player acknowledges playback at the native position.
   Movies do not continue in the background. Swiping the app away stops playback.
 - No offline movie library, casting, DRM bypass, codec conversion or native YouTube downloader.
+- Music-file sharing uses the Web Share API where available. WebViews without
+  file-sharing support show the ordinary download handoff instead; a Telegram URL
+  composer cannot attach a binary file. The recipient/app is always user-selected.
 - The web catalog/player keeps its existing source restrictions and copyright
   takedowns. A WebView cannot make an unavailable source or unsupported codec work.
 - Update Android System WebView on test devices. Camera/mic, file picker, downloads,

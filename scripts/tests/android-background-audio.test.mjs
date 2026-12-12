@@ -25,6 +25,11 @@ test('screen-off pause transfers the interrupted track; a visible manual pause b
   doc.hidden=true;a.pause();assert.equal(JSON.parse(bridge.capture()).id,'a');
   doc.hidden=false;a.pause();doc.hidden=true;assert.equal(bridge.capture(),null);
 });
+test('an explicit pause while a share sheet is covering the app is not revived on background transfer',()=>{
+  const a=Object.assign(song(),{paused:false}),doc={hidden:false},bridge=handoff([a],doc);bridge.capture();
+  doc.hidden=true;const event=new Event('sarvnema:music-intent');Object.defineProperty(event,'detail',{value:{playing:false}});a.dispatchEvent(event);a.pause();
+  assert.equal(bridge.capture(),null);
+});
 test('native keeps ownership through pending and rejected play; returning from lock restores once',async()=>{
   const a=song(),bridge=handoff([a]);let resolve,reject,calls=0;
   a.play=()=>{calls++;return new Promise((ok,no)=>{resolve=ok;reject=no;});};
@@ -58,4 +63,13 @@ test('background transfer pre-buffers and waits for real playback instead of pau
  assert.match(service,/service\.player\.isPlaying\(\)/,'wantsPlay alone is not a readiness acknowledgement');
  assert.match(service,/if\(warming&&!standby&&sessionId!=0\)/);
  assert.match(service,/if\(aligning&&wantsPlay/,'a notification seek is not mistaken for an initial handoff');
+});
+test('a share sheet does not trigger a player handoff; actual backgrounding primes and transfers',()=>{
+ const activity=read('src/ir/sarvnema/app/MainActivity.java'),bridge=read('src/ir/sarvnema/app/BackgroundAudio.java');
+ const paused=activity.slice(activity.indexOf('protected void onPause()'),activity.indexOf('protected void onStop()'));
+ assert.match(paused,/backgroundAudio\.hold\(\)/);assert.doesNotMatch(paused,/backgroundAudio\.pause\(\)/);
+ const hold=bridge.slice(bridge.indexOf('void hold()'),bridge.indexOf('private void restoreNativeAudio'));
+ assert.match(hold,/AudioPlaybackService\.prime/);assert.doesNotMatch(hold,/web\.onPause\(\)|m\.pause\(\)|startNative\(/);
+ assert.match(activity,/onStop\(\).*backgroundAudio\.pause\(\)/);
+ assert.match(bridge,/!state.getBoolean\("ready"\)&&!state.getBoolean\("paused"\)/,'failed preparation is not mistaken for a deliberate pause');
 });

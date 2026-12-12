@@ -5,7 +5,7 @@ export function attachMusicLockScreen(player: HTMLMediaElement, device: Navigato
   const previous = audio?.type;
   let claimed = false;
   const sync = () => {
-    if (!player.paused && !player.ended && audio && !claimed) {
+    if (!player.paused && !player.ended && audio && !claimed && audio.type !== 'play-and-record') {
       try { audio.type = 'playback'; claimed = true; } catch { /* Optional on Safari. */ }
     }
     if (!session) return;
@@ -15,7 +15,7 @@ export function attachMusicLockScreen(player: HTMLMediaElement, device: Navigato
       try { session.setPositionState?.({ duration, position: Math.max(0, Math.min(currentTime, duration)), playbackRate }); } catch { /* Optional OS control. */ }
     }
   };
-  const events = ['playing','pause','ended','seeked','ratechange','durationchange'];
+  const events = ['play','playing','pause','ended','seeked','ratechange','durationchange'];
   for (const event of events) player.addEventListener(event,sync);
   sync();
   return () => {

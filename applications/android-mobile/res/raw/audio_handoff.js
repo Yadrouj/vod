@@ -16,6 +16,8 @@
         m.addEventListener('pause', () => { if (!document.hidden) forget(); });
         m.addEventListener('emptied', forget);
         m.addEventListener('ended', forget);
+        // Explicit lock-screen/share-sheet pause is not an OS interruption.
+        m.addEventListener('sarvnema:music-intent', event => { if (event.detail?.playing === false) forget(); });
       }
       const a = all.find(m => !m.paused && !m.ended && m.currentSrc) ||
         (document.hidden && all.find(m => !m.ended && m.currentSrc && m.__sarvPlayingSrc === m.currentSrc));

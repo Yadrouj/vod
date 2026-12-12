@@ -303,7 +303,8 @@ public final class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
     @Override protected void onSaveInstanceState(Bundle state) { super.onSaveInstanceState(state); web.saveState(state); }
-    @Override protected void onPause() { resumed = false; if (startup != null) startup.pause(); if (backgroundAudio != null) backgroundAudio.pause(); if (popup != null) popup.onPause(); super.onPause(); }
+    @Override protected void onPause() { resumed = false; if (startup != null) startup.pause(); if (backgroundAudio != null) backgroundAudio.hold(); if (popup != null) popup.onPause(); super.onPause(); }
+    @Override protected void onStop() { if (backgroundAudio != null && !isFinishing()) backgroundAudio.pause(); super.onStop(); }
     @Override protected void onResume() { super.onResume(); resumed = true; if (startup != null) startup.resume(); if (backgroundAudio != null) backgroundAudio.resume(); if (popup != null) popup.onResume(); }
     @Override protected void onDestroy() {
         if (startup != null) startup.cancel();

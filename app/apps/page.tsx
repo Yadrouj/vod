@@ -4,11 +4,12 @@ import { titleMetadata } from "@/lib/seo";
 import { publicAppReleaseUrl, bundledAppReleases } from "@/lib/app-releases";
 import { BrandLogo } from "@/components/brand-logo";
 import styles from "./apps.module.css";
+import {IosInstallCard} from './ios-install-card';
 
 export const metadata = titleMetadata({
-  title: "اپلیکیشن سرونما | اندروید موبایل و Android TV",
-  description: "اپلیکیشن سرونما برای گوشی، تبلت و تلویزیون اندرویدی؛ جستجوی فیلم، سریال و موسیقی، پخش آنلاین و تجربهٔ آشنای سایت در WebView. راهنمای نصب و انتخاب نسخه.",
-  pathname: "/apps", keywords: ["اپلیکیشن سرونما", "سرونما اندروید", "سرونما اندروید تی وی", "SarvNema Android", "Android TV", "اپ فیلم سریال موسیقی"],
+  title: "اپلیکیشن سرونما | آیفون، اندروید و Android TV",
+  description: "دانلود اپ سرونما برای اندروید و Android TV و راهنمای نصب وب‌اپ روی آیفون و آیپد؛ جستجوی فیلم، سریال و موسیقی، پخش آنلاین و ادامهٔ شنیدن از همان‌جا.",
+  pathname: "/apps", keywords: ["اپلیکیشن سرونما", "سرونما آیفون", "نصب سرونما iOS", "سرونما اندروید", "سرونما اندروید تی وی", "SarvNema Android", "Android TV", "اپ فیلم سریال موسیقی"],
 });
 
 export default function ApplicationsPage() {
@@ -21,7 +22,7 @@ export default function ApplicationsPage() {
       features: ["انتخاب با جهت‌ها و OK، بدون نیاز به موس", "انتخاب فصل و قسمت، دوبله یا زیرنویس و سپس کیفیت", "کنترل‌های بزرگ پخش و ادامهٔ تماشا روی همین دستگاه"] },
   ];
   return <div className={styles.page} dir="rtl">
-    <header className={styles.header}><BrandLogo locale="fa" compact /><nav aria-label="نسخه‌های اپ سرونما"><a href="#android-mobile">موبایل</a><a href="#android-tv">تلویزیون</a><a href="#setup">راهنمای نصب</a></nav></header>
+    <header className={styles.header}><BrandLogo locale="fa" compact /><nav aria-label="نسخه‌های اپ سرونما"><a href="#android-mobile">اندروید</a><a href="#ios">آیفون</a><a href="#android-tv">TV</a><a href="#setup">راهنما</a></nav></header>
     <main>
       <section id="editions" className={styles.editions} aria-labelledby="edition-title"><span className={styles.kicker}>SARVNEMA  /  APPS</span><h1 id="edition-title">سرونما روی دستگاه تو</h1><p className={styles.sectionIntro}>نسخهٔ مناسب دستگاهت را انتخاب کن؛ آرشیو از همان سایت سرونما به‌روز می‌شود.</p>
         <div className={styles.editionGrid}>{editions.map(edition => <article key={edition.id} id={edition.id} className={styles.edition} data-app-edition={edition.id}>
@@ -31,10 +32,10 @@ export default function ApplicationsPage() {
           <small data-release-ready="true">نسخهٔ آزمایشی · برای تست و بازخورد</small>
           <div className={styles.editionActions}><a href={edition.apk} download data-app-download={edition.id} className={styles.primary}><Download />دریافت اپ {edition.platform}</a><Link className={styles.secondary} href={edition.href}>باز کردن نسخهٔ وب <ArrowLeft size={18} /></Link></div>
           <details><summary>قابلیت‌های این نسخه</summary><ul>{edition.features.map(feature => <li key={feature}><Check size={16}/>{feature}</li>)}</ul></details>
-        </article>)}</div>
+        </article>)}<IosInstallCard/></div>
       </section>
       <section id="setup" className={styles.setup}><div><span className={styles.kicker}>START SIMPLE</span><h2>یک بار نصب کن،<br />هر بار راحت‌تر برگرد.</h2><p>موبایل و تلویزیون دو فایل نصب جدا دارند تا روی یک دستگاه هم قابل نصب باشند. نام و آیکون هر دو «سرونما» است؛ شناسهٔ فنی متفاوت، از تداخل نصب جلوگیری می‌کند.</p><a className={styles.primary} href="#editions">انتخاب نسخه <ArrowLeft /></a></div><ol><li><span>۱</span><div><h3>نسخهٔ مناسب دستگاهت را بردار</h3><p>گوشی و تبلت: اندروید موبایل. تلویزیون و TV Box: نسخهٔ Android TV. فایل‌های فعلی نسخهٔ آزمایشی‌اند و از همین سایت دریافت می‌شوند.</p></div></li><li><span>۲</span><div><h3>فایل APK را باز کن</h3><p>اگر اندروید پرسید، نصب از همان منبع دانلود را اجازه بده. پس از نصب، می‌توانی این اجازه را دوباره خاموش کنی.</p></div></li><li><span>۳</span><div><h3>سرونما را باز کن و پیدا کن</h3><p>موبایل با لمس کار می‌کند؛ تلویزیون با جهت‌ها و OK. برای دریافت آرشیو و پخش، اینترنت لازم است.</p></div></li></ol></section>
-      <section className={styles.faq}><h2>قبل از نصب بدان</h2><details><summary>نسخهٔ اندروید واقعاً اپ است یا مرورگر؟</summary><p>یک اپ قابل نصب اندروید با WebView است که خود سایت سرونما را بدون نوار آدرس اجرا می‌کند. نسخهٔ موبایل صفحهٔ اصلی سایت و نسخهٔ تلویزیون مسیر مخصوص TV را باز می‌کند.</p></details><details><summary>چرا نام هر دو اپ یکی است اما شناسه‌ها فرق دارند؟</summary><p>نام نمایشی هر دو «سرونما» است. شناسهٔ موبایل <bdi>ir.sarvnema.app</bdi> و تلویزیون <bdi>ir.sarvnema.tv</bdi> است؛ این تفاوت اجازه می‌دهد نصب یک نسخه، دیگری را جایگزین نکند.</p></details><details><summary>دانلود و زیرنویس در نسخهٔ موبایل چطور کار می‌کند؟</summary><p>صفحهٔ دانلود و شمارش معکوس سایت حفظ می‌شود. در اندروید ۱۰ به بالا، دانلودهای پشتیبانی‌شده به دانلودمنیجر گوشی می‌روند؛ در نسخه‌های قدیمی‌تر از مرورگر استفاده می‌شود. فایل زیرنویس را می‌توان از انتخاب‌گر فایل گوشی انتخاب کرد.</p></details><details><summary>همهٔ فایل‌ها روی همهٔ دستگاه‌ها پخش می‌شوند؟</summary><p>خیر؛ اینترنت، در دسترس بودن منبع و پشتیبانی دستگاه از کدک مؤثرند. اگر نسخه‌ای پخش نشد، منبع یا کیفیت دیگری انتخاب کن. بعضی منابع به IP ایران نیاز دارند.</p></details><details><summary>نسخهٔ آیفون هم آماده است؟</summary><p>اپ iOS هنوز ساخته و منتشر نشده است. فعلاً می‌توانی در مرورگر آیفون از خود سایت سرونما استفاده کنی.</p></details></section>
+<section className={styles.faq}><h2>قبل از نصب بدان</h2><details><summary>نسخهٔ اندروید واقعاً اپ است یا مرورگر؟</summary><p>یک اپ قابل نصب اندروید با WebView است که خود سایت سرونما را بدون نوار آدرس اجرا می‌کند. نسخهٔ موبایل صفحهٔ اصلی سایت و نسخهٔ تلویزیون مسیر مخصوص TV را باز می‌کند.</p></details><details><summary>چرا نام هر دو اپ یکی است اما شناسه‌ها فرق دارند؟</summary><p>نام نمایشی هر دو «سرونما» است. شناسهٔ موبایل <bdi>ir.sarvnema.app</bdi> و تلویزیون <bdi>ir.sarvnema.tv</bdi> است؛ این تفاوت اجازه می‌دهد نصب یک نسخه، دیگری را جایگزین نکند.</p></details><details><summary>دانلود و زیرنویس در نسخهٔ موبایل چطور کار می‌کند؟</summary><p>صفحهٔ دانلود و شمارش معکوس سایت حفظ می‌شود. در اندروید ۱۰ به بالا، دانلودهای پشتیبانی‌شده به دانلودمنیجر گوشی می‌روند؛ در نسخه‌های قدیمی‌تر از مرورگر استفاده می‌شود. فایل زیرنویس را می‌توان از انتخاب‌گر فایل گوشی انتخاب کرد.</p></details><details><summary>همهٔ فایل‌ها روی همهٔ دستگاه‌ها پخش می‌شوند؟</summary><p>خیر؛ اینترنت، در دسترس بودن منبع و پشتیبانی دستگاه از کدک مؤثرند. اگر نسخه‌ای پخش نشد، منبع یا کیفیت دیگری انتخاب کن. بعضی منابع به IP ایران نیاز دارند.</p></details><details><summary>روی آیفون چطور نصب کنم؟</summary><p>در Safari از Share و سپس Add to Home Screen استفاده کن. فایل APK برای آیفون نیست؛ این نسخه یک وب‌اپ با آیکون سرونماست و به پرداخت هزینهٔ نصب یا اپ‌استور نیاز ندارد. راهنمای مرحله‌به‌مرحله را در کادر آیفون ببین.</p></details></section>
     </main>
   </div>;
 }

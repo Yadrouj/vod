@@ -16,16 +16,20 @@ import { mirroredImageUrl } from "@/lib/image-url";
 import albumStyles from './album-library.module.css';
 import {ContentShare} from './content-share';
 import { uploadedMusicPath } from '@/lib/uploaded-music';
+import {attachMusicSession} from '@/lib/music-session-client';
+import {markMusicIntent} from '@/lib/music-session';
+import {recordMusicHistory} from '@/lib/music-history';
 
 const PLAYBACK_KEY = "sarvnema-music-playback";
 const LIKES_KEY = "sarvnema-music-likes";
+const EMPTY_QUEUE:MusicTrack[]=[];
 
 type RepeatMode = "off" | "all" | "one";
-export type MusicPlaybackSettings = { trackId: string; sourceUrl?: string; volume: number; muted: boolean; rate: number; shuffle: boolean; repeat: RepeatMode };
+export type MusicPlaybackSettings = { trackId: string; sourceUrl?: string; position?:number; resumePlaying?:boolean; volume: number; muted: boolean; rate: number; shuffle: boolean; repeat: RepeatMode };
 
 export function MusicPlayerEngine({
   track,
-  queue = [],
+  queue = EMPTY_QUEUE,
   onTrackPlay,
   playRequest = 0,
   lyricsAutoOpen = false,
@@ -34,6 +38,8 @@ export function MusicPlayerEngine({
   preview = false,
   albumMode = false,
   settings,
+  playbackOrigin,
+  compact = false,
   onActivate,
   onReady,
 }: {
@@ -49,14 +55,17 @@ export function MusicPlayerEngine({
   preview?: boolean;
   albumMode?: boolean;
   settings?: MusicPlaybackSettings;
+  playbackOrigin?:string;
+  compact?:boolean;
   onActivate?: (track: MusicTrack, settings: MusicPlaybackSettings) => void;
   onReady?: () => void;
 }) {
   const media = useRef<HTMLAudioElement | HTMLVideoElement>(null);
   const autoplayTrackId = useRef<string | null>(null);
   const handledPlayRequest = useRef(0);
-  const library = useMemo(() => uniqueTracks([track, ...queue]), [queue, track]);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const restored=settings?.position!=null;
+  const library = useMemo(() => uniqueTracks(restored?[...queue,track]:[track, ...queue]), [queue, track,restored]);
+  const [activeIndex, setActiveIndex] = useState(()=>Math.max(0,library.findIndex(t=>t.id===track.id)));
   const activeTrack = library[activeIndex] ?? track;
   const streams = useMemo(() => uniqueSources(activeTrack.sources), [activeTrack.sources]);
   const selectedSourceIndex = settings?.trackId === activeTrack.id ? streams.findIndex(item => item.url === settings.sourceUrl) : -1;
@@ -89,6 +98,15 @@ export function MusicPlayerEngine({
   const hasVideo = activeTrack.kind === "video" || /\.(?:mp4|mkv|webm)(?:$|\?)/i.test(source?.url ?? "");
   const playbackUrl = source ? (useDirectSource ? source.url : musicPlaybackUrl(activeTrack.id, source.url)) : "";
   const mediaKey = `${playbackUrl}:${sourceRevision}`;
+  const sessionSnapshot=useRef({id:activeTrack.id,queue:library.map(t=>t.id),shuffle,repeat,albumMode,origin:playbackOrigin,quality:source?.quality||undefined,provider:source?.provider});
+  useLayoutEffect(()=>{sessionSnapshot.current={id:activeTrack.id,queue:library.map(t=>t.id).slice(0,80),shuffle,repeat,albumMode,origin:playbackOrigin,quality:source?.quality||undefined,provider:source?.provider};});
+  useEffect(()=>{
+    const player=media.current;if(preview||hasVideo||!player)return;
+    return attachMusicSession(player,()=>sessionSnapshot.current,{restored:settings?.trackId===activeTrack.id&&restored,playing:playing||settings?.resumePlaying===true,
+      onBlocked:()=>setSourceIssue('برای ادامهٔ شنیدن، یک بار دکمهٔ پخش را بزن؛ آهنگ از همین‌جا ادامه پیدا می‌کند.')});
+  // Read current controls from the ref; volume/progress renders must not reattach the audio session.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[activeTrack.id,mediaKey,preview,hasVideo]);
   const nativeQueue = useMemo(()=>JSON.stringify(library.filter(t=>t.kind==='track').slice(0,100).flatMap(t=>{
     const candidates=uniqueSources(t.sources),s=candidates[preferredSourceIndex(candidates,t.kind)];
     return s?[{id:t.id,url:musicPlaybackUrl(t.id,s.url),title:t.persianTitle||t.title,artist:t.artists.map(a=>a.name).join(' · ')}]:[];
@@ -118,8 +136,8 @@ export function MusicPlayerEngine({
   }, [mediaKey, preview]);
 
   useLayoutEffect(() => {
-    failedSources.current.clear(); pendingSeek.current = null;
-  }, [activeTrack.id]);
+    failedSources.current.clear(); pendingSeek.current = settings?.trackId===activeTrack.id?settings.position??null:null;
+  }, [activeTrack.id,settings?.trackId,settings?.position]);
 
   useEffect(() => {
     if (preview || compatibilityChecked.current === activeTrack.id) return;
@@ -136,7 +154,7 @@ export function MusicPlayerEngine({
   const [requestedId, setRequestedId] = useState(track.id);
   if (requestedId !== track.id) {
     setRequestedId(track.id);
-    setActiveIndex(0);
+    setActiveIndex(Math.max(0,library.findIndex(t=>t.id===track.id)));
   }
 
   const [loadedId, setLoadedId] = useState(activeTrack.id);
@@ -176,11 +194,9 @@ export function MusicPlayerEngine({
     if (!player) return;
     const start = () => {
       if (autoplayTrackId.current !== activeTrack.id) return;
-      void player.play().catch(() => setPlaying(false));
+      void player.play().catch(error => {if(media.current!==player)return;setPlaying(false);if(error?.name==='NotAllowedError')setSourceIssue('برای ادامهٔ شنیدن، یک بار دکمهٔ پخش را بزن.');});
     };
-    if (player.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) start();
-    else player.addEventListener("canplay", start, { once: true });
-    return () => player.removeEventListener("canplay", start);
+    start(); // play() initiates loading; waiting for canplay can stall metadata-only Safari audio.
   }, [activeTrack.id, mediaKey]);
 
   useEffect(() => {
@@ -199,19 +215,14 @@ export function MusicPlayerEngine({
 
     const start = () => {
       if (autoplayTrackId.current !== activeTrack.id) return;
-      void player.play().catch(() => setPlaying(false));
+      void player.play().catch(error => {if(media.current!==player)return;setPlaying(false);if(error?.name==='NotAllowedError')setSourceIssue('برای ادامهٔ شنیدن، یک بار دکمهٔ پخش را بزن.');});
     };
 
-    if (player.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
-      start();
-    } else {
-      player.addEventListener("canplay", start, { once: true });
-    }
-
-    return () => player.removeEventListener("canplay", start);
+    start();
   }, [activeTrack.id, playRequest, mediaKey, library, track.id, activeIndex]);
 
   useEffect(() => {
+    if(settings?.position!=null&&settings.trackId===activeTrack.id)return;
     let saved: string | null = null;
     try { saved = window.localStorage.getItem(PLAYBACK_KEY); } catch { return; }
     if (!saved || !media.current) return;
@@ -223,7 +234,7 @@ export function MusicPlayerEngine({
     } catch {
       // Old or malformed client state must never affect playback.
     }
-  }, [activeTrack.id, source?.url]);
+  }, [activeTrack.id, source?.url,settings?.position,settings?.trackId]);
 
   useEffect(() => {
     const player = media.current;
@@ -246,7 +257,7 @@ export function MusicPlayerEngine({
       artwork: activeTrack.coverUrl ? [{ src: activeTrack.coverUrl, sizes: "512x512", type: "image/jpeg" }] : [],
     });
     const handlers: Partial<Record<MediaSessionAction,MediaSessionActionHandler>> = {
-      play: () => { void player.play().catch(() => {}); }, pause: () => player.pause(),
+      play: () => { markMusicIntent(player,true);void player.play().catch(() => {}); }, pause: () => {markMusicIntent(player,false);player.pause();},
       seekto: e => { if (typeof e.seekTime === 'number') seek(e.seekTime); },
       seekbackward: e => seek(Math.max(0, player.currentTime - (e.seekOffset ?? 10))),
       seekforward: e => seek(Math.min(player.duration || 0, player.currentTime + (e.seekOffset ?? 10))),
@@ -288,7 +299,7 @@ export function MusicPlayerEngine({
     if (player.paused) {
       autoplayTrackId.current = activeTrack.id;
       try { await player.play(); } catch (error) { setPlaying(false); if ((error as { name?: string }).name === "NotAllowedError") setSourceIssue("برای شروع پخش، یک بار دیگر دکمهٔ پخش را بزن."); }
-    } else { autoplayTrackId.current = null; player.pause(); }
+    } else { autoplayTrackId.current = null; markMusicIntent(player,false);player.pause(); }
   }
 
   function handlePlay() {
@@ -408,22 +419,22 @@ export function MusicPlayerEngine({
   }
 
   return (
-    <section className={`music-player music-player-pro ${hasVideo ? "music-player-video" : "music-player-audio"} ${albumMode ? albumStyles.album : ''}`} dir="auto" data-playing={playing}>
+    <section className={`music-player music-player-pro ${hasVideo ? "music-player-video" : "music-player-audio"} ${albumMode&&!compact ? albumStyles.album : ''}`} dir="auto" data-playing={playing}>
       {hasVideo ? (
         <div className="music-player-video-stage">
-          {preview ? <div className="music-player-video-frame" style={{ background: `#020203 url(${JSON.stringify(activeTrack.coverUrl ?? "")}) center / contain no-repeat` }} /> : <video data-analytics-media="video" data-analytics-id={`music:${activeTrack.id}`} data-analytics-provider={source?.provider || "unknown"} key={mediaKey} ref={media as RefObject<HTMLVideoElement>} className="music-player-video-frame" poster={mirroredImageUrl(activeTrack.coverUrl ?? undefined)} preload="metadata" playsInline src={playbackUrl} onTimeUpdate={syncProgress} onProgress={syncProgress} onLoadedMetadata={handleLoadedMetadata} onCanPlay={() => { setSourceIssue(""); setTerminalError(false); }} onPlay={handlePlay} onPause={() => setPlaying(false)} onEnded={onEnded} />}
+          {preview ? <div className="music-player-video-frame" style={{ background: `#020203 url(${JSON.stringify(activeTrack.coverUrl ?? "")}) center / contain no-repeat` }} /> : <video data-analytics-media="video" data-analytics-id={`music:${activeTrack.id}`} data-analytics-provider={source?.provider || "unknown"} key={mediaKey} ref={media as RefObject<HTMLVideoElement>} className="music-player-video-frame" poster={mirroredImageUrl(activeTrack.coverUrl ?? undefined)} preload="metadata" playsInline src={playbackUrl} onTimeUpdate={syncProgress} onProgress={syncProgress} onLoadedMetadata={handleLoadedMetadata} onCanPlay={() => { setSourceIssue(""); setTerminalError(false); }} onPlay={handlePlay} onPlaying={()=>recordMusicHistory('played',activeTrack)} onPause={() => setPlaying(false)} onEnded={onEnded} />}
           <button className={`music-video-play-overlay ${playing ? "is-playing" : ""}`} type="button" onClick={togglePlayback} aria-label={playing ? "Pause video" : "Play video"}>{playing ? <Pause size={23} fill="currentColor" /> : <Play size={25} fill="currentColor" />}</button>
           <span className="music-video-quality">{source.quality || "Video"}</span>
         </div>
       ) : !preview ? (
-        <audio data-native-queue={nativeQueue} data-native-repeat={repeat} data-native-shuffle={shuffle ? "true" : "false"} data-analytics-media="audio" data-analytics-id={`music:${activeTrack.id}`} data-analytics-provider={source?.provider || "unknown"} key={mediaKey} ref={media as RefObject<HTMLAudioElement>} preload="metadata" src={playbackUrl} onTimeUpdate={syncProgress} onProgress={syncProgress} onLoadedMetadata={handleLoadedMetadata} onCanPlay={() => { setSourceIssue(""); setTerminalError(false); }} onPlay={handlePlay} onPause={() => setPlaying(false)} onEnded={onEnded} />
+        <audio data-native-queue={nativeQueue} data-native-repeat={repeat} data-native-shuffle={shuffle ? "true" : "false"} data-analytics-media="audio" data-analytics-id={`music:${activeTrack.id}`} data-analytics-provider={source?.provider || "unknown"} key={mediaKey} ref={media as RefObject<HTMLAudioElement>} preload="metadata" src={playbackUrl} onTimeUpdate={syncProgress} onProgress={syncProgress} onLoadedMetadata={handleLoadedMetadata} onCanPlay={() => { setSourceIssue(""); setTerminalError(false); }} onPlay={handlePlay} onPlaying={()=>recordMusicHistory('played',activeTrack)} onPause={() => setPlaying(false)} onEnded={onEnded} />
       ) : null}
 
       <div className="music-player-shell" data-playing={playing}>
         <div className={`music-player-art ${playing ? "is-spinning" : ""}`} style={activeTrack.coverUrl ? { backgroundImage: `url(${mirroredImageUrl(activeTrack.coverUrl)})` } : undefined} />
         <div className="music-player-now" dir="auto"><span>{playing && !hasVideo && <i className={albumStyles.meter} aria-hidden="true"><b/><b/><b/><b/></i>}{activeTrack.kind === "video" ? "موزیک‌ویدیو" : playing ? "در حال پخش" : "آهنگ"}</span><strong>{activeTrack.persianTitle || activeTrack.title}</strong><small>{activeTrack.artists.map((artist, index) => <span key={artist.slug}>{index > 0 && " · "}<Link href={`/music/artists/${encodeURIComponent(artist.slug)}`}>{artist.name}</Link></span>)}</small><button className={`music-lyrics-toggle ${lyricsOpen ? "is-active" : ""}`} type="button" onClick={() => { setQueueOpen(false); setSettingsOpen(false); setLyricsOpen((value) => !value); }}><Captions size={14} /> متن آهنگ</button></div>
-        <div style={{display:'flex',alignItems:'center',gap:4}}>
-          {!preview&&<ContentShare kind="music" id={activeTrack.id} title={activeTrack.persianTitle||activeTrack.title}/>}
+        <div className="music-player-actions" style={{display:'flex',alignItems:'center',gap:4}}>
+          {!preview&&<ContentShare kind="music" id={activeTrack.id} title={activeTrack.persianTitle||activeTrack.title} artist={activeTrack.artists.map(a=>a.name).join('، ')} cover={mirroredImageUrl(activeTrack.coverUrl||undefined)} audioSource={hasVideo?undefined:musicPlaybackUrl(activeTrack.id,source.url)} downloadHref={downloadGateUrl({url:source.url,musicId:activeTrack.id,title:activeTrack.persianTitle||activeTrack.title,quality:source.quality||source.label})}/>}
         <button className={`music-icon-button ${liked ? "is-active" : ""}`} type="button" onClick={toggleLiked} aria-label={liked ? "Remove from liked songs" : "Add to liked songs"}><Heart size={18} fill={liked ? "currentColor" : "none"} /></button>
         </div>
         {(() => { const downloadSource = activeTrack.sources.find((item) => item.kind === "download") ?? source; return <a className="music-download" href={downloadGateUrl({ url: downloadSource.url, musicId: activeTrack.id, title: activeTrack.title, quality: downloadSource.quality || downloadSource.label })} target="_blank" rel="noreferrer"><Download size={16} /> دانلود</a>; })()}

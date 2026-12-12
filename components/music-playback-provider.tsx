@@ -9,6 +9,8 @@ import type { MusicTrack } from "@/lib/music-types";
 import type { MusicPlaybackSettings } from "./music-player-engine";
 import styles from "./music-refresh.module.css";
 import playbackStyles from "./music-playback.module.css";
+import {InstalledAppResume} from './installed-app-resume';
+import {MUSIC_SESSION_KEY, type SavedMusicSession} from '@/lib/music-session';
 
 export type MusicPlaybackRequest = { track: MusicTrack; queue?: MusicTrack[]; playRequest?: number; lyricsAutoOpen?: boolean; onTrackPlay?: (track: MusicTrack) => void; settings?: MusicPlaybackSettings; albumMode?: boolean };
 const Engine = lazy(() => import("./music-player-engine").then(module => ({ default: module.MusicPlayerEngine })));
@@ -108,17 +110,28 @@ export function MusicPlaybackProvider({ children }: { children: ReactNode }) {
   }, [immersive, hasRequest]);
   const play = useCallback((next: MusicPlaybackRequest) => {
     setRequest(previous => ({ ...next, origin: path.current, serial: (previous?.serial ?? 0) + 1, started: true }));
-    setExpandedPath(path.current);
+    setExpandedPath(null); // Floating playback starts as a thin bar; expansion is explicit.
     setActiveId(next.track.id);
   }, []);
+  const restore = useCallback((saved:SavedMusicSession, tracks:MusicTrack[])=>{
+    const track=tracks.find(t=>t.id===saved.id);if(!track)return;
+    const queue=saved.queue.flatMap(id=>tracks.find(t=>t.id===id)??[]);
+    const source=track.sources.find(s=>s.available!==false&&s.playback!==false&&s.provider===saved.provider&&s.quality===saved.quality);
+    // A real user action while the metadata fetch was pending always wins.
+    setRequest(previous=>previous?.started?previous:{track,queue,origin:saved.origin||'/music/'+track.id,serial:saved.playing?1:0,started:true,albumMode:saved.albumMode,
+      settings:{trackId:track.id,position:saved.position,resumePlaying:saved.playing,sourceUrl:source?.url,volume:saved.volume,muted:saved.muted,rate:saved.rate,shuffle:saved.shuffle,repeat:saved.repeat}});
+    setActiveId(previous=>previous||track.id);
+  },[]);
   const compact = !inline && !immersive && expandedPath !== pathname;
   const close = () => {
     container.current?.querySelectorAll("audio,video").forEach(node => { const media = node as HTMLMediaElement; media.pause(); media.removeAttribute("src"); media.load(); });
     setRequest(null);
     setReady(false);
     setImmersive(false);
+    try{localStorage.removeItem(MUSIC_SESSION_KEY);}catch{}
   };
   return <PlaybackContext.Provider value={{ play, attach, attachedId: inline ? slot!.trackId : null }}>
+    <Suspense fallback={null}><InstalledAppResume onMusic={restore}/></Suspense>
     {children}
     {request && typeof document !== "undefined" && createPortal(<dialog ref={container} id="persistent-music-player" open={!immersive}
       hidden={!ready || !inline && !request.started && !immersive} role={inline && !immersive ? "region" : "dialog"}
@@ -131,7 +144,7 @@ export function MusicPlaybackProvider({ children }: { children: ReactNode }) {
         {(!inline || immersive) && <button type="button" onClick={() => { setImmersive(mobile && compact); setExpandedPath(compact ? pathname : null); }} aria-label={immersive ? "بازگشت به پلیر" : compact ? "بزرگ کردن پلیر" : "کوچک کردن پلیر"}>{compact ? <Maximize2 size={16} /> : <Minimize2 size={16} />}</button>}
         {!inline && <button type="button" onClick={close} aria-label="بستن و قطع موسیقی"><X size={18} /></button>}
       </header>
-      <Suspense fallback={null}><Engine {...request} onReady={markReady} inline={inline && !immersive} immersive={immersive} playRequest={request.serial} onTrackPlay={track => {
+      <Suspense fallback={null}><Engine {...request} compact={compact} playbackOrigin={request.origin} onReady={markReady} inline={inline && !immersive} immersive={immersive} playRequest={request.serial} onTrackPlay={track => {
         setActiveId(track.id);
         setRequest(previous => previous && !previous.started ? { ...previous, started: true } : previous);
         request.onTrackPlay?.(track);
