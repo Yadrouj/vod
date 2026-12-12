@@ -4,7 +4,7 @@ import path from "node:path";
 import { buildArtists, cleanText, slugify, uniqueBy } from "./music-catalog.mjs";
 
 const ROOT = "https://aftabmusic.com";
-const OUTPUT = path.join(".media-cache", "music", "aftab-foreign-source.json");
+const OUTPUT = path.join(process.env.MUSIC_SOURCE_CACHE_DIR || ".media-cache/music", "aftab-foreign-source.json");
 const INDEX = path.join("public", "data", "music-index.json");
 const STATUS = path.join("data", "aftab-foreign-status.json");
 const FOREIGN_CATEGORY = "\u0645\u0648\u0633\u06cc\u0642\u06cc \u062e\u0627\u0631\u062c\u06cc";

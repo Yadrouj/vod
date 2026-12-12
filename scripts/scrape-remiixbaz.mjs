@@ -4,7 +4,7 @@ import path from "node:path";
 import { cleanText, normalizeComparable, slugify } from "./music-catalog.mjs";
 
 const ROOT = "https://remiixbaz.com";
-const OUTPUT = path.join(".media-cache", "music", "remiixbaz-source.json");
+const OUTPUT = path.join(process.env.MUSIC_SOURCE_CACHE_DIR || ".media-cache/music", "remiixbaz-source.json");
 const CATEGORY = "\u0645\u0648\u0633\u06cc\u0642\u06cc \u0642\u062f\u06cc\u0645\u06cc \u0641\u0627\u0631\u0633\u06cc";
 const delayMs = Math.max(180, Number(process.argv.find((argument) => argument.startsWith("--delay-ms="))?.split("=")[1] ?? 350) || 350);
 const PLAYLISTS = [

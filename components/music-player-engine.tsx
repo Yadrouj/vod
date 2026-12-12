@@ -14,6 +14,7 @@ import { useMediaWarmup } from './use-media-warmup';
 import { attachMusicLockScreen } from '@/lib/music-lock-screen';
 import { mirroredImageUrl } from "@/lib/image-url";
 import albumStyles from './album-library.module.css';
+import {ContentShare} from './content-share';
 import { uploadedMusicPath } from '@/lib/uploaded-music';
 
 const PLAYBACK_KEY = "sarvnema-music-playback";
@@ -421,7 +422,10 @@ export function MusicPlayerEngine({
       <div className="music-player-shell" data-playing={playing}>
         <div className={`music-player-art ${playing ? "is-spinning" : ""}`} style={activeTrack.coverUrl ? { backgroundImage: `url(${mirroredImageUrl(activeTrack.coverUrl)})` } : undefined} />
         <div className="music-player-now" dir="auto"><span>{playing && !hasVideo && <i className={albumStyles.meter} aria-hidden="true"><b/><b/><b/><b/></i>}{activeTrack.kind === "video" ? "موزیک‌ویدیو" : playing ? "در حال پخش" : "آهنگ"}</span><strong>{activeTrack.persianTitle || activeTrack.title}</strong><small>{activeTrack.artists.map((artist, index) => <span key={artist.slug}>{index > 0 && " · "}<Link href={`/music/artists/${encodeURIComponent(artist.slug)}`}>{artist.name}</Link></span>)}</small><button className={`music-lyrics-toggle ${lyricsOpen ? "is-active" : ""}`} type="button" onClick={() => { setQueueOpen(false); setSettingsOpen(false); setLyricsOpen((value) => !value); }}><Captions size={14} /> متن آهنگ</button></div>
+        <div style={{display:'flex',alignItems:'center',gap:4}}>
+          {!preview&&<ContentShare kind="music" id={activeTrack.id} title={activeTrack.persianTitle||activeTrack.title}/>}
         <button className={`music-icon-button ${liked ? "is-active" : ""}`} type="button" onClick={toggleLiked} aria-label={liked ? "Remove from liked songs" : "Add to liked songs"}><Heart size={18} fill={liked ? "currentColor" : "none"} /></button>
+        </div>
         {(() => { const downloadSource = activeTrack.sources.find((item) => item.kind === "download") ?? source; return <a className="music-download" href={downloadGateUrl({ url: downloadSource.url, musicId: activeTrack.id, title: activeTrack.title, quality: downloadSource.quality || downloadSource.label })} target="_blank" rel="noreferrer"><Download size={16} /> دانلود</a>; })()}
       </div>
 

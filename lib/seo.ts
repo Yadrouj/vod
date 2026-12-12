@@ -5,6 +5,7 @@ import type { MusicArtist, MusicTrack } from "@/lib/music-types";
 import type { VodItem } from "@/lib/types";
 import { localizedTitle } from './title-display';
 import { contentRestriction } from './content-restrictions.mjs';
+import {contentShareImage} from './content-share';
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://sarvnema.ir").replace(/\/$/u, "");
 
@@ -130,7 +131,7 @@ export function vodMetadata(item: VodItem): Metadata {
     P.watchTogether,
     "watch together فارسی",
   ]);
-  return titleMetadata({ title: `${typeLabel} ${displayTitle}${item.year ? ` (${item.year})` : ''}؛ داستان، بازیگران و ${isSeries ? 'قسمت‌ها' : 'نسخه‌ها'}`, description, pathname: `/${item.imdbCode || item.id}`, image: item.posterUrl || item.backdropUrl, keywords });
+  return titleMetadata({ title: `${typeLabel} ${displayTitle}${item.year ? ` (${item.year})` : ''}؛ داستان، بازیگران و ${isSeries ? 'قسمت‌ها' : 'نسخه‌ها'}`, description, pathname: `/${item.imdbCode || item.id}`, image: contentShareImage('video',item.imdbCode||item.id), keywords });
 }
 
 export function musicMetadata(track: MusicTrack): Metadata {
@@ -149,7 +150,7 @@ export function musicMetadata(track: MusicTrack): Metadata {
     "listen together فارسی",
     fa("0634-0646-06cc-062f-0646-0020-0647-0645-0632-0645-0627-0646-0020-0622-0647-0646-06af-0020-0628-0627-0020-062f-0648-0633-062a-0627-0646"),
   ]);
-  return titleMetadata({ title: `${title}${artistNames ? ` از ${artistNames}` : ''}؛ ${kindLabel} و پخش آنلاین`, description, pathname: `/music/${track.id}`, image: track.coverUrl, keywords });
+  return titleMetadata({ title: `${title}${artistNames ? ` از ${artistNames}` : ''}؛ ${kindLabel} و پخش آنلاین`, description, pathname: `/music/${track.id}`, image: contentShareImage('music',track.id), keywords });
 }
 
 export function artistMetadata(artist: MusicArtist, trackCount: number, originalName?: string): Metadata {

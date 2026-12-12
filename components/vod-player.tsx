@@ -37,6 +37,7 @@ export function VodPlayer({
   locale = DEFAULT_LOCALE,
   initialSource,
   tvMode = false,
+  autoPlay = false,
 }: {
   title: string;
   itemId?: string;
@@ -46,6 +47,7 @@ export function VodPlayer({
   locale?: Locale;
   initialSource?: string;
   tvMode?: boolean;
+  autoPlay?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const playerFrameRef = useRef<HTMLDivElement>(null);
@@ -129,7 +131,7 @@ export function VodPlayer({
     queueMicrotask(() => {
       if (!current) return;
       setMediaError(0); setMediaErrorDetail(""); setMessage(""); setBuffered(0); setDuration(0); setTime(0);
-      pendingSeekRef.current = null; playAfterSourceReadyRef.current = false; pendingPlayRef.current = false;
+      pendingSeekRef.current = null; playAfterSourceReadyRef.current = autoPlay; pendingPlayRef.current = false;
       setFailedSourceUrls(new Set());
       automaticSwitches.current=0;
       if (!playableSources.length) {
@@ -167,7 +169,7 @@ export function VodPlayer({
       }
     });
     return () => { current = false; };
-  }, [initialSource, playableSources]);
+  }, [initialSource, playableSources, autoPlay]);
 
   useEffect(() => {
     const syncFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -382,6 +384,8 @@ export function VodPlayer({
         <video
           data-analytics-media="video"
           data-analytics-id={itemId}
+          data-series-season={isSeries?active?.season:undefined}
+          data-series-episode={isSeries?active?.episode:undefined}
           data-analytics-provider={active ? sourceHost(active) : undefined}
           ref={videoRef}
           key={mediaKey}

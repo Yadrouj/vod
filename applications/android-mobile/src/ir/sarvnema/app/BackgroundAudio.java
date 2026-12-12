@@ -19,6 +19,8 @@ final class BackgroundAudio {
     private long captured;
     private int epoch;
     private boolean foreground;
+    private String warmingUrl="";
+    private long warmingAt;
     private final Runnable poll=new Runnable(){@Override public void run(){
         if(!foreground)return;
         int generation=epoch;
@@ -28,6 +30,10 @@ final class BackgroundAudio {
             web.evaluateJavascript(bridge+".capture()",value->{
                 if(epoch!=generation||!originPage.equals(web.getUrl()))return;
                 snapshot=decode(value);capturedPage=originPage;captured=SystemClock.elapsedRealtime();
+                if(snapshot!=null&&AudioPlaybackService.snapshot()==null&&!AudioPlaybackService.warm(snapshot.optString("url"))){
+                    String url=snapshot.optString("url");long now=SystemClock.elapsedRealtime();
+                    if(!url.equals(warmingUrl)||now-warmingAt>15000){warmingUrl=url;warmingAt=now;startNative(snapshot,0,true);}
+                }else if(snapshot==null){warmingUrl="";AudioPlaybackService.discardStandby();}
             });
         }
         handler.postDelayed(this,750);
@@ -51,6 +57,7 @@ final class BackgroundAudio {
     private void restoreNativeAudio(String originPage,int generation){
         Bundle state=AudioPlaybackService.snapshot();
         if(state==null)return;
+        if(state.getBoolean("playing")&&!state.getBoolean("ready"))return;
         long session=state.getLong("session");
         String script=bridge+".restore("+JSONObject.quote(state.getString("id",""))+","+JSONObject.quote(generation+":"+session)+","+(state.getLong("position")/1000.0)+","+state.getBoolean("playing")+")";
         web.evaluateJavascript(script,value->{
@@ -77,21 +84,32 @@ final class BackgroundAudio {
     }
     private void finishPause(int generation,String originPage,JSONObject track,long age){
         if(epoch!=generation||foreground)return;
-        ++epoch; // exactly one owner even if the late callback follows the timeout
+        int transferGeneration=++epoch; // exactly one transfer, including late capture callbacks
         snapshot=null;
         if(!originPage.equals(web.getUrl())){web.onPause();return;}
         // On rapid unlock/relock, native can still own the track. Don't reload or stop it.
-        boolean transferred=AudioPlaybackService.snapshot()!=null || (track!=null&&startNative(track,age));
-        web.evaluateJavascript("document.querySelectorAll('"+(transferred?"video,audio":"video")+"').forEach(function(m){m.__sarvPlayingSrc='';m.pause();})",null);
-        // If the OS rejected the service, leave active web audio available as a fallback.
-        if(transferred||track==null)web.onPause();
+        boolean transferred=AudioPlaybackService.snapshot()!=null || (track!=null&&startNative(track,age,false));
+        web.evaluateJavascript("document.querySelectorAll('video').forEach(function(m){m.pause();})",null);
+        if(transferred)awaitNative(transferGeneration,originPage,SystemClock.elapsedRealtime());
+        else if(track==null){AudioPlaybackService.discardStandby();web.onPause();}
+        // Rejected/preparing native playback must not silence still-working web audio.
     }
-    private boolean startNative(JSONObject track,long age){
+    private void awaitNative(int generation,String originPage,long started){
+        if(epoch!=generation||foreground||!originPage.equals(web.getUrl()))return;
+        Bundle state=AudioPlaybackService.snapshot();
+        if(state!=null&&(state.getBoolean("ready")||state.getBoolean("paused"))){
+            web.evaluateJavascript("document.querySelectorAll('audio').forEach(function(m){m.__sarvPlayingSrc='';m.pause();})",null);
+            web.onPause();return;
+        }
+        if(SystemClock.elapsedRealtime()-started<30000){handler.postDelayed(()->awaitNative(generation,originPage,started),50);}
+        // No successful acknowledgement: retain web playback rather than creating a silent gap.
+    }
+    private boolean startNative(JSONObject track,long age,boolean warming){
         String url=track.optString("url");
         if(!UrlPolicy.https(url))return false;
         float rate=(float)track.optDouble("rate",1);
-        Intent start=new Intent(activity,AudioPlaybackService.class).setAction(AudioPlaybackService.PLAY)
-            .putExtra("url",url).putExtra("position",(long)(track.optDouble("position",0)*1000+Math.min(1000,age)*rate))
+        Intent start=new Intent(activity,AudioPlaybackService.class).setAction(warming?AudioPlaybackService.PREPARE:AudioPlaybackService.PLAY)
+            .putExtra("url",url).putExtra("position",(long)(track.optDouble("position",0)*1000+Math.min(2500,Math.max(0,age))*rate))
             .putExtra("title",track.optString("title","سرونما")).putExtra("artist",track.optString("artist",""))
             .putExtra("rate",rate).putExtra("gain",(float)track.optDouble("gain",1));
         if(UrlPolicy.trusted(url)){String cookie=CookieManager.getInstance().getCookie(url);if(cookie!=null)start.putExtra("cookie",cookie);}

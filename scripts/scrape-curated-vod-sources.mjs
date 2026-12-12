@@ -33,6 +33,7 @@ const PAGE_SIZE = numberEnv("CURATED_VOD_PAGE_SIZE", 25, 1, 100);
 const DETAIL_LIMIT = numberEnv("CURATED_VOD_DETAIL_LIMIT", 0, 0, 100_000);
 const FORCE = process.env.CURATED_VOD_FORCE === "1";
 const USER_AGENT = "SarvNemaCatalogBot/1.0 (+https://sarvnema.ir; metadata sync)";
+const DEADLINE = process.env.CURATED_VOD_BUDGET_MS ? Date.now()+Math.max(1000,Number(process.env.CURATED_VOD_BUDGET_MS)||180000) : Infinity;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function isSeriesType(type) {
@@ -106,7 +107,7 @@ const payload = {
   totalLinks: stats.links,
   items,
 };
-const report = { checkedAt: scrapedAt, ...stats, itemsWithFiles: items.filter((item) => item.links.length).length };
+const report = { checkedAt: scrapedAt, ...stats, partial:Date.now()>=DEADLINE, itemsWithFiles: items.filter((item) => item.links.length).length };
 cache.updatedAt = scrapedAt;
 await Promise.all([writeJsonAtomic(OUTPUT, payload), writeJsonAtomic(REPORT, report), writeJsonAtomic(CACHE, cache)]);
 console.log(JSON.stringify({ output: relative(OUTPUT), report: relative(REPORT), ...report, failures: report.failures.length }, null, 2));
@@ -552,9 +553,10 @@ async function fetchText(url) {
 async function request(url, extraHeaders) {
   let lastError;
   for (let attempt = 1; attempt <= RETRIES; attempt += 1) {
+    if(Date.now()>=DEADLINE)throw new Error("Review budget reached; partial results are preserved");
     try {
       await throttle();
-      const response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "User-Agent": USER_AGENT, "Accept-Language": "fa-IR,fa;q=0.9,en;q=0.7", ...extraHeaders } });
+      const response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(Math.max(1,Math.min(TIMEOUT_MS,DEADLINE-Date.now()))), headers: { "User-Agent": USER_AGENT, "Accept-Language": "fa-IR,fa;q=0.9,en;q=0.7", ...extraHeaders } });
       if (response.status === 429 || response.status >= 500) throw new Error(`HTTP ${response.status}`);
       return response;
     } catch (error) {
@@ -588,6 +590,7 @@ async function mapLimit(values, limit, worker) {
   let cursor = 0;
   await Promise.all(Array.from({ length: Math.min(limit, values.length) }, async () => {
     while (cursor < values.length) {
+      if(Date.now()>=DEADLINE)break;
       const index = cursor++;
       results[index] = await worker(values[index], index);
     }

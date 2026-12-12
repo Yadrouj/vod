@@ -16,13 +16,13 @@ public final class AudioPlaybackService extends Service {
     static AudioPlaybackService current;
     private static long sequence;
     private long sessionId;
-    static final String PLAY="ir.sarvnema.app.AUDIO_PLAY", PAUSE="ir.sarvnema.app.AUDIO_PAUSE", STOP="ir.sarvnema.app.AUDIO_STOP", NEXT="ir.sarvnema.app.AUDIO_NEXT";
+    static final String PREPARE="ir.sarvnema.app.AUDIO_PREPARE", PLAY="ir.sarvnema.app.AUDIO_PLAY", PAUSE="ir.sarvnema.app.AUDIO_PAUSE", STOP="ir.sarvnema.app.AUDIO_STOP", NEXT="ir.sarvnema.app.AUDIO_NEXT";
     private MediaPlayer player;
     private MediaSession session;
     private AudioManager audio;
     private AudioFocusRequest focus;
-    private boolean prepared, wantsPlay, resumeAfterFocus;
-    private long initialPosition;
+    private boolean prepared, wantsPlay, resumeAfterFocus, standby, seeking, aligning, explicitPause;
+    private long initialPosition, positionCapturedAt;
     private float rate=1f, gain=1f;
     private String title="سرونما", artist="", url="";
     private String currentId="", repeatMode="off", sessionCookie="";
@@ -55,7 +55,7 @@ public final class AudioPlaybackService extends Service {
             @Override public void onSkipToNext(){advance(1);}
             @Override public void onSkipToPrevious(){if(position()>4000)seek(0);else advance(-1);}
         });
-        session.setActive(true);
+        session.setActive(false); // A pre-buffered standby must not steal the web player's controls.
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS|MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(new NotificationChannel("music-playback","پخش موسیقی",NotificationManager.IMPORTANCE_LOW));
         if(Build.VERSION.SDK_INT>=33)registerReceiver(noisy,new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),Context.RECEIVER_NOT_EXPORTED);
@@ -70,9 +70,15 @@ public final class AudioPlaybackService extends Service {
         if(!intent.hasExtra("url")){play();return START_NOT_STICKY;}
         String source=UrlPolicy.appUrl(intent.getStringExtra("url"));
         if(!UrlPolicy.https(source)){stopSelf();return START_NOT_STICKY;}
+        boolean warming=PREPARE.equals(action);
+        // Never replace background-owned playback with a foreground poll's stale capture.
+        if(warming&&!standby&&sessionId!=0)return START_NOT_STICKY;
+        boolean reuse=player!=null&&source.equals(url)&&standby;
+        if(warming&&reuse)return START_NOT_STICKY;
         title=intent.getStringExtra("title");artist=intent.getStringExtra("artist");url=source;
         currentId=intent.getStringExtra("id");
-        sessionId=++sequence;
+        standby=warming;sessionId=warming?0:++sequence;
+        wantsPlay=!warming;explicitPause=false;session.setActive(!warming);
         handler.removeCallbacks(prepareTimeout);handler.removeCallbacks(expire);resumeAfterFocus=false;
         if(intent.hasExtra("queue")){
             queue.clear();String raw=intent.getStringExtra("queue");
@@ -86,12 +92,18 @@ public final class AudioPlaybackService extends Service {
             sessionCookie=intent.getStringExtra("cookie");
         }
         initialPosition=Math.max(0,intent.getLongExtra("position",0));
+        positionCapturedAt=SystemClock.elapsedRealtime();
         rate=Math.max(.5f,Math.min(2f,intent.getFloatExtra("rate",1f)));
         gain=Math.max(0,Math.min(1,intent.getFloatExtra("gain",1f)));
         startForeground(7104,notification()); // Android requires this promptly, before async preparation.
+        if(reuse){
+            // The same decoder/network buffer is already prepared: no release/reconnect on lock.
+            if(prepared)alignAndPlay();
+            update();return START_NOT_STICKY;
+        }
         try{
             if(player!=null)player.release();
-            prepared=false;wantsPlay=true;player=new MediaPlayer();
+            prepared=false;seeking=false;aligning=false;player=new MediaPlayer();
             player.setVolume(gain,gain);
             player.setLooping("one".equals(repeatMode));
             player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
@@ -100,7 +112,14 @@ public final class AudioPlaybackService extends Service {
             // Forward session cookies only to our own same-origin music endpoint.
             if(UrlPolicy.trusted(source)&&intent.hasExtra("cookie"))headers.put("Cookie",intent.getStringExtra("cookie"));
             player.setDataSource(this,Uri.parse(source),headers);
-            player.setOnPreparedListener(p->{handler.removeCallbacks(prepareTimeout);prepared=true;seek(initialPosition);if(wantsPlay)play();else update();});
+            player.setOnPreparedListener(p->{if(p!=player)return;handler.removeCallbacks(prepareTimeout);prepared=true;alignAndPlay();});
+            player.setOnSeekCompleteListener(p->{
+                if(p!=player)return;seeking=false;
+                // Preparation may finish seconds after capture; don't replay that interval.
+                if(aligning&&wantsPlay&&Math.abs(position()-handoffPosition())>600){alignAndPlay();return;}
+                aligning=false;
+                if(wantsPlay)play();else update();
+            });
             player.setOnCompletionListener(p->{if(!advance(1)){wantsPlay=false;update();handler.postDelayed(expire,300000);}});
             player.setOnErrorListener((p,what,extra)->{wantsPlay=false;prepared=false;stopSelf();return true;});
             player.prepareAsync();handler.postDelayed(prepareTimeout,30000);update();
@@ -108,8 +127,9 @@ public final class AudioPlaybackService extends Service {
         return START_NOT_STICKY;
     }
     private void play(){
-        wantsPlay=true;handler.removeCallbacks(expire);
-        if(!prepared||player==null)return;
+        wantsPlay=true;explicitPause=false;handler.removeCallbacks(expire);
+        if(!prepared||player==null||seeking)return;
+        standby=false;if(sessionId==0)sessionId=++sequence;session.setActive(true);
         // Android 15 requires an active foreground service before requesting focus in background.
         startForeground(7104,notification());
         if(audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){wantsPlay=false;update();return;}
@@ -118,12 +138,22 @@ public final class AudioPlaybackService extends Service {
     }
     private void pause(){pause(true);}
     private void pause(boolean abandonFocus){
-        wantsPlay=false;resumeAfterFocus=false;
+        wantsPlay=false;explicitPause=true;resumeAfterFocus=false;
         try{if(prepared&&player!=null&&player.isPlaying())player.pause();}catch(RuntimeException ignored){}
         if(abandonFocus)audio.abandonAudioFocusRequest(focus);
         update();handler.removeCallbacks(expire);handler.postDelayed(expire,300000);
     }
     private long position(){try{return prepared&&player!=null?player.getCurrentPosition():initialPosition;}catch(RuntimeException unavailable){return initialPosition;}}
+    private long handoffPosition(){return initialPosition+(wantsPlay?Math.max(0,SystemClock.elapsedRealtime()-positionCapturedAt)*(long)(rate*1000)/1000:0);}
+    private void alignAndPlay(){
+        if(!prepared||player==null)return;
+        try{
+            long target=Math.max(0,Math.min(handoffPosition(),Math.max(0,player.getDuration()-1)));
+            player.setVolume(gain,gain);player.setLooping("one".equals(repeatMode));
+            if(Math.abs(position()-target)>100){seeking=true;aligning=true;player.seekTo(target,MediaPlayer.SEEK_CLOSEST);}
+            else if(wantsPlay)play();else update();
+        }catch(RuntimeException unavailable){stopSelf();}
+    }
     private void seek(long value){if(prepared&&player!=null)player.seekTo(Math.max(0,Math.min(value,player.getDuration())),MediaPlayer.SEEK_CLOSEST);}
     private boolean advance(int direction){
         int index=-1;for(int i=0;i<queue.size();i++)if(queue.get(i).optString("id").equals(currentId)){index=i;break;}
@@ -161,8 +191,12 @@ public final class AudioPlaybackService extends Service {
         AudioPlaybackService service=current;if(service==null||service.sessionId==0)return null;
         Bundle state=new Bundle();state.putString("url",service.url);state.putLong("position",service.position());state.putBoolean("playing",service.wantsPlay);
         state.putString("id",service.currentId);state.putLong("session",service.sessionId);
+        state.putBoolean("paused",service.explicitPause);
+        try{state.putBoolean("ready",service.prepared&&!service.seeking&&service.player!=null&&service.player.isPlaying());}catch(RuntimeException unavailable){state.putBoolean("ready",false);}
         return state;
     }
+    static boolean warm(String url){AudioPlaybackService s=current;return s!=null&&s.standby&&s.url.equals(UrlPolicy.appUrl(url));}
+    static void discardStandby(){AudioPlaybackService s=current;if(s!=null&&s.standby)s.stopSelf();}
     static void reclaim(long session){AudioPlaybackService service=current;if(service!=null&&service.sessionId==session){service.sessionId=0;service.pause();service.stopSelf();}}
     @Override public IBinder onBind(Intent intent){return null;}
     @Override public void onTaskRemoved(Intent rootIntent){stopSelf();}

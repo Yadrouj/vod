@@ -2,7 +2,7 @@ import { decodedParams } from "@/lib/route-params";
 import {RelatedEditions} from '@/components/listening-room';
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, Download } from "lucide-react";
 import { MusicPlayer } from "@/components/music-player";
 import { StructuredData } from "@/components/structured-data";
 import { findMusicTrack, loadMusicIndex, relatedMusic } from "@/lib/music";
@@ -12,6 +12,7 @@ import styles from "./music-detail.module.css";
 import { EntityFaqSection } from '@/components/entity-faq';
 import { musicFaqs } from '@/lib/entity-seo';
 import { mirroredImageUrl } from "@/lib/image-url";
+import {downloadGateUrl} from '@/lib/download-gate';
 
 export const revalidate = 300;
 
@@ -21,12 +22,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return track ? musicMetadata(track) : { title: "Music track not found" };
 }
 
-export default async function MusicDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MusicDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?:Promise<Record<string,string|string[]|undefined>> }) {
   const [{ id }, index] = await Promise.all([decodedParams(params), loadMusicIndex()]);
   const track = findMusicTrack(index, id);
   if (!track) notFound();
 
   const more = relatedMusic(index, track, 12);
+  const sharedPlay=(await searchParams)?.play==='1';
+  const download=track.sources.find(s=>s.kind==='download'&&s.available!==false)||track.sources.find(s=>s.available!==false);
 
   return (
     <main className={`shell ${styles.page}`} dir="rtl">
@@ -35,8 +38,9 @@ export default async function MusicDetailPage({ params }: { params: Promise<{ id
         <nav className={styles.topbar} aria-label="مسیر موسیقی"><Link href="/music" className="music-back"><ArrowLeft size={16} /> بازگشت به موسیقی</Link><Link href="/music/playlists">پلی‌لیست‌های من</Link></nav>
         <h1 className={styles.screenReaderTitle}>{track.persianTitle || track.title}</h1>
         <section id="downloads" className={styles.workspace} aria-label="آهنگ و کنترل‌های پخش">
-          <MusicPlayer track={track} queue={more} />
+          <MusicPlayer track={track} queue={more} playRequest={sharedPlay?1:undefined} />
         </section>
+        {sharedPlay&&download&&<a className={styles.shareDownload} href={downloadGateUrl({url:download.url,musicId:track.id,title:track.persianTitle||track.title,quality:download.quality||download.label})} target="_blank" rel="noopener noreferrer"><Download size={18}/> دانلود این آهنگ</a>}
         <RelatedEditions track={track.id}/>
         <details className={styles.about}><summary>دربارهٔ این اثر <span>{track.category}</span></summary><p>{track.description}</p><a href={track.sourceUrl} target="_blank" rel="noreferrer">منبع اثر <ExternalLink size={14} /></a></details>
 

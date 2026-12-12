@@ -14,6 +14,7 @@ import styles from "./search-suggest.module.css";
 import surface from './discovery-search.module.css';
 import {ResponsiveDialog} from './responsive-dialog';
 import {SearchStart} from './search-start';
+import {SearchHistory, rememberSearch} from './search-history';
 
 type Suggestion = {
   href?: string;
@@ -92,6 +93,12 @@ export function SearchSuggest({
   const visibleItems = items.slice(0, maxItems);
   const onlyMusicMatches = includeMusic && visibleItems.length > 0 && visibleItems.every(item => item.type === "artist" || item.type === "Album" || item.type === "Track" || item.type === "Music video");
   const [portalPosition, setPortalPosition] = useState<CSSProperties | null>(null);
+  useEffect(() => {
+    const form = inputRef.current?.form;
+    const submitted = () => rememberSearch(inputRef.current?.value || '');
+    form?.addEventListener('submit', submitted);
+    return () => form?.removeEventListener('submit', submitted);
+  }, [mobileExpanded]);
   useEffect(()=>{
     if(contained||mobileExpanded)return;
     const media=matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 600px)');
@@ -307,7 +314,7 @@ export function SearchSuggest({
       originalForm.current=inputRef.current?.form??null;
       setMobileExpanded(true);
     }
-    if(searchable)setOpen(true);
+    setOpen(true);
   }
 
   function clearSearch() {
@@ -359,6 +366,7 @@ export function SearchSuggest({
     return item.href && (item.type === "artist" && item.href.startsWith("/music/artists/") || item.type === "Album" && item.href.startsWith("/music?album=")) ? item.href : hrefForItem(item);
   }
   function recordSelection(item: Suggestion) {
+    rememberSearch(query);
     if (!cinemaSearch || item.type === "artist" || item.type === "Album" || item.type === "Track" || item.type === "Music video") return;
     void fetch("/api/search/selection", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId: item.imdbCode }) }).catch(() => {});
   }
@@ -426,7 +434,7 @@ export function SearchSuggest({
       </div>
 
       {visibleItems.length > 0 && (
-        <Link prefetch={false} className="suggest-view-all" href={onlyMusicMatches ? `/music?q=${encodeURIComponent(query.trim())}` : `${viewAllHref(query.trim())}${cinemaSearch && effectiveKind !== "all" ? `&type=${effectiveKind}` : ""}`} onClick={() => { closeSearch(); onNavigate?.(); }}>
+        <Link prefetch={false} className="suggest-view-all" href={onlyMusicMatches ? `/music?q=${encodeURIComponent(query.trim())}` : `${viewAllHref(query.trim())}${cinemaSearch && effectiveKind !== "all" ? `&type=${effectiveKind}` : ""}`} onClick={() => { rememberSearch(query); closeSearch(); onNavigate?.(); }}>
           <span>{onlyMusicMatches ? (locale === "fa" ? "همهٔ نتایج موسیقی" : "All music results") : copy.viewAll}</span>
           <ArrowUpRight size={17} aria-hidden="true" />
         </Link>
@@ -483,6 +491,7 @@ export function SearchSuggest({
       </div>
 
       {filters}
+      {open&&!searchable&&!contained&&!mobileExpanded&&<SearchHistory fa={locale==='fa'} onSelect={value=>{updateQuery(value);inputRef.current?.focus();}}/>}
       {mobileExpanded&&cinemaSearch&&fixedKind===undefined&&<div className="suggest-type-filters" role="group" aria-label={locale==='fa'?'نوع نتیجه':'Result type'}>
         {(['all','movie','series'] as const).map(value=><button key={value} type="button" aria-pressed={kind===value} onClick={()=>{setKind(value);setActiveIndex(-1);setItems([]);setLoading(searchable);inputRef.current?.focus();}}>{value==='all'?t.common.all:typeLabel(value,locale)}</button>)}
       </div>}

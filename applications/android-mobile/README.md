@@ -57,6 +57,11 @@ under `.media-cache/`. This artifact is debug-signed, **not a store release**.
 - SarvNema cookies are **never** forwarded to external CDN downloads. First-party
   download cookies are scoped to the matching first-party URL.
 - Audio tracks transfer to a foreground media service on screen lock or minimize.
+  Preview 0.8.0 warms the current source while the web player is visible, reuses
+  that prepared decoder on lock, seeks against the elapsed playback clock, and
+  suspends web audio only after the native player confirms it is playing. A failed
+  handoff leaves web audio available. Deliberate pause and rapid unlock/relock are
+  preserved; standby buffering never requests audio focus.
   The lock screen shows the track and transport controls. On return, the service
   keeps ownership until the web player acknowledges playback at the native position.
   Movies do not continue in the background. Swiping the app away stops playback.

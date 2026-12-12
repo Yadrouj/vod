@@ -30,6 +30,7 @@ import { RestrictedTitleActions } from '@/components/restricted-title-actions';
 import { EntityFaqSection } from '@/components/entity-faq';
 import { vodFaqs } from '@/lib/entity-seo';
 import { getGlorytoonDownloads } from '@/lib/glorytoon-source-store';
+import {ContentShare} from '@/components/content-share';
 
 type Props = { params: Promise<{ id: string }> };
 export const revalidate = 300;
@@ -127,6 +128,7 @@ export default async function DetailPage({ params }: Props) {
               {!canPlay && <p className={styles.availability}>{isOldIranianArchive && fa ? "این عنوان در فهرست آرشیوی ثبت شده، اما لینک پخشِ تأییدشده ندارد. لینک منبع و جست‌وجوی YouTube پایین در دسترس‌اند؛ هنگام پیدا شدن نسخهٔ عمومیِ قابل‌پخش، همان‌جا به پلیر اضافه می‌شود." : fa ? "نسخه قابل پخش آنلاین هنوز در آرشیو نیست؛ لینک‌های موجود را در بخش دانلود بررسی کنید." : "No browser-playable release is available yet. Check the available download links below."}</p>}
               {downloads.some(isDonyayeSerial) && <details className="source-region-notice"><summary>{fa ? "راهنمای VPN و محدودیت منبع" : "VPN & source availability"}</summary><p>{regionalPlaybackHint(fa)}</p></details>}
               <div className={styles.externalLinks}>
+                <ContentShare kind="video" id={item.imdbCode} title={title}/>
                 <a href={subzoneSearchUrl(item.title, item.year)} target="_blank" rel="noreferrer">{t.title.subzoneSubtitles}<ArrowUpLeft size={14} aria-hidden="true" /></a>
                 {item.sourcePageUrl && <a href={item.sourcePageUrl} target="_blank" rel="noreferrer">{fa ? "صفحه منبع" : "Source page"}<ArrowUpLeft size={14} aria-hidden="true" /></a>}
                 {item.publisherSourceUrl && <a href={item.publisherSourceUrl} target="_blank" rel="noreferrer">{fa ? `صفحه ناشر · ${item.publisherName ?? "MovieLandz"}` : `Publisher page · ${item.publisherName ?? "MovieLandz"}`}<ArrowUpLeft size={14} aria-hidden="true" /></a>}

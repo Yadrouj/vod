@@ -4,6 +4,7 @@
 .topbar :global(.music-back) { margin: 0; }
 .topbar a:hover { color: #a5edc2; }
 .workspace { min-width: 0; }
+.shareDownload{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;margin-top:12px;border:1px solid #91d9aa44;border-radius:12px!important;background:#8be9b018;color:#bcf5ce;text-decoration:none;font-size:14px}
 .screenReaderTitle { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .about { margin: 20px 0 30px; padding: 14px 0; border-bottom: 1px solid #ffffff0d; color: #acbfb4; }
 .about summary { cursor: pointer; color: #d9e8df; font-size: 13px; }

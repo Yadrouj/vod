@@ -42,3 +42,20 @@ test('handoff is origin-scoped, preserves position/rate/volume, and does not exp
  for(const value of ['UrlPolicy.trusted(originPage)','originPage.equals(web.getUrl())','UrlPolicy.https(url)','UrlPolicy.trusted(url)','putExtra("position"','putExtra("rate"','putExtra("gain"','restoreNativeAudio','isFinishing()'])assert.ok(bridge.includes(value),value);
  assert.doesNotMatch(bridge,/addJavascriptInterface/);assert.ok(bridge.includes('JSONObject.quote('));
 });
+
+test('background transfer pre-buffers and waits for real playback instead of pausing before prepare',()=>{
+ const bridge=read('src/ir/sarvnema/app/BackgroundAudio.java'),service=read('src/ir/sarvnema/app/AudioPlaybackService.java');
+ assert.match(bridge,/AudioPlaybackService\.PREPARE/);
+ assert.match(bridge,/awaitNative\(transferGeneration/);
+ const wait=bridge.slice(bridge.indexOf('private void awaitNative'),bridge.indexOf('private boolean startNative'));
+ assert.ok(wait.indexOf('state.getBoolean("ready")') < wait.indexOf('web.onPause()'));
+ assert.match(wait,/epoch!=generation\|\|foreground/);
+ assert.match(wait,/postDelayed\(.*50\)/);
+ const start=service.slice(service.indexOf('if(reuse)'),service.indexOf('private void play()'));
+ assert.ok(start.indexOf('return START_NOT_STICKY')<start.indexOf('player.release()'),'same-source warm decoder is reused, not reconnected');
+ assert.match(service,/setOnSeekCompleteListener/);
+ assert.match(service,/positionCapturedAt=SystemClock.elapsedRealtime/);
+ assert.match(service,/service\.player\.isPlaying\(\)/,'wantsPlay alone is not a readiness acknowledgement');
+ assert.match(service,/if\(warming&&!standby&&sessionId!=0\)/);
+ assert.match(service,/if\(aligning&&wantsPlay/,'a notification seek is not mistaken for an initial handoff');
+});

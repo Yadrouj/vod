@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { buildArtists, cleanText, slugify, uniqueBy } from "./music-catalog.mjs";
 
-const OUTPUT = path.join(".media-cache", "music", "persian-classics-source.json");
+const OUTPUT = path.join(process.env.MUSIC_SOURCE_CACHE_DIR || ".media-cache/music", "persian-classics-source.json");
 const INDEX = path.join("public", "data", "music-index.json");
 const STATUS = path.join("data", "persian-classics-status.json");
 const args = new Set(process.argv.slice(2));

@@ -6,7 +6,7 @@ import { cleanText, normalizeComparable, slugify, uniqueBy } from "./music-catal
 const ROOT = "https://worldofmusic.ir";
 const ARTISTS_URL = `${ROOT}/artists/`;
 const SITEMAP_URL = `${ROOT}/sitemap-prod`;
-const OUTPUT = path.join(".media-cache", "music", "worldofmusic-source.json");
+const OUTPUT = path.join(process.env.MUSIC_SOURCE_CACHE_DIR || ".media-cache/music", "worldofmusic-source.json");
 const CHECKPOINT = path.join(".media-cache", "worldofmusic", "checkpoint.json");
 const STATUS = path.join("data", "worldofmusic-status.json");
 const args = new Set(process.argv.slice(2));
