@@ -9,7 +9,7 @@ import {prepareAudioShare} from '@/lib/share-audio-file';
 export function ContentShare({kind,id,title,season,episode,artist,cover,audioSource,downloadHref}:{kind:ShareKind;id:string;title:string;artist?:string;cover?:string;audioSource?:string;downloadHref?:string}&EpisodeSelection){
   const [open,setOpen]=useState(false),[copied,setCopied]=useState(false),[error,setError]=useState('');
   const [selected,setSelected]=useState<EpisodeSelection>({season,episode});
-  const url=contentShareUrl(kind,id,selected);
+  const url=contentShareUrl(kind,id,selected,open ? window.location.origin : undefined);
   const caption=[kind==='music'?'🎧 '+title:'🎬 '+title,artist,kind==='music'?'سرونما · پخش آنلاین، دانلود و باهم شنیدن':'سرونما · پخش آنلاین، دانلود و تماشای هم‌زمان'].filter(Boolean).join('\n');
   const [file,setFile]=useState<File|null>(null),[preparing,setPreparing]=useState(false),[fileSupport,setFileSupport]=useState(false);
   const transfer=useRef<AbortController|null>(null);

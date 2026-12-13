@@ -1,6 +1,7 @@
 import { findMusicTrack, loadMusicIndex, normalizeMusicTrack, resolveMusicSearch } from "@/lib/music";
 import type { MusicTrack } from "@/lib/music-types";
 import { downloadGateUrl } from "@/lib/download-gate";
+import { visitorOrigin } from './temporary-access';
 
 export type BotMusicKind = "all" | "track" | "video";
 
@@ -145,13 +146,13 @@ function serializeTrack(track: MusicTrack, origin: string, score: number) {
 
 function trackUrls(track: MusicTrack, origin: string) {
   return {
-    detail: `${origin}/music/${encodeURIComponent(track.id)}`,
+    detail: `${visitorOrigin(origin)}/music/${encodeURIComponent(track.id)}`,
     source: track.sourceUrl,
   };
 }
 
 function absoluteUrl(origin: string, value: string) {
-  return value.startsWith("/") ? `${origin.replace(/\/$/, "")}${value}` : value;
+  return value.startsWith("/") ? `${visitorOrigin(origin).replace(/\/$/, "")}${value}` : value;
 }
 
 function countCategories(tracks: MusicTrack[]) {

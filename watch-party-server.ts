@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { appSocketOrigins, APP_PRIVATE_HEADERS, isPrivateAppHost, privateAppDiscoveryResponse } from './lib/app-origin';
+import { redirectPublicPage } from './lib/temporary-access';
 import { randomBytes, randomUUID } from "node:crypto";
 import { createRequestAdmission, RequestBudget, verifiedClientIp } from "./lib/request-admission";
 import next from "next";
@@ -312,6 +313,7 @@ function roomForSocket(roomId: string, socketId: string) {
 async function start() {
 await Promise.all([app.prepare(), initializeTempPartyMediaStore()]);
 const httpServer = createServer((request, response) => admission.run(request, response, () => {
+  if (redirectPublicPage(request, response)) return;
   const pathname = request.url?.split("?", 1)[0];
   if (isPrivateAppHost(request.headers.host)) {
     for (const header of APP_PRIVATE_HEADERS) response.setHeader(header.key, header.value);

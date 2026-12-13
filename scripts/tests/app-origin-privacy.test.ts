@@ -10,7 +10,12 @@ test('private app discovery policy is exact-host scoped and never broadens nativ
   for(const value of ['sarvnema.ir','other.example',host+'.attacker.example','evil@'+host,host+'/path',host+',sarvnema.ir',undefined])assert.equal(isPrivateAppHost(value),false);
   const pattern=new RegExp(`^(?:${APP_HOST_PATTERN})$`,'i');
   assert.ok(pattern.test(host));assert.ok(!pattern.test(host.replace('.', 'x')));assert.ok(!pattern.test(host+'.attacker.example'));
-  assert.deepEqual(privateAppDiscoveryResponse(host,'/robots.txt'),{status:200,body:'User-agent: *\nDisallow: /\n'});
+  const robots=privateAppDiscoveryResponse(host,'/robots.txt')!;
+  assert.equal(robots.status,200);
+  assert.match(robots.body,/^Allow: \u002f$/m);
+  assert.doesNotMatch(robots.body,/^Disallow: \u002f$|^Sitemap:/mi);
+  assert.match(robots.body,/Disallow: \/watch-together\//);
+  assert.match(robots.body,/Disallow: \/api\//);
   for(const path of ['/sitemap.xml','/sitemap-0.xml','/sitemap/0.xml','/mag/sitemap.xml'])assert.equal(privateAppDiscoveryResponse(host,path)?.status,404);
   for(const path of ['/','/watch/tt0903747','/music','/manifest.webmanifest','/socket.io/'])assert.equal(privateAppDiscoveryResponse(host,path),null);
   assert.equal(privateAppDiscoveryResponse('sarvnema.ir','/robots.txt'),null);
@@ -24,7 +29,7 @@ test('only the app host receives crawler exclusion and no-referrer headers',asyn
   assert.deepEqual(exclusion[0].headers,APP_PRIVATE_HEADERS);
 });
 
-test('sharing exposes only the public hostname while opening a room keeps the current app origin',()=>{
+test('default invite links use the public hostname while opening a room keeps the current app origin',()=>{
   const invite=publicPartyInvite('room-123','token +/=?&');
   assert.equal(new URL(invite).origin,'https://sarvnema.ir');
   assert.equal(new URL(invite).searchParams.get('invite'),'token +/=?&');

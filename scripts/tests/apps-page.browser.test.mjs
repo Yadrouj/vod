@@ -21,28 +21,28 @@ test("applications page: mobile/TV editions, real branding, safe release state a
       // Wait for React's streamed hidden fragments to be committed/removed.
       await page.waitForFunction(() => {
         const cards = [...document.querySelectorAll('[data-app-edition]')];
-        return cards.length === 2 && cards.every(card => card.getBoundingClientRect().height > 0 && !card.closest('[hidden]'));
+        return cards.filter(card => card.getBoundingClientRect().height > 0 && !card.closest('[hidden]')).length === 3;
       });
-      assert.match(await page.title(), /اندروید موبایل.*Android TV/);
-      assert.equal(await page.locator('[data-app-edition]').count(), 2);
+      assert.match(await page.title(), /آیفون.*اندروید.*Android TV/);
+      assert.equal(await page.locator('[data-app-edition]:visible').count(), 3);
       assert.equal(await page.locator('[data-app-pwa]').count(), 0);
       assert.ok(!(await page.content()).includes(staged.origin), 'public page must not serialize the alternate app address');
       assert.doesNotMatch(await page.locator('main').innerText(), /خطای ۵۰۲/);
       for (const [edition, id] of [["android-mobile", "ir.sarvnema.app"], ["android-tv", "ir.sarvnema.tv"]]) {
-        const card = page.locator(`[data-app-edition="${edition}"]`);
+        const card = page.locator(`[data-app-edition="${edition}"]:visible`);
         assert.match(await card.innerText(), new RegExp(id.replaceAll(".", "\\.")));
         assert.equal(await card.locator('img[src="/brand/sarvnema-mark.svg"]').count(), 1);
         const ready = await card.locator('[data-release-ready]').getAttribute("data-release-ready");
         assert.equal(ready, "true");
         const release = releases[edition === "android-mobile" ? "mobile" : "tv"];
         const download = card.locator('[data-app-download]');
-        assert.equal(await download.getAttribute("href"), release.url);
+        assert.equal(await download.getAttribute("href"), new URL(release.url).pathname);
         assert.notEqual(await download.getAttribute("download"), null);
         assert.ok((await card.innerText()).includes(release.version));
         assert.equal(new URL(release.url).origin, 'https://sarvnema.ir');
         assert.match(await card.innerText(), /نسخهٔ آزمایشی/);
         if (width === 320) {
-          const response = await page.request.get(new URL(new URL(release.url).pathname, process.env.APPS_TEST_ORIGIN).href);
+          const response = await page.request.get(await download.evaluate(link => link.href));
           assert.equal(response.status(), 200);
           assert.match(response.headers()["content-type"], /application\/vnd\.android\.package-archive/);
           assert.match(response.headers()["content-disposition"], /attachment/);

@@ -1,4 +1,5 @@
 import { BRAND_NAME } from "./brand";
+import { visitorOrigin } from './temporary-access';
 import { findVodItem, normalizeVodType } from "./catalog";
 import {
   buildSeasonSummaries,
@@ -495,9 +496,10 @@ function countValues(items: VodCard[], getter: (item: VodCard) => string[]) {
 }
 
 function itemUrls(imdbCode: string, origin: string) {
+  const site = visitorOrigin(origin);
   return {
-    detail: `${origin}/${imdbCode}`,
-    watch: `${origin}/watch/${imdbCode}`,
+    detail: `${site}/${imdbCode}`,
+    watch: `${site}/watch/${imdbCode}`,
     apiDetail: `${origin}/api/bot/title/${imdbCode}`,
   };
 }
@@ -584,5 +586,6 @@ function clamp(value: number, min: number, max: number) {
 
 function absoluteUrl(origin: string, value: string) {
   if (!value.startsWith("/")) return value;
+  if (value.startsWith('/download/continue?')) origin = visitorOrigin(origin);
   return `${origin.replace(/\/$/, "")}${value}`;
 }

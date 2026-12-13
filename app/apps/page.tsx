@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, Check, Download, Smartphone, Tv } from "lucide-react";
 import { titleMetadata } from "@/lib/seo";
-import { publicAppReleaseUrl, bundledAppReleases } from "@/lib/app-releases";
+import { appDownloadHref, publicAppReleaseUrl, bundledAppReleases } from "@/lib/app-releases";
 import { BrandLogo } from "@/components/brand-logo";
 import styles from "./apps.module.css";
 import {IosInstallCard} from './ios-install-card';
@@ -30,7 +30,7 @@ export default function ApplicationsPage() {
           <p>{edition.description}</p>
           <dl className={styles.editionMeta}><div><dt>اندروید</dt><dd>۸ به بالا</dd></div><div><dt>شناسهٔ نصب</dt><dd><code dir="ltr">{edition.packageId}</code></dd></div>{edition.version && <div><dt>نسخهٔ آزمایشی</dt><dd><bdi>{edition.version}</bdi></dd></div>}</dl>
           <small data-release-ready="true">نسخهٔ آزمایشی · برای تست و بازخورد</small>
-          <div className={styles.editionActions}><a href={edition.apk} download data-app-download={edition.id} className={styles.primary}><Download />دریافت اپ {edition.platform}</a><Link className={styles.secondary} href={edition.href}>باز کردن نسخهٔ وب <ArrowLeft size={18} /></Link></div>
+          <div className={styles.editionActions}><a href={appDownloadHref(edition.apk)} download data-app-download={edition.id} className={styles.primary}><Download />دریافت اپ {edition.platform}</a><Link className={styles.secondary} href={edition.href}>باز کردن نسخهٔ وب <ArrowLeft size={18} /></Link></div>
           <details><summary>قابلیت‌های این نسخه</summary><ul>{edition.features.map(feature => <li key={feature}><Check size={16}/>{feature}</li>)}</ul></details>
         </article>)}<IosInstallCard/></div>
       </section>
