@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
+import { AppsLink } from "@/components/apps-link";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ArchiveForm, ArchiveResults } from "@/components/archive-results";
 import { archiveCard, ARCHIVE_PAGE_SIZE, ARCHIVE_BATCH_SIZE } from "@/lib/archive-cards";
@@ -59,6 +60,7 @@ export default async function BrowsePage({ searchParams }: Props) {
           <header className="topbar">
             <BrandLogo locale={locale} compact />
             <div className="topbar-actions">
+              <AppsLink locale={locale} />
               <LanguageToggle locale={locale} />
               <Link className="pill" href="/">{t.common.home}</Link>
             </div>

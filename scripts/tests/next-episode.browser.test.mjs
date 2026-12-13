@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 const origin=process.env.APPS_TEST_ORIGIN;
 test('series up-next countdown, cancel, preference and bounded warmup on desktop and mobile',{skip:!origin||!process.env.PLAYWRIGHT_MODULE,timeout:240000},async()=>{
   const {chromium}=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
-  const browser=await chromium.launch({channel:'chrome'}),bytes=await readFile(new URL('./fixtures/player-video.mp4',import.meta.url));
+  const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'}),bytes=await readFile(new URL('./fixtures/player-video.mp4',import.meta.url));
   try{for(const width of [390,1280]){
     const page=await browser.newPage({viewport:{width,height:850},serviceWorkers:'block',isMobile:width<760,hasTouch:width<760});
     const errors=[],warmups=[];let navigations=0;
@@ -26,10 +26,15 @@ test('series up-next countdown, cancel, preference and bounded warmup on desktop
     const ready=()=>page.waitForFunction(()=>[...document.querySelectorAll('video.player')].some(v=>v.getBoundingClientRect().width&&v.readyState>=2));
     await page.goto(origin+'/watch/tt1442437',{waitUntil:'domcontentloaded',timeout:90000});await page.bringToFront();await ready();
     const before=await media.getAttribute('src');
+    await media.evaluate(v=>{
+      const chapters=v.addTextTrack('chapters');
+      chapters.addCue(new VTTCue(Math.max(v.duration*.8,v.duration-4),v.duration,'Trailer'));
+    });
     await page.locator('[data-player-center]:visible').click();
     await media.evaluate(v=>{v.currentTime=v.duration-3;v.dispatchEvent(new Event('timeupdate'));});
     await page.locator('[data-next-episode]').waitFor();await page.waitForTimeout(250);
     const card=page.locator('[data-next-episode]');
+    await card.getByText(/رد کردن و پخش بعدی|Skip preview/).waitFor();
     await card.getByText('The Bicycle Thief',{exact:true}).waitFor();
     assert.match(await card.locator('p').innerText(),/Phil is determined/);
     assert.match(await card.locator('img').getAttribute('src'),/tt1442437\/1\/2$/);

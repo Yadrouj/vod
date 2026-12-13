@@ -31,6 +31,37 @@ export function nearEpisodeEnd(time: number, duration: number, window = 20): boo
 
 export const NEXT_EPISODE_PREFETCH_BYTES = 512 * 1024;
 
+/** Chapter boundaries are seekable. A subtitle is only a hint to offer
+ * the next episode, never evidence of where a trailer ends. */
+export function trailerAt(tracks: ArrayLike<Pick<TextTrack,'kind'|'cues'|'mode'>>, time:number, duration:number) {
+  if (!nearEpisodeEnd(time, duration, 300) || time >= duration) return null;
+  let subtitleHint = false;
+  for (const track of Array.from(tracks)) {
+    const chapter = track.kind === 'chapters' || track.kind === 'metadata';
+    if (track.mode === 'disabled' || (!chapter && !['captions','subtitles'].includes(track.kind))) continue;
+    const cues = track.cues;
+    if (!cues) continue;
+    // TextTrack cues are ordered. Look back only over the ending.
+    for (let i=cues.length-1;i>=0;i--) {
+      const cue = cues[i];
+      if (cue.startTime > time) continue;
+      if (!nearEpisodeEnd(cue.startTime, duration, 300)) break;
+      if (!('text' in cue) || typeof cue.text !== 'string') continue;
+      const label = cue.text.replace(/<[^>]*>/g,'').replace(/[\u200c-\u200f\s]+/g,' ')
+        .replace(/ي/g,'ی').replace(/ك/g,'ک').trim().replace(/[.:!…]+$/,'').trim();
+      const explicit = /^(?:trailer|teaser|preview|next episode preview|پیش نمایش(?: قسمت بعدی?)?|تریلر|تیزر)$/i;
+      if (chapter) {
+        if (time < cue.endTime && cue.endTime <= duration + 1 && explicit.test(label))
+          return { end: Math.min(duration, cue.endTime) };
+      } else if (time - cue.startTime < 90 && (
+        /^(?:next time on .{1,60}|on the next episode(?: of .{1,60})?|در قسمت بعدی?(?: خواهید دید)?|آنچه در قسمت بعدی? خواهید دید|پیش نمایش قسمت بعدی?)$/i.test(label)
+        || (label.startsWith('[') && label.endsWith(']') && explicit.test(label.slice(1,-1)))
+      )) subtitleHint = true;
+    }
+  }
+  return subtitleHint ? { end: null } : null;
+}
+
 /** A bounded HTTP-cache hint, not a full download or a guarantee of gapless play. */
 export async function prefetchEpisodePrefix(url: string, signal: AbortSignal, fetcher: typeof fetch = fetch) {
   const target = new URL(url);

@@ -532,7 +532,9 @@ function sameNativeTracks(left: NativeSubtitle[], right: NativeSubtitle[]) {
 }
 
 function disableAllTracks(video: HTMLVideoElement) {
-  for (const track of Array.from(video.textTracks)) track.mode = "disabled";
+  for (const track of Array.from(video.textTracks)) {
+    if (track.kind === 'subtitles' || track.kind === 'captions') track.mode = "disabled";
+  }
 }
 
 function readableLanguage(value: string) {

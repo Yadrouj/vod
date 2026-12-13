@@ -37,6 +37,20 @@ test('temporary access: real HTTP redirects only for public page requests, witho
   }
   assert.equal((await probe('/music','HEAD',{host:'WWW.SARVNEMA.IR:443'})).status,307);
   assert.equal((await probe('/','GET',{'user-agent':'Googlebot'})).status,307);
+  const browser = { accept:'text/html,application/xhtml+xml', 'sec-fetch-dest':'document' };
+  for (const host of ['sarvnema.ir', 'www.sarvnema.ir']) {
+    // Let Next render the homepage and prompt. All other paths remain immediate.
+    assert.equal((await probe('/?a=1&a=2', 'GET', { ...browser, host })).status,204);
+    assert.equal((await probe('/', 'GET', { ...browser, host, cookie:'other_sn_access_v1=1' })).status,204);
+    assert.equal((await probe('/', 'HEAD', { ...browser, host })).status,307);
+    assert.equal((await probe('/', 'GET', { ...browser, host, cookie:'vod_locale=fa; sn_access_v1=1' })).status,307);
+    for (const path of ['/apps', '/music', '/watch/tt1?episode=3']) {
+      assert.equal((await probe(path, 'GET', { ...browser, host })).headers.location,APP_WEB_ORIGIN+path);
+    }
+  }
+  for (const agent of ['SarvNemaAndroid/0.1', 'SarvNemaTV/0.1']) {
+    assert.equal((await probe('/', 'GET', { ...browser, 'user-agent':agent })).status,307);
+  }
   for (const host of [new URL(APP_WEB_ORIGIN).host,'localhost','sarvnema.ir.evil.test','example.com']) {
     assert.equal((await probe('/','GET',{host,'x-forwarded-host':'sarvnema.ir'})).status,204);
   }

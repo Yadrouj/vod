@@ -18,6 +18,10 @@ function normalizedNames(artist:MusicArtist) {
   if(!terms){terms=[artist.name,artist.slug,...artist.aliases??[]].map(musicSearchTextKey);artistNames.set(artist,terms);}
   return terms;
 }
+export function exactMusicArtist(artists: MusicArtist[], query: string) {
+  const key = musicSearchTextKey(query);
+  return key ? artists.find(artist => normalizedNames(artist).includes(key)) : undefined;
+}
 export function matchingMusicArtists(artists: MusicArtist[], query: string) {
   const key = musicSearchTextKey(query);
   if (!key) return [];

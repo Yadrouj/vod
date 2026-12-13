@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
+import { AppsLink } from "@/components/apps-link";
 import { LandingSeoContent } from "@/components/landing-seo-content";
 import { MusicArtistCard } from "@/components/music-artist-card";
 import { MusicArtistPlaylist } from "@/components/music-artist-playlist";
@@ -177,6 +178,7 @@ function MusicHeader({locale}: {locale: Awaited<ReturnType<typeof getLocale>>}) 
   return <header className="topbar music-landing-topbar">
             <BrandLogo locale={locale} compact />
             <div className="topbar-actions">
+              <AppsLink locale={locale} />
               <PersonalListenLauncher />
               <Link className="pill" href="/">خانه</Link>
               <Link className="pill active" href="/music">موسیقی</Link>

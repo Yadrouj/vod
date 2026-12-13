@@ -1,8 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nextEpisodeIndex,nearEpisodeEnd,prefetchEpisodePrefix,NEXT_EPISODE_PREFETCH_BYTES} from '../../lib/next-episode';
+import {nextEpisodeIndex,nearEpisodeEnd,prefetchEpisodePrefix,NEXT_EPISODE_PREFETCH_BYTES,trailerAt} from '../../lib/next-episode';
 import type {VodLink} from '../../lib/types';
 const file=(season:number,episode:number,group='SoftSub',quality='720p',sourceProvider='moviesho'):VodLink=>({season,episode,group,quality,sourceProvider,url:`https://media.example/${season}/${episode}/${group}/${quality}.mp4`,label:'file',size:null,release:null});
+test('only marked trailers have a seek boundary; preview captions are hints, not timestamps',()=>{
+  const detect=(text:string,kind='chapters',time=935,startTime=930,endTime=970)=>
+    trailerAt([{mode:'hidden',kind,cues:[{text,startTime,endTime}]}] as unknown as TextTrack[],time,1000);
+  assert.deepEqual(detect('Trailer'),{end:970});
+  assert.deepEqual(detect('پیش‌نمایش قسمت بعد'),{end:970});
+  assert.deepEqual(detect('Next time on Modern Family…','subtitles',945,930,934),{end:null});
+  assert.deepEqual(detect('در قسمت بعد خواهید دید','captions'),{end:null});
+  assert.equal(detect('Trailer','chapters',975),null);
+  assert.equal(detect('Trailer','chapters',520,500,550),null);
+  assert.equal(detect('I saw a trailer','subtitles'),null);
+  assert.equal(detect('Next time on vacation','subtitles',925),null);
+  assert.equal(detect('Trailer','chapters',935,930,Infinity),null);
+});
 test('next episode is chronological, preserves edition/quality/provider, and crosses seasons only after their last available episode',()=>{
   const active=file(1,1),sources=[file(2,1),file(1,2,'Dubbed'),file(1,1),file(1,2,'SoftSub','1080p'),file(1,2),file(1,2,'SoftSub','720p','f2my')];
   assert.equal(nextEpisodeIndex(sources,active),4);

@@ -1,0 +1,18 @@
+.toggle,.panel button,.actions button{font:inherit;cursor:pointer;color:inherit;background:none;border:none;min-height:44px}
+.toggle,.actions,.actions button,.count,.length{display:flex;align-items:center;gap:8px}
+.toggle{border:1px solid #ffffff30;border-radius:22px!important;padding-inline:14px;font-size:14px;direction:ltr}
+.toggle span{direction:rtl;font-size:12px}
+.toggle[aria-pressed=true],.length button[aria-pressed=true],.actions button:last-child,.track[aria-pressed=true]>span:first-child{background:#aceac3;color:#0c2816}
+.panel,.actions{width:100%;font-size:14px;color:#edfff3}
+.length,.count{justify-content:space-between;flex-wrap:wrap}
+.length strong{margin-inline-end:auto}
+.length button,.actions button{border:1px solid #ffffff28;border-radius:12px!important;padding:4px 10px}
+.count{margin-block:10px;font-size:13px;color:#b5c3ba}
+.count button,.track svg{color:#aceac3}
+.actions button{justify-content:center;flex:auto}
+.actions button:disabled{opacity:.55;cursor:default}
+.panel .track{display:grid;grid-template-columns:30px minmax(0,1fr) 20px;align-items:center;width:100%;gap:12px;text-align:right;padding:10px 4px;border-top:1px solid #ffffff15}
+.track:hover{background:#ffffff08}
+.track>span:first-child{display:grid;place-items:center;border-radius:50%;border:1px solid #ffffff30;height:30px}
+.track strong,.track small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track small{color:#b5c3ba}

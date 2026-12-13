@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readFileSnapshot, type FileSnapshot } from './file-snapshot';
 import { matchingArtistSlugs, identityKey, findRecordingMatch } from './creator-identities.mjs';
-import { diversifyMusicTracks } from './music';
+import { rankArtistTracks } from './music';
 import type { CreatorProfiles, SingerProfile } from './creator-profile-types';
 import type { MusicArtist, MusicArtistIndex, MusicTrack } from './music-types';
 
@@ -21,7 +21,7 @@ export function tracksForSinger(index: MusicArtistIndex, profile: SingerProfile)
   const ids = new Set<string>(slugs.flatMap((slug: string) => index.artistTrackIds?.[slug] || index.artists.find(artist => artist.slug === slug)?.trackIds || []));
   let map = trackMaps.get(index);
   if (!map) { map = new Map(index.tracks.map(track => [track.id, track])); trackMaps.set(index, map); }
-  return diversifyMusicTracks([...ids].map(id => map!.get(id)).filter((track): track is MusicTrack => Boolean(track)));
+  return rankArtistTracks([...ids].map(id => map!.get(id)).filter((track): track is MusicTrack => Boolean(track)));
 }
 
 export function singerAsArtist(profile: SingerProfile, tracks: MusicTrack[]): MusicArtist {

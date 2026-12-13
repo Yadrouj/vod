@@ -5,9 +5,10 @@ import { promisify } from "node:util";
 import path from "node:path";
 import { searchText, TypoSearchIndex } from "./typo-search";
 import { TtlLruCache } from "./runtime-cache";
-import { compareMusicPopularityYear, matchingMusicArtists, musicNameRank, musicTextMatches } from "./music-search-ranking";
+import { compareMusicPopularityYear, exactMusicArtist, matchingMusicArtists, musicNameRank, musicTextMatches } from "./music-search-ranking";
 import type { MusicArtist, MusicIndex, MusicTrack } from "./music-types";
 import { currentMusicReleaseStamp } from './current-music-release';
+import { groupArtistProfiles } from './music-artist-groups';
 
 const unzip=promisify(gunzip);
 export const suggestFile=path.resolve("public/data/music-suggest-v2.json.gz");
@@ -35,29 +36,42 @@ export function projectMusic(index:Pick<MusicIndex,"tracks"|"artists">, stamp:st
 }
 type Snapshot=ReturnType<typeof projectMusic>;
 export function musicSuggestionReader(data:Snapshot) {
+  // Snapshots may predate a profile merge. Expand only exact artist credits,
+  // not whole song titles containing an artist's name.
+  const {profiles, bySlug} = groupArtistProfiles(data.artists);
+  const aliases = new Map<string,string>();
+  for (const profile of new Set(bySlug.values())) {
+    aliases.set(searchText(profile.name), searchText([profile.slug, ...profile.aliases ?? []].join(' ')));
+  }
+  const tracks = data.tracks.map(t => {
+    const extra = t.artists.map(a => aliases.get(searchText(a))).filter(Boolean).join(' ');
+    return extra ? {...t, text:t.text + ' ' + extra} : t;
+  });
   let fuzzy:TypoSearchIndex<Snapshot["tracks"][number]>|undefined;
   function find(query:string,limit:number,includeArtists:boolean) {
     const key=searchText(query);
     let mode:"exact"|"none"|"similar"="exact",matchedQuery=key,corrections:string[]=[];
-    let hits=key?data.tracks.filter(t=>musicTextMatches(t.text,key)):[];
-    let artists=includeArtists?matchingMusicArtists(data.artists,key):[];
+    let hits=key?tracks.filter(t=>musicTextMatches(t.text,key)):[];
+    let artists=matchingMusicArtists(profiles,key);
     if(!hits.length && !artists.length && key.length>=3){
       // Keep spelling correction bounded. Exact matching still covers the whole archive.
       fuzzy??=new TypoSearchIndex(data.tracks.slice(0,8000).map(t=>({item:t,text:t.text,names:[t.title,t.localized,t.artist,t.album?.[1]||'']})),musicTextMatches);
       const result=fuzzy.search(query); hits=result.items; mode=result.mode; matchedQuery=result.matchedQuery; corrections=result.corrections;
-      if(includeArtists)artists=matchingMusicArtists(data.artists,matchedQuery);
+      artists=matchingMusicArtists(profiles,matchedQuery);
     } else if(!hits.length && !artists.length) mode="none";
-    const needle=searchText(matchedQuery), buckets:typeof hits[]=[[],[],[],[]];
+    const needle=searchText(matchedQuery), buckets:typeof hits[]=[[],[],[],[],[]];
+    const exact = exactMusicArtist(artists,needle);
+    const exactName = exact && searchText(exact.name);
     const albums:Array<Map<string,Snapshot['tracks'][number]>>=[new Map(),new Map(),new Map()];
-    for(const t of hits){const b=t.title===needle||t.localized===needle?0:t.title.startsWith(needle)||t.localized.startsWith(needle)?1:t.artist.startsWith(needle)?2:3;if(buckets[b].length<limit)buckets[b].push(t);
-      if(t.album){
+    for(const t of hits){const b=exactName && t.artists.some(a => searchText(a)===exactName)?0:t.title===needle||t.localized===needle?1:t.title.startsWith(needle)||t.localized.startsWith(needle)?2:t.artist.startsWith(needle)?3:4;if(buckets[b].length<limit)buckets[b].push(t);
+      if(t.album && (!exactName || b === 0)){
         const rank=musicNameRank(searchText(t.album[1]),needle);
         const bucket=albums[rank];
         if(bucket && bucket.size<4 && !bucket.has(t.album[0]))bucket.set(t.album[0],t);
       }
     }
     const now=Date.now();
-    return {corrections,matchedQuery,mode,artists:artists.slice(0,4).map(a=>({imdbCode:"artist:"+a.slug,title:a.name,href:"/music/artists/"+encodeURIComponent(a.slug),type:"artist",year:null,posterUrl:a.coverUrl,imdbRating:null,trackCount:a.trackCount})),
+    return {corrections,matchedQuery,mode,artists:artists.slice(0,includeArtists ? 4 : 0).map(a=>({imdbCode:"artist:"+a.slug,title:a.name,href:"/music/artists/"+encodeURIComponent(a.slug),type:"artist",year:null,posterUrl:a.coverUrl,imdbRating:null,trackCount:a.trackCount})),
       items:[...albums.flatMap(bucket=>[...bucket.values()]).slice(0,4).map(t=>({imdbCode:'album:'+t.album![0],title:t.album![1],href:'/music?album='+encodeURIComponent(t.album![0]),year:null,type:'Album',posterUrl:t.album![2],imdbRating:null,artists:t.artists})),
         ...buckets.flat().slice(0,limit).map(t=>{const age=now-Date.parse(t.date||t.folderDate);return {imdbCode:t.id,title:t.name,year:Number(t.date?.match(/\b(19|20)\d{2}\b/)?.[0])||null,type:t.video?"Music video":"Track",posterUrl:t.cover,imdbRating:null,artists:t.artists,updatedAt:t.updated,isFresh:age>=0&&age<=7*86400000};})].slice(0,limit)};
   }

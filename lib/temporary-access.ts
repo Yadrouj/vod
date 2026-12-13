@@ -15,6 +15,17 @@ export function temporaryAccessEnabled(value = process.env.SARVNEMA_TEMPORARY_RE
   return !/^(?:0|off|false)$/i.test(value?.trim() ?? '');
 }
 
+// Only the first full browser navigation to the homepage gets an interstitial.
+// Deep links, app WebViews, prefetches and repeat visits keep their fast path.
+export const ACCESS_NOTICE_COOKIE = 'sn_access_v1';
+export function offerAccessNotice(headers: IncomingMessage['headers']) {
+  return primaryHost.test(headers.host ?? '') &&
+    /\btext\/html\b/i.test(headers.accept ?? '') &&
+    (!headers['sec-fetch-dest'] || headers['sec-fetch-dest'] === 'document') &&
+    !/\bSarvNema(?:Android|TV)\//i.test(headers['user-agent'] ?? '') &&
+    !headers.cookie?.split(';').some(part => part.trim() === ACCESS_NOTICE_COOKIE + '=1');
+}
+
 // Keep machine endpoints and the SEO origin stable. Only change visitor links.
 export function visitorOrigin(origin: string, enabled = temporaryAccessEnabled()) {
   return enabled && /^https?:\/\/(?:www\.)?sarvnema\.ir\/?$/i.test(origin) ? APP_WEB_ORIGIN : origin;
@@ -44,6 +55,7 @@ export function redirectPublicPage(
   if (!url?.startsWith('/') || url.startsWith('//') || /[^\x21-\x7e]|[\\#]/.test(url)) return false;
   const path = url.split('?', 1)[0];
   if (!isPage(path) || /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)|%2f|%5c/i.test(path)) return false;
+  if (method === 'GET' && path === '/' && offerAccessNotice(headers)) return false;
   response.writeHead(307, {
     Location: APP_WEB_ORIGIN + url,
     'Cache-Control': 'private, no-store, max-age=0',

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Play, X } from 'lucide-react';
-import { nearEpisodeEnd, prefetchEpisodePrefix } from '@/lib/next-episode';
+import { nearEpisodeEnd, prefetchEpisodePrefix, trailerAt } from '@/lib/next-episode';
 import { shouldWarmMedia, type MediaConnection } from '@/lib/media-warmup';
 import type { VodLink } from '@/lib/types';
 import styles from './next-episode.module.css';
@@ -10,11 +10,54 @@ import styles from './next-episode.module.css';
 const preference = 'sarvnema-autoplay-next';
 type Preview = { title: string; summary: string | null; image: string | null; position?: string; fit?: 'cover'|'contain' };
 
-/** Mounted per episode: seeking, replacing a source and opening menus never advance a stale timer. */
-export function NextEpisode({mediaRef,itemId,next,time,duration,paused,suspended,onNext,fa}: {
-  mediaRef: RefObject<HTMLVideoElement | null>; itemId?: string; next: VodLink; time: number; duration: number;
+type Props = {
+  mediaRef: RefObject<HTMLVideoElement | null>; itemId?: string; next?: VodLink; time: number; duration: number;
   paused: boolean; suspended: boolean; onNext: () => void; fa: boolean;
-}) {
+};
+
+export function NextEpisode(props: Props & { onSeek:(value:string)=>void }) {
+  const {mediaRef,next,fa,paused,suspended} = props;
+  const [marker,setMarker] = useState<ReturnType<typeof trailerAt>>(null);
+  useEffect(() => {
+    const video = mediaRef.current;
+    if (!video) return;
+    const tracks = video.textTracks;
+    const enabled = new Set<TextTrack>();
+    const read = () => {
+      const found = trailerAt(tracks,video.currentTime,video.duration);
+      setMarker(previous => found?.end === previous?.end ? previous : found);
+    };
+    const prepare = () => {
+      for (const track of Array.from(tracks)) {
+        if (track.kind === 'chapters' && track.mode === 'disabled') {
+          track.mode = 'hidden';
+          enabled.add(track);
+        }
+      }
+      read();
+    };
+    prepare();
+    tracks.addEventListener('addtrack',prepare);
+    tracks.addEventListener('change',read);
+    video.addEventListener('timeupdate',read);
+    video.addEventListener('seeking',read);
+    return () => {
+      tracks.removeEventListener('addtrack',prepare);
+      tracks.removeEventListener('change',read);
+      video.removeEventListener('timeupdate',read);
+      video.removeEventListener('seeking',read);
+      for (const track of enabled) if (track.mode === 'hidden') track.mode = 'disabled';
+    };
+  },[mediaRef]);
+  if (next) return <UpNext {...props} next={next} trailer={Boolean(marker)}/>;
+  if (!marker?.end || paused || suspended) return null;
+  return <button type="button" className={styles.skip} onClick={() => props.onSeek(String(marker.end))}>
+    {fa?'رد کردن پیش‌نمایش':'Skip trailer'}
+  </button>;
+}
+
+/** Mounted per episode: seeking, replacing a source and opening menus never advance a stale timer. */
+function UpNext({mediaRef,itemId,next,time,duration,paused,suspended,onNext,fa,trailer}: Props & {next:VodLink;trailer:boolean}) {
   const [enabled,setEnabled] = useState(true);
   const [ended,setEnded] = useState(false);
   const [cancelled,setCancelled] = useState(false);
@@ -47,9 +90,10 @@ export function NextEpisode({mediaRef,itemId,next,time,duration,paused,suspended
     const timer = setTimeout(() => setSeconds(value => Math.max(0,value-1)),1000);
     return () => clearTimeout(timer);
   },[ended,enabled,cancelled,suspended,visible,seconds]);
-  const warm = enabled && !cancelled && !paused && !suspended && visible && nearEpisodeEnd(time,duration,60);
+  const approaching = trailer || nearEpisodeEnd(time,duration,60);
+  const warm = enabled && !cancelled && !paused && !suspended && visible && approaching;
   const path = itemId && /^tt\d+$/.test(itemId) ? `${itemId}/${next.season}/${next.episode}` : null;
-  const wantPreview = !cancelled && visible && (ended || nearEpisodeEnd(time,duration,60));
+  const wantPreview = !cancelled && visible && (ended || approaching);
   const [detail,setDetail] = useState<{ path:string; data:Preview } | null>(null);
   useEffect(() => {
     if (!wantPreview || !path || detail?.path === path) return;
@@ -72,7 +116,7 @@ export function NextEpisode({mediaRef,itemId,next,time,duration,paused,suspended
     void prefetchEpisodePrefix(next.url,controller.signal).catch(() => {}).finally(() => clearTimeout(timer));
     return () => { controller.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange',cancel); connection?.removeEventListener?.('change',cancel); };
   },[warm,next.url]);
-  if (cancelled || suspended || (!ended && (!nearEpisodeEnd(time,duration) || paused))) return null;
+  if (cancelled || suspended || (!ended && ((!trailer && !nearEpisodeEnd(time,duration)) || paused))) return null;
   const preview = detail && detail.path === path ? detail.data : null;
   const fallback = path ? '/api/episode-art/'+path : null;
   const art = preview?.image || fallback;
@@ -93,7 +137,7 @@ export function NextEpisode({mediaRef,itemId,next,time,duration,paused,suspended
         {preview?.summary && <p dir="auto">{preview.summary}</p>}
       </div>
     </div>
-    <button type="button" className={styles.play} data-play-next onClick={() => { fired.current=true; callback.current(); }}><Play size={16} fill="currentColor"/>{fa?'پخش بعدی':'Play next'}</button>
+    <button type="button" className={styles.play} data-play-next onClick={() => { fired.current=true; callback.current(); }}><Play size={16} fill="currentColor"/>{trailer && !ended ? fa?'رد کردن و پخش بعدی':'Skip preview & play next':fa?'پخش بعدی':'Play next'}</button>
     <label><input type="checkbox" checked={enabled} onChange={e => { setEnabled(e.target.checked); setSeconds(5); try { localStorage.setItem(preference,e.target.checked?'on':'off'); } catch {} }}/>{fa?'پخش خودکار':'Autoplay'}</label>
   </aside>;
 }

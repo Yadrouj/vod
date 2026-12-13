@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
+import { AccessNotice } from "@/components/access-notice";
+import { ACCESS_NOTICE_COOKIE, offerAccessNotice, temporaryAccessEnabled } from "@/lib/temporary-access";
+import { APP_WEB_ORIGIN } from "@/lib/app-origin";
 import { AiSearchPanel } from "@/components/ai-search-panel";
 import { CountryDiscovery } from "@/components/country-discovery";
 import { FilmLandingHero } from "@/components/cinema-landing-hero";
@@ -58,7 +62,10 @@ export const metadata: Metadata = titleMetadata({
 
 export default async function HomePage() {
   const locale = await getLocale();
+  const request = await headers();
+  const showNotice = temporaryAccessEnabled() && !request.has('rsc') && offerAccessNotice(Object.fromEntries(request));
   return <main className={`shell film-spotify-page ${landingStyles.landing}`} data-media-theme="cinema">
+    {showNotice && <AccessNotice locale={locale} origin={APP_WEB_ORIGIN} cookieName={ACCESS_NOTICE_COOKIE} />}
     <LandingEntry locale={locale}/>
     <Suspense fallback={<div className={landingStyles.placeholder} aria-busy="true" aria-label={locale === "fa" ? "در حال دریافت پیشنهادها" : "Loading recommendations"}/> }><HomeShelves locale={locale}/></Suspense>
   </main>;

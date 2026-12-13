@@ -1,0 +1,23 @@
+header a.link {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 12px !important;
+  background: #ebcf88;
+  color: #141309;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-decoration: none;
+}
+:global(.music-landing-topbar) a.link { background: #b6e8c5; }
+header a.link:hover { filter: brightness(1.09); }
+header a.link:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+@media (max-width: 760px) {
+  header a.link { font-size: 12px; padding-inline: 8px; gap: 4px; }
+}

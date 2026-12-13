@@ -6,7 +6,7 @@ import { loadMusicArtistIndex } from "@/lib/music";
 import { titleMetadata } from "@/lib/seo";
 import styles from "@/components/artist-design.module.css";
 import {loadCreatorProfiles,singerAsArtist} from '@/lib/creator-profiles';
-import {identityKey} from '@/lib/creator-identities.mjs';
+import { matchingMusicArtists } from '@/lib/music-search-ranking';
 
 export const revalidate = 300;
 
@@ -26,7 +26,7 @@ export default async function MusicArtistsPage({ searchParams }: Props) {
   const requestedPage = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage) || 1) : 1;
   const curatedSlugs=new Set(creators.singers.flatMap(profile=>[profile.slug,...profile.artistSlugs]));
   const directory=[...creators.singers.map(profile=>({...singerAsArtist(profile,[]),trackCount:profile.archiveTrackCount})),...index.artists.filter(artist=>!curatedSlugs.has(artist.slug))];
-  const artists = directory.filter((artist) => !query || identityKey(`${artist.name} ${artist.aliases?.join(" ") ?? ""}`).includes(identityKey(query)));
+  const artists = query ? matchingMusicArtists(directory, query) : directory;
   const perPage = 60;
   const pages = Math.max(1, Math.ceil(artists.length / perPage));
   const page = Math.min(requestedPage, pages);

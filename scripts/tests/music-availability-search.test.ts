@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { suggestMusicAsync } from "../../lib/music-search-worker";
 import { musicSuggestionReader, projectMusic } from "../../lib/music-suggest";
-import { searchMusic } from "../../lib/music";
+import { findMusicArtist, musicForArtistIndex, searchMusic } from "../../lib/music";
+import { groupArtistProfiles, groupMusicCatalog } from "../../lib/music-artist-groups";
+import { gains, mixTracks } from "../../lib/music-automix";
 import type { MusicArtist, MusicIndex, MusicTrack } from "../../lib/music-types";
 import { hasPlayablePlaylistSource, loadMoodPlaylists, resolveMoodPlaylistTracks } from "../../lib/mood-playlists";
 
@@ -29,6 +31,47 @@ test("music suggestions resolve Persian and English tracks, artist aliases and a
   assert.equal(album && "href" in album ? album.href : null, "/music?album=album%2F1");
 });
 
+test('artist merges preserve old slugs, separate collaborators, and keep real songs ahead of unrelated albums',()=>{
+  const first = {...singer,name:'حبیب',slug:'حبیب',aliases:[],trackIds:['one','both']};
+  const second = {...first,slug:'habib',aliases:['حبیب','راغب'],trackIds:['two','both']};
+  const other = {...first,name:'راغب',slug:'ragheb',aliases:['راغب','حبیب'],trackIds:['other','both']};
+  const make=(id:string,artist:MusicArtist,plays:number):MusicTrack=>({...song,id,artist,artists:[artist],playCount:plays});
+  const raw = {
+    version:1 as const, source:'multi-source' as const, scope:'artist' as const,updatedAt:'',
+    artists:[first,second,other],categories:[],scanned:{musicPages:0,videoPages:0,full:false},
+    artistTrackIds:{حبیب:first.trackIds,habib:second.trackIds,ragheb:other.trackIds},
+    tracks:[make('one',first,1),make('two',second,5),{...make('both',first,50),artists:[first,second,other]},
+      {...make('other',other,99),album:{...song.album!,title:'Habibi Funk'}}],
+  };
+  const catalog=groupMusicCatalog(raw);
+  assert.equal(catalog.artists.length,2);
+  assert.equal(findMusicArtist(catalog,'habib'),findMusicArtist(catalog,'حبیب'));
+  assert.equal(findMusicArtist(catalog,'راغب')?.slug,'ragheb');
+  assert.deepEqual(musicForArtistIndex(catalog,'habib').map(t=>t.id),['two','one','both']);
+  assert.deepEqual(catalog.tracks[2].artists.map(a=>a.slug),['حبیب','ragheb']);
+  const find=musicSuggestionReader(projectMusic(raw,'pre-merge'));
+  for(const name of ['habib','حبيب','حبیب محبیان']){
+    assert.equal(find(name,5,true).artists[0].title,'حبیب');
+    assert.notEqual(find(name,5,false).items[0].type,'Album');
+    assert.equal(searchMusic(catalog,name)[0].id,'both');
+  }
+  assert.equal(find('راغب',5,true).artists[0].title,'راغب');
+});
+
+test('a shared display name without a matching canonical slug does not collapse distinct artist IDs',()=>{
+  const a={...singer,name:'رضایا',slug:'rezaya',aliases:['رضایا']};
+  assert.equal(groupArtistProfiles([a,{...a,slug:'another-rezaya'}]).profiles.length,2);
+});
+
+test('mix uses selection order and equal-power fades within volume limits',()=>{
+  assert.deepEqual(mixTracks([song,{...song,id:'two'}],{ids:['two','missing','song','two'],seconds:6}).map(t=>t.id),['two','song']);
+  for(const position of [-1,0,.2,.5,.9,1,2]){
+    const [a,b]=gains(position,.65);
+    assert.ok(Math.abs(Math.hypot(a,b)-.65)<1e-8);
+    assert.ok(a>=0&&b>=0&&a<=.65&&b<=.65);
+  }
+});
+
 test("the actual worker can search the packaged catalog", { timeout: 20_000 }, async () => {
   for (const q of ["ABBA", "محسن یگانه"]) {
     const result = await suggestMusicAsync(q, 8, true);
@@ -38,6 +81,12 @@ test("the actual worker can search the packaged catalog", { timeout: 20_000 }, a
       assert.equal(result.artists[0].href, "/music/artists/abba");
       assert.ok(result.items.every(item => !/sabbath/i.test(item.title)));
     }
+  }
+  for (const q of ["habib", "حبیب"]) {
+    const result = await suggestMusicAsync(q,8,true);
+    assert.equal(result.artists[0].title,"حبیب");
+    assert.equal(result.artists.filter(a=>a.title==="حبیب").length,1);
+    assert.ok(result.items.every(t=>t.artists.includes('حبیب')));
   }
 });
 

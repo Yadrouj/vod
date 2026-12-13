@@ -13,3 +13,4 @@
 /* On phones the transport is a separate row below the 16:9 picture. Anchor
    within the picture, not to the bottom of the combined frame and transport. */
 @media(max-width:760px) and (orientation:portrait){.card{top:clamp(6px,calc(56.25vw - 150px),58px);bottom:auto}}
+.skip{position:absolute;inset:auto 12px 30% auto;z-index:31;background:#151719e8;color:#fff;border:1px solid #ffffff50;border-radius:8px;min-height:44px;padding:0 16px;font:inherit;cursor:pointer}

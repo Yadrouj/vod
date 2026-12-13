@@ -1,7 +1,25 @@
-/* Keep the mobile DOM and its legacy layout intact. All chrome below is desktop-only.
-   Header-qualified selectors also win over legacy global chrome rules regardless
+/* Header-qualified selectors win over legacy global chrome rules regardless
    of CSS chunk order. !important is limited to properties already forced globally. */
 .searchKey { display: none; }
+@media (max-width: 760px) {
+  header.header:global(.gradient-menu) {
+    grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+  }
+}
+@media (max-width: 390px) {
+  header.header:global(.gradient-menu) {
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  }
+}
+@media (max-width: 460px) {
+  header.header:global(.gradient-menu) > :global(.mega-button) {
+    width: 44px !important;
+    height: 44px;
+    padding: 0 !important;
+    font-size: 0 !important;
+    gap: 0;
+  }
+}
 @media (min-width: 761px) {
   .searchKey { display: inline-block; margin-inline-start: 5px; padding: 0 5px; border: 1px solid #ffffff40; border-radius: 4px; color: #ddd; font-size: 12px; }
   header.header:global(.gradient-menu) {
@@ -12,7 +30,7 @@
     inset: 0 0 auto !important;
     z-index: 12;
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto auto;
     align-items: center;
     gap: 10px;
     width: 100%;
@@ -281,7 +299,7 @@
 
 @media (min-width: 761px) and (max-width: 1439px) {
   header.header:global(.gradient-menu) {
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto;
     gap: 8px 10px;
     padding-block: max(12px, env(safe-area-inset-top)) 12px;
   }
@@ -300,17 +318,17 @@
 
   header.header:global(.gradient-menu) > :global(.language-toggle) {
     grid-row: 2;
-    grid-column: 4;
+    grid-column: 5;
   }
 
   header.header:global(.gradient-menu) .archive {
     grid-row: 2;
-    grid-column: 5;
+    grid-column: 6;
   }
 
   header.header:global(.gradient-menu) > nav:not(.navigation) {
     grid-row: 2;
-    grid-column: 6;
+    grid-column: 7;
   }
 }
 

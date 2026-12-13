@@ -1,7 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { combineMusicLibraries, HOSTED_MUSIC_FILE, loadHostedMusic } from "./hosted-music";
-import { compareMusicPopularityYear, matchingMusicArtists, musicTextMatches } from "./music-search-ranking";
+import { compareMusicPopularityYear, exactMusicArtist, matchingMusicArtists, musicTextMatches } from "./music-search-ranking";
 import { mergeMelodifyCatalog, withRecoveredMusicSources } from "./music-library-merge";
 import { searchText, TypoSearchIndex, type SearchMatches } from "./typo-search";
 import type { MusicArtist, MusicArtistIndex, MusicIndex, MusicLandingIndex, MusicTrack } from "@/lib/music-types";
@@ -11,6 +11,7 @@ import { MusicRelatedIndex } from './music-related-index';
 import { applyCurrentMusicReleases } from './current-music-release';
 import { applyMusicReleaseBundle } from './bundled-music-release';
 import { compareMusicFreshness } from './music-freshness.mjs';
+import { groupMusicCatalog } from './music-artist-groups';
 
 const DATA_FILE = path.join(process.cwd(), "public", "data", "music-index.json");
 const LANDING_DATA_FILE = path.join(process.cwd(), "public", "data", "music-landing.json");
@@ -50,7 +51,7 @@ export async function loadMusicIndex(): Promise<MusicIndex> {
         cache.value = Promise.all([
           readFile(DATA_FILE, "utf8").then((data) => JSON.parse(data) as MusicIndex),
           loadMelodifyCatalog(libraryInfo?.mtimeMs),
-        ]).then(([base, melodify]) => applyMusicReleaseBundle(mergeMelodifyCatalog(applyCurrentMusicReleases(base), melodify), susanRoshanRelease));
+        ]).then(([base, melodify]) => groupMusicCatalog(applyMusicReleaseBundle(mergeMelodifyCatalog(applyCurrentMusicReleases(base), melodify), susanRoshanRelease)));
       }
       return await cache.value;
     } catch {
@@ -98,7 +99,8 @@ export async function loadMusicArtistIndex(): Promise<MusicArtistIndex> {
 }
 
 export function findMusicArtist(index: MusicIndex, slug: string): MusicArtist | null {
-  const direct = index.artists.find((artist) => artist.slug === slug || artist.aliases?.includes(slug));
+  const direct = index.artists.find(artist => artist.slug === slug) ??
+    index.artists.find(artist => artist.aliases?.includes(slug));
   if (direct) return direct;
 
   const normalizedSlug = musicSlug(slug);
@@ -125,7 +127,18 @@ export function musicForArtist(index: MusicIndex, slug: string) {
         || normalizedTrack.artists.some((item) => identity.has(musicSlug(item.slug)) || item.aliases?.some((alias) => identity.has(musicSlug(alias))));
     })
     .map(normalizeMusicTrack);
-  return diversifyMusicTracks(tracks);
+  return rankArtistTracks(tracks);
+}
+
+/** A singer page is a discography, not a discovery shelf. Avoid shuffling
+ * the same singer's work according to the number of different cover images. */
+export function rankArtistTracks(tracks: MusicTrack[]) {
+  const rows = [...new Map(tracks.map(track => [track.id,track])).values()].map(normalizeMusicTrack);
+  const playable = (track:MusicTrack) => Number(track.sources.some(s=>s.url && s.playback!==false && s.available!==false));
+  return rows.sort((a,b) => playable(b) - playable(a)
+    || Number(a.artists.length>1) - Number(b.artists.length>1)
+    || compareMusicPopularityYear(a,b)
+    || (a.persianTitle || a.title).localeCompare(b.persianTitle || b.title,'fa'));
 }
 
 export function musicForArtistIndex(index: MusicArtistIndex, slug: string) {
@@ -143,13 +156,13 @@ export function musicForArtistIndex(index: MusicArtistIndex, slug: string) {
     seen.add(track.id);
     tracks.push(track);
   }
-  return diversifyMusicTracks(tracks);
+  return rankArtistTracks(tracks);
 }
 
 type MusicSearchDocument = { track: MusicTrack; text: string; title: string; artists: string };
 const musicDocuments = new WeakMap<MusicIndex, { documents: MusicSearchDocument[]; matcher?: TypoSearchIndex<MusicTrack> }>();
 /** Immutable catalog identity invalidates this index on a daily catalog refresh.
- * Normalize and sort once, not 27k tracks on every keystroke. Four relevance
+ * Normalize and sort once, not 27k tracks on every keystroke. Five relevance
  * buckets preserve the existing relevance > popularity > year ordering. */
 export function searchMusic(index: MusicIndex, query: string, kind = "all", category = "all") {
   return resolveMusicSearch(index, query, kind, category).items;
@@ -183,12 +196,14 @@ export function resolveMusicSearch(index: MusicIndex, query: string, kind = "all
     result = {corrections:search.corrections, matchedQuery:search.matchedQuery, mode:search.mode};
   }
   const needle = searchText(result.matchedQuery);
-  const buckets: MusicTrack[][] = [[], [], [], []];
+  const exactArtist = exactMusicArtist(index.artists, needle);
+  const buckets: MusicTrack[][] = [[], [], [], [], []];
   for (const document of docs) {
     const { track } = document;
     if (kind !== "all" && track.kind !== kind) continue;
     if (category && category !== "all" && ![track.category, ...(track.moods ?? [])].some((value) => value === category)) continue;
-    const rank = !needle || document.title === needle ? 0 : document.title.startsWith(needle) ? 1 : document.artists.startsWith(needle) ? 2 : 3;
+    const rank = !needle || (exactArtist && track.artists.some(a => a.slug === exactArtist.slug)) ? 0
+      : document.title === needle ? 1 : document.title.startsWith(needle) ? 2 : document.artists.startsWith(needle) ? 3 : 4;
     buckets[rank].push(track);
   }
   return { ...result, items: buckets.flat() };
@@ -397,7 +412,7 @@ async function loadCompactMusicIndex<T extends MusicLandingIndex | MusicArtistIn
         compactCache.value = Promise.all([
           readFile(file, "utf8").then((data) => JSON.parse(data) as T),
           loadMelodifyCatalog(libraryInfo?.mtimeMs),
-        ]).then(([base, melodify]) => applyMusicReleaseBundle(mergeMelodifyCatalog(applyCurrentMusicReleases(base), melodify), susanRoshanRelease));
+        ]).then(([base, melodify]) => groupMusicCatalog(applyMusicReleaseBundle(mergeMelodifyCatalog(applyCurrentMusicReleases(base), melodify), susanRoshanRelease)));
       }
       return await compactCache.value;
     } catch {

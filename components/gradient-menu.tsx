@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CategoryExplorer } from "./category-explorer";
 import { BrandLogo } from "@/components/brand-logo";
+import { AppsLink } from "@/components/apps-link";
 import { LanguageToggle } from "@/components/language-toggle";
 import { LandingActivity } from "@/components/landing-activity";
 import { LandingSearchLauncher } from "@/components/discovery-search";
@@ -62,6 +63,7 @@ export function GradientMenu({
         className={styles.search}
         text={<><span className={`sr-only ${styles.searchLabel}`}>{locale === "fa" ? "جستجو" : "Search"}</span><kbd aria-hidden="true" className={styles.searchKey}>/</kbd></>}
       />
+      <AppsLink locale={locale} />
       <LanguageToggle locale={locale} />
       <Link className={`hover-button ${styles.archive}`} href="/browse" aria-current={isCurrent("/browse") ? "page" : undefined}>
         <span>{t.nav.browse}</span>
