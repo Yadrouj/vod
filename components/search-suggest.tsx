@@ -81,6 +81,20 @@ export function SearchSuggest({
   const exactArtist=visibleItems.find(item=>item.type==='artist' && item.exactMatch);
   const onlyMusicMatches = includeMusic && visibleItems.length > 0 && visibleItems.every(item => item.type === "artist" || item.type === "Album" || item.type === "Track" || item.type === "Music video");
   const [portalPosition, setPortalPosition] = useState<CSSProperties | null>(null);
+  useLayoutEffect(()=>{
+    // The SSR input is already usable while its JS downloads. React preserves
+    // its dirty DOM value on hydration, but a later controlled render would
+    // replace it with defaultValue unless we adopt that first, unhandled input.
+    const value=inputRef.current?.value;
+    let mounted=true;
+    if(value!==undefined && value!==defaultValue) queueMicrotask(()=>{
+      if(!mounted)return;
+      const searchable=value.trim().length>=2;
+      setQuery(value);setOpen(searchable);setLoading(searchable);
+      onQueryChange?.(value);
+    });
+    return()=>{mounted=false;};
+  },[defaultValue,onQueryChange]);
   useEffect(() => {
     const form = inputRef.current?.form;
     const submitted = () => rememberSearch(inputRef.current?.value || '');

@@ -73,6 +73,16 @@ test('curated lookups include both canonical names even when aliases omit them',
     assert.equal(findSingerProfile({singers} as unknown as CreatorProfiles,name)?.slug,'googoosh');
 });
 
+test('normalization never overrides the exact ID of a different accented or numeric performer',()=>{
+  const accented=artist('rāvi','Rāvi'),plain=artist('ravi','راوی');
+  const catalog=groupMusicCatalog(index([accented,plain],[song('accented-song',[accented]),song('plain-song',[plain])]));
+  const find=musicSuggestionReader(projectMusic(catalog,'accent-fixture'));
+  for(const [query,id] of [['rāvi','accented-song'],['ravi','plain-song']]){
+    assert.equal(find(query,8,false).items[0].imdbCode,id);
+    assert.equal(searchMusic(catalog,query)[0].id,id);
+  }
+});
+
 test('the All search puts an exact singer before coincidental film matches without reordering cinema',()=>{
   const film=(id:string):SearchSuggestion=>({imdbCode:id,title:id,type:'movie',year:2026,posterUrl:null,imdbRating:8});
   const singer={...film('artist:حبیب'),type:'artist',title:'حبیب',exactMatch:true,href:'/music/artists/%D8%AD%D8%A8%DB%8C%D8%A8'};

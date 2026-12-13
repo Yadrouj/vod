@@ -52,3 +52,28 @@ test('Persian/English artist searches resolve the same profile on mobile, deskto
     await page.close();
   }
 });
+
+test('typing in the server-rendered music field survives delayed client hydration',
+  {skip:!origin||!process.env.PLAYWRIGHT_MODULE,timeout:120000},async t=>{
+  const {chromium}=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
+  const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'msedge'});
+  t.after(()=>browser.close());
+  for(const width of [390,1280]){
+  const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'});
+  let ready=false,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  t.after(()=>release());
+  await page.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.origin!==origin||['image','media'].includes(req.resourceType()))return route.abort();
+    if(req.resourceType()==='script'&&!ready)await gate;
+    return route.continue();
+  });
+  await page.goto(origin+'/music',{waitUntil:'commit',timeout:60000});
+  await page.locator('input[role=combobox]').first().fill('حبیب');
+  ready=true;release();
+  await page.waitForFunction(()=>document.querySelector('.suggest-item[role=option]')?.getAttribute('href')==='/music/artists/%D8%AD%D8%A8%DB%8C%D8%A8',null,{timeout:40000});
+  assert.equal(await page.locator('input[role=combobox]:visible').last().inputValue(),'حبیب');
+  await page.close();
+  }
+});
