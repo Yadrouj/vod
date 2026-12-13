@@ -1,18 +1,18 @@
-import path from 'node:path';
-import { readFileSnapshot, type FileSnapshot } from './file-snapshot';
 import { matchingArtistSlugs, identityKey, findRecordingMatch } from './creator-identities.mjs';
 import { rankArtistTracks } from './music';
 import type { CreatorProfiles, SingerProfile } from './creator-profile-types';
 import type { MusicArtist, MusicArtistIndex, MusicTrack } from './music-types';
 
-const file = path.resolve(process.env.VOD_DATA_DIR || path.join(process.cwd(), 'public/data'), 'creator-profiles.json');
-const snapshot: FileSnapshot<CreatorProfiles> = {};
-const empty: CreatorProfiles = { version: 1, researchedAt: '', peopleUpdatedAt: '', musicUpdatedAt: '', selection: '', directors: [], singers: [] };
-export function loadCreatorProfiles(): Promise<CreatorProfiles> { return readFileSnapshot(file, snapshot).catch(() => empty); }
+export { loadCreatorProfiles } from './creator-profile-store';
 
 export function findSingerProfile(data: CreatorProfiles, slug: string) {
   const key = identityKey(slug);
-  return data.singers.find(profile => [profile.slug, ...profile.artistSlugs, ...profile.aliases].some(name => identityKey(name) === key)) || null;
+  const direct=data.singers.find(profile=>identityKey(profile.slug)===key);
+  if (direct) return direct;
+  const names=data.singers.filter(profile=>[profile.name,profile.nameFa].some(name=>identityKey(name)===key));
+  if (names.length===1) return names[0];
+  const aliases=data.singers.filter(profile=>[...profile.artistSlugs,...profile.aliases].some(name=>identityKey(name)===key));
+  return aliases.length===1 ? aliases[0] : null;
 }
 
 const trackMaps = new WeakMap<MusicArtistIndex, Map<string, MusicTrack>>();

@@ -15,23 +15,8 @@ import surface from './discovery-search.module.css';
 import {ResponsiveDialog} from './responsive-dialog';
 import {SearchStart} from './search-start';
 import {SearchHistory, rememberSearch} from './search-history';
+import { mergeDiscoverySuggestions, type SearchSuggestion as Suggestion, type SuggestResponse } from '@/lib/discovery-search-results';
 
-type Suggestion = {
-  href?: string;
-  trackCount?: number;
-  title: string;
-  persianTitle?: string | null;
-  imdbCode: string;
-  year: number | null;
-  type: string;
-  posterUrl: string | null;
-  imdbRating: number | null;
-  artists?: string[];
-  updatedAt?: string | null;
-  isFresh?: boolean;
-};
-
-type SuggestResponse = { items?: Suggestion[]; artists?: Suggestion[]; corrections?: string[]; matchedQuery?: string };
 const recentSuggestions = new Map<string,{data:SuggestResponse;expires:number}>();
 
 export function SearchSuggest({
@@ -49,6 +34,7 @@ export function SearchSuggest({
   includeMusic = false,
   onQueryChange,
   onNavigate,
+  onExactArtist,
   filters,
 }: {
   name?: string;
@@ -65,6 +51,7 @@ export function SearchSuggest({
   includeMusic?: boolean;
   onQueryChange?: (query: string) => void;
   onNavigate?: () => void;
+  onExactArtist?: (href:string|null) => void;
   filters?: ReactNode;
 }) {
   const [query, setQuery] = useState(defaultValue);
@@ -91,6 +78,7 @@ export function SearchSuggest({
   const menuOpen = open && searchable;
   const anchored=portal&&!mobileExpanded;
   const visibleItems = items.slice(0, maxItems);
+  const exactArtist=visibleItems.find(item=>item.type==='artist' && item.exactMatch);
   const onlyMusicMatches = includeMusic && visibleItems.length > 0 && visibleItems.every(item => item.type === "artist" || item.type === "Album" || item.type === "Track" || item.type === "Music video");
   const [portalPosition, setPortalPosition] = useState<CSSProperties | null>(null);
   useEffect(() => {
@@ -138,6 +126,7 @@ export function SearchSuggest({
       if(controller.signal.aborted) return;
       setFailure(""); setCorrections(data.corrections ?? []); setMatchedQuery(data.matchedQuery ?? "");
       setItems([...(data.artists ?? []), ...(data.items ?? [])]);
+      onExactArtist?.(data.artists?.find(a=>a.exactMatch)?.href ?? null);
       if(reset) setActiveIndex(-1);
       setLoading(pending && !data.items?.length && !data.artists?.length);
     }
@@ -160,6 +149,7 @@ export function SearchSuggest({
         params.set("sort", "title-imdb-year-v2");
       }
       if (endpoint.split("?")[0] === "/api/music/search") params.set("includeArtists", "1");
+      if (endpoint.split("?")[0] === "/api/music/search") params.set("identities", "credits-v3");
       const request = (url: string) => fetch(url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]) }).then(res => {
           if (!res.ok) throw new Error(`Suggest ${res.status}`);
           return res.json() as Promise<SuggestResponse>;
@@ -179,16 +169,13 @@ export function SearchSuggest({
         let cinema: SuggestResponse | null = null, music: SuggestResponse | null = null, settled = 0;
         const publish = (resetSelection = true) => {
           if (!cinema && !music) return;
-          const merged = { ...cinema, matchedQuery: cinema?.matchedQuery || music?.matchedQuery,
-            items: [...(cinema?.items ?? []).slice(0, 10), ...(music?.artists ?? []).slice(0, 1), ...(music?.items ?? []).slice(0, 4)],
-            corrections: [...new Set([...(cinema?.corrections ?? []), ...(music?.corrections ?? [])])].slice(0, 5),
-          };
+          const merged = mergeDiscoverySuggestions(cinema,music);
           display(merged, settled < 2, resetSelection);
           if(cinema && music && !controller.signal.aborted) remember(merged);
         };
         // Film results never wait for a slower, optional music lookup.
         const cinemaRequest = mainRequest.then(data => { cinema = data; settled++; publish(); }, error => { settled++; publish(); throw error; });
-        const musicRequest = request(`/api/music/search?q=${encodeURIComponent(query.trim())}&limit=6&includeArtists=1&suggest=spelling-v4`)
+        const musicRequest = request(`/api/music/search?q=${encodeURIComponent(query.trim())}&limit=6&includeArtists=1&identities=credits-v3`)
           .then(data => { music = data; settled++; publish(!cinema); }, error => { settled++; publish(false); throw error; });
         void Promise.allSettled([cinemaRequest, musicRequest]).then(results => {
           if (results[0].status === "rejected" && results[1].status === "rejected") fail(results[0].reason);
@@ -202,7 +189,7 @@ export function SearchSuggest({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [cinemaSearch, endpoint, effectiveKind, includeMusic, locale, maxItems, query, menuOpen]);
+  }, [cinemaSearch, endpoint, effectiveKind, includeMusic, locale, maxItems, query, menuOpen, onExactArtist]);
 
   useEffect(() => {
     if (activeIndex >= 0 && keyboardSelection.current) document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
@@ -318,6 +305,7 @@ export function SearchSuggest({
   }
 
   function clearSearch() {
+    onExactArtist?.(null);
     setQuery("");
     onQueryChange?.("");
     setCorrections([]); setMatchedQuery("");
@@ -329,6 +317,7 @@ export function SearchSuggest({
   }
 
   function updateQuery(value: string) {
+    onExactArtist?.(null);
     onQueryChange?.(value);
     const canSearch = value.trim().length >= 2;
     setQuery(value); setLoading(canSearch); setOpen(canSearch); setActiveIndex(-1); setFailure("");
@@ -352,10 +341,11 @@ export function SearchSuggest({
       event.preventDefault();
       keyboardSelection.current = true;
       setActiveIndex((current) => (current <= 0 ? visibleItems.length - 1 : current - 1));
-    } else if (event.key === "Enter" && activeIndex >= 0) {
+    } else if (event.key === "Enter" && (activeIndex >= 0 || includeMusic && exactArtist)) {
       event.preventDefault();
-      recordSelection(visibleItems[activeIndex]);
-      router.push(suggestionHref(visibleItems[activeIndex]));
+      const selection=activeIndex>=0 ? visibleItems[activeIndex] : exactArtist!;
+      recordSelection(selection);
+      router.push(suggestionHref(selection));
       onNavigate?.();
       closeSearch();
     }
@@ -434,8 +424,8 @@ export function SearchSuggest({
       </div>
 
       {visibleItems.length > 0 && (
-        <Link prefetch={false} className="suggest-view-all" href={onlyMusicMatches ? `/music?q=${encodeURIComponent(query.trim())}` : `${viewAllHref(query.trim())}${cinemaSearch && effectiveKind !== "all" ? `&type=${effectiveKind}` : ""}`} onClick={() => { rememberSearch(query); closeSearch(); onNavigate?.(); }}>
-          <span>{onlyMusicMatches ? (locale === "fa" ? "همهٔ نتایج موسیقی" : "All music results") : copy.viewAll}</span>
+        <Link prefetch={false} className="suggest-view-all" href={exactArtist?.href || (onlyMusicMatches ? `/music?q=${encodeURIComponent(query.trim())}` : `${viewAllHref(query.trim())}${cinemaSearch && effectiveKind !== "all" ? `&type=${effectiveKind}` : ""}`)} onClick={() => { rememberSearch(query); closeSearch(); onNavigate?.(); }}>
+          <span>{exactArtist ? (locale==='fa'?'همهٔ آثار این خواننده':'All tracks by this artist') : onlyMusicMatches ? (locale === "fa" ? "همهٔ نتایج موسیقی" : "All music results") : copy.viewAll}</span>
           <ArrowUpRight size={17} aria-hidden="true" />
         </Link>
       )}

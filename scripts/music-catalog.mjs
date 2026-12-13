@@ -86,11 +86,57 @@ export function canonicalizeTrackArtists(track, fallbackUrl = "") {
 
   let artists;
   if (credits.length) {
+    const creditSlugs = credits.map(slugify);
+    const primaryKeys = new Map(raw.map(artist => [artist, [artist.slug, slugify(artist.name)]]));
+    const aliasKeys = new Map(raw.map(artist => [artist, artist.aliases.map(slugify)]));
+    // A name/slug is stronger evidence than an imported alias. Tied claims
+    // stay unresolved rather than selecting whichever tag appeared first.
+    const uniqueMatch = matches => {
+      const best = Math.max(0, ...matches.map(match => match.score));
+      const winners = matches.filter(match => match.score === best && best > 0);
+      return winners.length === 1 ? winners[0].artist : undefined;
+    };
+    const belongsToOtherCredit = (artist, slug) => primaryKeys.get(artist)
+      .some(key => key !== slug && creditSlugs.includes(key));
+    const uncontestedMatch = (matches, allMatches, index) => uniqueMatch(matches.filter(match => !allMatches.some((other, otherIndex) =>
+      otherIndex !== index && other.some(candidate => candidate.artist === match.artist && candidate.score >= match.score))));
+    const latinEvidence = creditSlugs.map(slug => latin.map(artist => ({ artist,
+        score: belongsToOtherCredit(artist, slug) ? 0
+          : primaryKeys.get(artist).includes(slug) ? 3 : aliasKeys.get(artist).includes(slug) ? 2 : 0,
+    })));
+    const evidence = creditSlugs.map((slug, index) => {
+      const latinMatch = uncontestedMatch(latinEvidence[index], latinEvidence, index);
+      // Imported aliases can contain a different performer's tags. Such a
+      // conflicted Latin record cannot establish a Persian translation alone.
+      const conflictingAliases = latinMatch && latin.some(artist => artist !== latinMatch
+        && primaryKeys.get(artist).some(key => aliasKeys.get(latinMatch).includes(key)));
+      const matches = persian.map(artist => ({ artist,
+        score: belongsToOtherCredit(artist, slug) ? 0
+          : primaryKeys.get(artist).includes(slug) ? 3
+          : aliasKeys.get(artist).includes(slug) ? 2
+          : latinMatch && !conflictingAliases && primaryKeys.get(artist).some(key => aliasKeys.get(latinMatch).includes(key)) ? 1 : 0,
+      }));
+      return { latinMatch, matches };
+    });
+    const resolved = evidence.map(({ latinMatch, matches }, index) => {
+      // Do not reuse a Persian tag claimed equally or more strongly by a
+      // different release credit. Shared incidental aliases are not a bridge.
+      let persianMatch = uncontestedMatch(matches, evidence.map(other => other.matches), index);
+      // Preserve the unambiguous single-singer translation fallback, but not
+      // when Latin tags contradict it or a remixer is the only English credit.
+      if (!persianMatch && credits.length === 1 && persian.length === 1 && latin.every(artist => artist === latinMatch)
+        && !/^dj(?:\b|[._-])/i.test(credits[0])) persianMatch = persian[0];
+      return { latinMatch, persianMatch };
+    });
     artists = credits.map((credit, index) => {
-      const slug = slugify(credit);
-      const latinMatch = latin.find((artist) => artist.slug === slug || normalizeComparable(artist.name) === normalizeComparable(credit));
-      const persianMatch = persian[index] ?? persian.find((artist) => artist.aliases?.some((alias) => slugify(alias) === slug));
+      const slug = creditSlugs[index];
+      const { latinMatch, persianMatch } = resolved[index];
       const preferred = persianMatch ?? latinMatch;
+      const matched = new Set([persianMatch, latinMatch].filter(Boolean));
+      const otherKeys = new Set([
+        ...creditSlugs.filter(key => key !== slug),
+        ...raw.filter(artist => !matched.has(artist)).flatMap(artist => primaryKeys.get(artist)),
+      ]);
       return {
         slug,
         name: preferred?.name ?? credit,
@@ -100,7 +146,9 @@ export function canonicalizeTrackArtists(track, fallbackUrl = "") {
           ...(latinMatch?.aliases ?? []),
           preferred?.slug,
           latinMatch?.slug,
-        ].filter(Boolean), (alias) => slugify(alias)).filter((alias) => slugify(alias) !== slug),
+        ].filter(Boolean), (alias) => slugify(alias)).filter(alias => slugify(alias) !== slug
+          && !otherKeys.has(slugify(alias))
+          && !splitCredits(alias).some(part => otherKeys.has(slugify(part)))),
       };
     });
   } else {

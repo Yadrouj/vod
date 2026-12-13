@@ -14,6 +14,15 @@ type OverlayIndex = MusicIndex & Partial<Pick<MusicArtistIndex, "artistTrackIds"
 };
 type Release = { before?: MusicTrack; track: MusicTrack; isNew: boolean };
 const cache = new WeakMap<MusicIndex, WeakMap<MusicReleaseBundle, MusicIndex>>();
+const applied = new WeakMap<MusicIndex, Set<MusicReleaseBundle>>();
+
+/** Normalizing artist identities changes the snapshot object, not which
+ * source overlays it already contains. Keep repeat overlays idempotent. */
+export function inheritAppliedMusicReleases<T extends MusicIndex>(base:MusicIndex,projection:T):T {
+  const releases=applied.get(base);
+  if (releases) applied.set(projection,new Set(releases));
+  return projection;
+}
 const checkedTime = (value?: string | null) => value ? Date.parse(value) : NaN;
 const tags = (track: MusicTrack) => new Set([track.category, ...(track.moods ?? [])].filter(Boolean));
 const ids = (track: MusicTrack) => [track.id, ...(track.idAliases ?? [])];
@@ -26,9 +35,11 @@ const mediaKey = (track: MusicTrack, url: string) => `${track.kind}\0${url}`;
  * identity caches assume immutable snapshots, like the catalog loaders do.
  */
 export function applyMusicReleaseBundle<T extends MusicIndex>(base: T, bundle: MusicReleaseBundle): T {
+  if (applied.get(base)?.has(bundle)) return base;
   const hit = cache.get(base)?.get(bundle);
   if (hit) return hit as T;
   const remember = (result: T) => {
+    applied.set(result,new Set([...(applied.get(base)??[]),bundle]));
     for (const snapshot of [base, result]) {
       let entries = cache.get(snapshot);
       if (!entries) cache.set(snapshot, entries = new WeakMap());

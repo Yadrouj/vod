@@ -6,6 +6,12 @@
 .panel,.actions{width:100%;font-size:14px;color:#edfff3}
 .length,.count{justify-content:space-between;flex-wrap:wrap}
 .length strong{margin-inline-end:auto}
+.length+.length,.timer+.length{margin-block-start:12px}
+.timer{display:grid;gap:6px;margin-block:10px}
+.timer label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.timer input{width:90px;min-height:44px;border:1px solid #ffffff30;border-radius:10px;background:#ffffff0a;color:inherit;font:inherit;text-align:center;direction:ltr}
+.timer input[aria-invalid=true]{border-color:#fca5a5}
+.timer small{color:#b5c3ba;font-size:12px}
 .length button,.actions button{border:1px solid #ffffff28;border-radius:12px!important;padding:4px 10px}
 .count{margin-block:10px;font-size:13px;color:#b5c3ba}
 .count button,.track svg{color:#aceac3}

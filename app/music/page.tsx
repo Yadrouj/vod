@@ -17,7 +17,7 @@ import { artistTrackCount, loadMusicIndex, loadMusicLandingIndex, normalizeMusic
 import { getLocale } from "@/lib/server-locale";
 import { titleMetadata } from "@/lib/seo";
 import { LandingPulse } from "@/components/landing-pulse";
-import { matchingMusicArtists } from "@/lib/music-search-ranking";
+import { exactMusicArtist, matchingMusicArtists } from "@/lib/music-search-ranking";
 import styles from "@/components/music-refresh.module.css";
 import { MoodCollectionsPreview } from "@/components/mood-collections-preview";
 import { loadMoodPlaylists } from "@/lib/mood-playlists";
@@ -204,7 +204,8 @@ async function FilteredMusic({params}: {params: MusicParams}) {
     return `/music?${search}`;
   };
   const tracks = allMatches.slice((page - 1) * 80, page * 80);
-  const matchingArtists = q ? matchingMusicArtists(index.artists,q).slice(0,12) : [];
+  const exactArtist=q ? exactMusicArtist(index.artists,q) : undefined;
+  const matchingArtists = exactArtist ? [exactArtist] : q ? matchingMusicArtists(index.artists,q).slice(0,12) : [];
   return <>
     <details className={styles.filterPanel}><summary>تغییر دسته‌بندی</summary>
       <MusicCategoryNav categories={index.categories} categoryCounts={index.categoryCounts} libraryCategoryCounts={index.libraryCategoryCounts} activeCategory={category} libraryOnly={libraryOnly}/>

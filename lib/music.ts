@@ -12,6 +12,9 @@ import { applyCurrentMusicReleases } from './current-music-release';
 import { applyMusicReleaseBundle } from './bundled-music-release';
 import { compareMusicFreshness } from './music-freshness.mjs';
 import { groupMusicCatalog } from './music-artist-groups';
+import { loadCreatorProfiles } from './creator-profile-store';
+import { resolveArtistIdentity } from './music-artist-identity';
+import { normalizeMusicCredits } from './music-track-artists';
 
 const DATA_FILE = path.join(process.cwd(), "public", "data", "music-index.json");
 const LANDING_DATA_FILE = path.join(process.cwd(), "public", "data", "music-landing.json");
@@ -44,14 +47,15 @@ export async function loadMusicIndex(): Promise<MusicIndex> {
   if (cache.refreshing) return cache.value ?? cache.refreshing;
   cache.refreshing = (async () => {
     try {
-      const [info, libraryInfo] = await Promise.all([stat(DATA_FILE), musicLibraryStamp()]);
-      if (!cache.value || cache.mtimeMs !== info.mtimeMs || cache.libraryMtimeMs !== libraryInfo?.mtimeMs) {
+      const [info, libraryInfo, creators] = await Promise.all([stat(DATA_FILE), musicLibraryStamp(), loadCreatorProfiles()]);
+      if (!cache.value || cache.mtimeMs !== info.mtimeMs || cache.libraryMtimeMs !== libraryInfo?.mtimeMs || cache.identities !== creators) {
         cache.mtimeMs = info.mtimeMs;
         cache.libraryMtimeMs = libraryInfo?.mtimeMs;
+        cache.identities = creators;
         cache.value = Promise.all([
           readFile(DATA_FILE, "utf8").then((data) => JSON.parse(data) as MusicIndex),
           loadMelodifyCatalog(libraryInfo?.mtimeMs),
-        ]).then(([base, melodify]) => groupMusicCatalog(applyMusicReleaseBundle(mergeMelodifyCatalog(applyCurrentMusicReleases(base), melodify), susanRoshanRelease)));
+        ]).then(([base, melodify]) => groupMusicCatalog(applyMusicReleaseBundle(mergeMelodifyCatalog(applyCurrentMusicReleases(base), melodify), susanRoshanRelease),creators.singers));
       }
       return await cache.value;
     } catch {
@@ -99,8 +103,7 @@ export async function loadMusicArtistIndex(): Promise<MusicArtistIndex> {
 }
 
 export function findMusicArtist(index: MusicIndex, slug: string): MusicArtist | null {
-  const direct = index.artists.find(artist => artist.slug === slug) ??
-    index.artists.find(artist => artist.aliases?.includes(slug));
+  const direct = resolveArtistIdentity(index.artists,slug);
   if (direct) return direct;
 
   const normalizedSlug = musicSlug(slug);
@@ -123,8 +126,8 @@ export function musicForArtist(index: MusicIndex, slug: string) {
   const tracks = index.tracks
     .filter((rawTrack) => {
       const normalizedTrack = normalizeMusicTrack(rawTrack);
-      return rawTrack.artists.some((item) => identity.has(musicSlug(item.slug)) || item.aliases?.some((alias) => identity.has(musicSlug(alias))))
-        || normalizedTrack.artists.some((item) => identity.has(musicSlug(item.slug)) || item.aliases?.some((alias) => identity.has(musicSlug(alias))));
+      return rawTrack.artists.some((item) => identity.has(musicSlug(item.slug)))
+        || normalizedTrack.artists.some((item) => identity.has(musicSlug(item.slug)));
     })
     .map(normalizeMusicTrack);
   return rankArtistTracks(tracks);
@@ -143,16 +146,14 @@ export function rankArtistTracks(tracks: MusicTrack[]) {
 
 export function musicForArtistIndex(index: MusicArtistIndex, slug: string) {
   const artist = findMusicArtist(index, slug);
-  const aliases = new Set([slug, artist?.slug, ...(artist?.aliases ?? [])]
-    .filter((value): value is string => Boolean(value))
-    .map(musicSlug));
-  const ids = [...aliases].flatMap((value) => index.artistTrackIds?.[value] ?? []);
+  if (!artist) return [];
+  const ids = index.artistTrackIds?.[artist.slug] ?? artist.trackIds;
   const byId = new Map(index.tracks.map((track) => [track.id, track]));
   const seen = new Set<string>();
   const tracks: MusicTrack[] = [];
   for (const id of ids) {
     const track = byId.get(id);
-    if (!track || seen.has(track.id)) continue;
+    if (!track || seen.has(track.id) || !track.artists.some(ref=>ref.slug===artist.slug)) continue;
     seen.add(track.id);
     tracks.push(track);
   }
@@ -196,12 +197,13 @@ export function resolveMusicSearch(index: MusicIndex, query: string, kind = "all
     result = {corrections:search.corrections, matchedQuery:search.matchedQuery, mode:search.mode};
   }
   const needle = searchText(result.matchedQuery);
-  const exactArtist = exactMusicArtist(index.artists, needle);
+  const exactArtist = exactMusicArtist(index.artists, raw) ?? exactMusicArtist(index.artists, needle);
   const buckets: MusicTrack[][] = [[], [], [], [], []];
   for (const document of docs) {
     const { track } = document;
     if (kind !== "all" && track.kind !== kind) continue;
     if (category && category !== "all" && ![track.category, ...(track.moods ?? [])].some((value) => value === category)) continue;
+    if (exactArtist && !track.artists.some(a=>a.slug===exactArtist.slug)) continue;
     const rank = !needle || (exactArtist && track.artists.some(a => a.slug === exactArtist.slug)) ? 0
       : document.title === needle ? 1 : document.title.startsWith(needle) ? 2 : document.artists.startsWith(needle) ? 3 : 4;
     buckets[rank].push(track);
@@ -240,31 +242,7 @@ export function relatedMusic(index: MusicIndex, track: MusicTrack, limit = 12) {
  * immediately useful without requiring a full re-scrape.
  */
 export function normalizeMusicTrack(track: MusicTrack): MusicTrack {
-  track = withRecoveredMusicSources(track);
-  const isVarious = track.artists.length === 1 && musicSlug(track.artists[0]?.slug || track.artists[0]?.name) === "various-artists";
-  const match = isVarious ? track.title.match(/^\s*(.+?)\s+---\s+(.+?)\s*$/u) : null;
-  if (!match) return track;
-
-  const names = match[1]
-    .split(/\s*;\s*|\s+&\s+|\s+\band\b\s+/iu)
-    .map((value) => value.trim())
-    .filter(Boolean);
-  if (!names.length) return track;
-
-  const artists = names.map((name) => ({
-    name,
-    slug: musicSlug(name),
-    sourceUrl: track.sourceUrl,
-    aliases: [],
-  }));
-  const title = match[2].trim();
-  return {
-    ...track,
-    title,
-    persianTitle: track.persianTitle === track.title ? title : track.persianTitle,
-    artist: artists[0],
-    artists,
-  };
+  return normalizeMusicCredits(withRecoveredMusicSources(track));
 }
 
 /**
@@ -392,6 +370,7 @@ function musicSlug(value: string) {
 }
 
 type FileCache<T> = {
+  identities?: unknown;
   checkedAt?: number;
   mtimeMs?: number;
   libraryMtimeMs?: number;
@@ -405,14 +384,15 @@ async function loadCompactMusicIndex<T extends MusicLandingIndex | MusicArtistIn
   if (compactCache.refreshing) return compactCache.value ?? compactCache.refreshing;
   compactCache.refreshing = (async () => {
     try {
-      const [info, libraryInfo] = await Promise.all([stat(file), musicLibraryStamp()]);
-      if (!compactCache.value || compactCache.mtimeMs !== info.mtimeMs || compactCache.libraryMtimeMs !== libraryInfo?.mtimeMs) {
+      const [info, libraryInfo, creators] = await Promise.all([stat(file), musicLibraryStamp(), loadCreatorProfiles()]);
+      if (!compactCache.value || compactCache.mtimeMs !== info.mtimeMs || compactCache.libraryMtimeMs !== libraryInfo?.mtimeMs || compactCache.identities !== creators) {
         compactCache.mtimeMs = info.mtimeMs;
         compactCache.libraryMtimeMs = libraryInfo?.mtimeMs;
+        compactCache.identities = creators;
         compactCache.value = Promise.all([
           readFile(file, "utf8").then((data) => JSON.parse(data) as T),
           loadMelodifyCatalog(libraryInfo?.mtimeMs),
-        ]).then(([base, melodify]) => groupMusicCatalog(applyMusicReleaseBundle(mergeMelodifyCatalog(applyCurrentMusicReleases(base), melodify), susanRoshanRelease)));
+        ]).then(([base, melodify]) => groupMusicCatalog(applyMusicReleaseBundle(mergeMelodifyCatalog(applyCurrentMusicReleases(base), melodify), susanRoshanRelease),creators.singers));
       }
       return await compactCache.value;
     } catch {

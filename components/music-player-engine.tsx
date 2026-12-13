@@ -19,7 +19,7 @@ import { uploadedMusicPath } from '@/lib/uploaded-music';
 import {attachMusicSession} from '@/lib/music-session-client';
 import {markMusicIntent} from '@/lib/music-session';
 import {recordMusicHistory} from '@/lib/music-history';
-import {crossfade, mixTracks, type Mix} from '@/lib/music-automix';
+import {crossfade, mixTiming, mixTracks, type Mix} from '@/lib/music-automix';
 import {AutoMix} from './music-automix';
 
 const PLAYBACK_KEY = "sarvnema-music-playback";
@@ -104,17 +104,45 @@ export function MusicPlayerEngine({
   const playbackUrl = source ? (useDirectSource ? source.url : musicPlaybackUrl(activeTrack.id, source.url)) : "";
   const mediaKey = `${playbackUrl}:${sourceRevision}`;
   const standby = useRef<HTMLAudioElement>(null);
+  const cancelFade = useRef<(()=>void)|null>(null);
+  const completeFade = useRef<((ended?:boolean)=>boolean)|null>(null);
+  const completedDeck = useRef<HTMLMediaElement|null>(null);
+  const promotedDeck = useRef<HTMLAudioElement|null>(null);
   const controls = useRef({volume,muted,rate,toneShift});
   useLayoutEffect(()=>{ controls.current = {volume,muted,rate,toneShift}; });
-  const mixNext = mix && !preview && !hasVideo && duration > 0 && duration-currentTime <= mix.seconds + 12
+  const mixStart = mix && mixTiming(duration,mix.seconds,mix.startAfter)?.start;
+  const mixNext = mix && !preview && !hasVideo && mixStart != null && currentTime >= mixStart - 12
     ? library[activeIndex+1] ?? (repeat==='all'?library[0]:undefined) : undefined;
   const mixUrl = mixNext && mixNext.id !== activeTrack.id ? mixSource(mixNext) : null;
   const fade = mix?.seconds;
-  useEffect(()=>{
+  const startAfter = mix?.startAfter;
+  useLayoutEffect(()=>{
     const main = media.current, incoming = standby.current;
-    if (!fade || !main || !incoming || !mixUrl) return;
-    return crossfade(main,incoming,fade,()=>controls.current,()=>media.current===incoming);
-  },[fade,mixUrl,mediaKey]);
+    if (!fade || !main || !incoming || !mixUrl || !mixNext) return;
+    let active = true;
+    const finish = (ended = false) => {
+      if (!active || media.current !== main || standby.current !== incoming || completedDeck.current === main ||
+        incoming.paused || incoming.ended || incoming.error || incoming.readyState < 3 || incoming.seeking ||
+        (!ended && (main.paused || main.ended || main.seeking))) return false;
+      completedDeck.current = main;
+      promotedDeck.current = incoming;
+      autoplayTrackId.current = mixNext.id;
+      setActiveIndex(library.findIndex(t=>t.id===mixNext.id));
+      if (!ended) main.pause();
+      return true;
+    };
+    const dispose = crossfade(main,incoming,fade,()=>controls.current,()=>media.current===incoming,
+      {startAfter,onComplete:()=>{finish();}});
+    const cancel = () => {
+      if (!active) return;
+      active = false;
+      if (completeFade.current === finish) completeFade.current = null;
+      dispose();
+    };
+    completeFade.current = finish;
+    cancelFade.current = cancel;
+    return () => { cancel(); if (cancelFade.current === cancel) cancelFade.current = null; };
+  },[fade,startAfter,mixUrl,mediaKey,mixNext,library]);
   const sessionSnapshot=useRef({id:activeTrack.id,queue:library.map(t=>t.id),shuffle,repeat,albumMode,origin:playbackOrigin,quality:source?.quality||undefined,provider:source?.provider});
   useLayoutEffect(()=>{sessionSnapshot.current={id:activeTrack.id,queue:library.map(t=>t.id).slice(0,80),shuffle,repeat,albumMode,origin:playbackOrigin,quality:source?.quality||undefined,provider:source?.provider};});
   useEffect(()=>{
@@ -261,7 +289,7 @@ export function MusicPlayerEngine({
     try {
       const state = JSON.parse(saved) as { id?: string; time?: number; sourceUrl?: string };
       if (state.id === activeTrack.id && state.time && (!state.sourceUrl || state.sourceUrl === source?.url)) {
-        media.current.currentTime = state.time;
+        if (media.current !== promotedDeck.current) media.current.currentTime = state.time;
       }
     } catch {
       // Old or malformed client state must never affect playback.
@@ -363,6 +391,7 @@ export function MusicPlayerEngine({
       }
       return;
     }
+    cancelFade.current?.();
     autoplayTrackId.current = autoplay ? library[nextIndex]?.id ?? null : null;
     setActiveIndex(nextIndex);
     setQueueOpen(false);
@@ -373,6 +402,14 @@ export function MusicPlayerEngine({
   }
 
   function changeMix(selection: Mix | null) {
+    cancelFade.current?.();
+    // Reconfiguring an overlap keeps the primary deck, but the next track
+    // should still begin at its start when the new timer eventually fires.
+    const incoming = standby.current;
+    if (incoming && incoming !== media.current) {
+      incoming.pause();
+      if (incoming.currentTime > 0) incoming.currentTime = 0;
+    }
     setMix(selection);
     if (!selection) {
       setActiveIndex(Math.max(0,allTracks.findIndex(t=>t.id===activeTrack.id)));
@@ -381,9 +418,15 @@ export function MusicPlayerEngine({
     setShuffle(false);
     setRepeat('off');
     setQueueOpen(false);
+    const chosen = mixTracks(mixable,selection);
+    const currentIndex = chosen.findIndex(t=>t.id===activeTrack.id);
+    if (mix && currentIndex >= 0) {
+      setActiveIndex(currentIndex);
+      return;
+    }
     setActiveIndex(0);
-    if (selection.ids[0] === activeTrack.id) chooseTrack(activeIndex,true);
-    else autoplayTrackId.current = selection.ids[0];
+    if (chosen[0]?.id === activeTrack.id) chooseTrack(activeIndex,true);
+    else autoplayTrackId.current = chosen[0]?.id ?? null;
   }
 
   function previous() {
@@ -402,7 +445,9 @@ export function MusicPlayerEngine({
     else setPlaying(false);
   }
 
-  function onEnded() {
+  function onEnded(event: {currentTarget:HTMLMediaElement}) {
+    if (event.currentTarget !== media.current || completedDeck.current === event.currentTarget) return;
+    if (completeFade.current?.(true)) return;
     if (repeat === "one" && media.current) {
       media.current.currentTime = 0;
       void media.current.play().catch(() => undefined);

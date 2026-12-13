@@ -1,5 +1,6 @@
 import type { MusicArtist, MusicTrack } from "./music-types";
 import { searchText } from "./typo-search";
+import { resolveArtistIdentity } from './music-artist-identity';
 export const musicSearchTextKey = (value: string) => searchText(value);
 
 /** Normalized query may be a prefix of a word, but not a substring inside one. */
@@ -19,8 +20,7 @@ function normalizedNames(artist:MusicArtist) {
   return terms;
 }
 export function exactMusicArtist(artists: MusicArtist[], query: string) {
-  const key = musicSearchTextKey(query);
-  return key ? artists.find(artist => normalizedNames(artist).includes(key)) : undefined;
+  return resolveArtistIdentity(artists,query,musicSearchTextKey) ?? undefined;
 }
 export function matchingMusicArtists(artists: MusicArtist[], query: string) {
   const key = musicSearchTextKey(query);
