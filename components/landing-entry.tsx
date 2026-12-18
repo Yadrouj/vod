@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clapperboard, Headphones } from "lucide-react";
+import { Clapperboard, Globe2, Headphones } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
 import styles from "./landing-entry.module.css";
 
@@ -15,7 +15,7 @@ export function LandingEntry({locale}:{locale:Locale}) {
         </svg>
         <strong>{fa ? "امروز چی می‌چسبه؟" : "What are you in the mood for?"}</strong>
       </div>
-      <div className={styles.links}><Link href="/browse"><Clapperboard/>{fa ? "فیلم و سریال" : "Watch"}</Link><Link href="/music"><Headphones/>{fa ? "موسیقی" : "Listen"}</Link></div>
+      <div className={styles.links}><Link href="/browse"><Clapperboard/>{fa ? "فیلم و سریال" : "Watch"}</Link><Link href="/music"><Headphones/>{fa ? "موسیقی" : "Listen"}</Link><Link href="/documentaries"><Globe2/>{fa ? "مستند" : "Documentaries"}</Link></div>
     </div>
   </nav>;
 }

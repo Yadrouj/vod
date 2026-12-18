@@ -68,4 +68,6 @@ data/discovery/
 data/search-popularity/
 data/analytics/
 public/data/vod-sync-status.json
+public/data/documentary-listings.json
+public/data/documentary-listings.json.*.tmp
 public/data/episode-metadata/index.json

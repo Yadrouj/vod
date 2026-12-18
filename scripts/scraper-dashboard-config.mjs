@@ -28,6 +28,7 @@ export const DEFAULT_SCRAPER_DASHBOARD_CONFIG = {
     source("f2my", "فیلم و سریال F2MY", "https://www.f2my.top/", "scrape-f2my-catalog.mjs"),
     source("curated-video", "منابع منتخب ویدیویی", "https://www.moviesho.com/", "refresh-curated-vod.mjs"),
     source("public-video", "منابع جدید فیلم و سریال", "https://familymovie.tr/", "refresh-public-vod.mjs"),
+    source("documentaries", "مستندهای هکس دانلود، فیلم‌کده و تاپ فیلم", "https://filmekade.ir/genre-movies/%D9%85%D8%B3%D8%AA%D9%86%D8%AF/", "scrape-documentaries.mjs"),
     source("public-archives", "آرشیوهای عمومی فیلم", "https://archive.org/details/movies", "refresh-public-archives.mjs"),
     source("episode-images", "Episode artwork audit", "https://api.tvmaze.com/", "audit-series-episode-images.mjs"),
     source("episode-images-tmdb", "TMDB episode artwork gaps", "https://www.themoviedb.org/", "scrape-tmdb-episode-images.mjs"),
@@ -99,7 +100,7 @@ export function sanitizeScraperDashboardConfig(value) {
   const unique = [...new Map(sources.map((item) => [item.id, item])).values()];
   const schedule = normalizeSchedule(input.schedule, fallback.schedule);
   // Upgrade older saved settings without losing disabled sources or custom hours.
-  for (const id of ['iran-box-office', 'imdb-trending', 'imdb-trailers']) {
+  for (const id of ['iran-box-office', 'imdb-trending', 'imdb-trailers', 'documentaries']) {
     if (!unique.some(item => item.id === id)) unique.push({ ...fallback.sources.find(item => item.id === id), startHour: schedule.startHour, endHour: schedule.endHour, days: [...schedule.days] });
   }
   if (!unique.some(item => item.id === 'meloobit')) unique.push({ ...fallback.sources.find(item => item.id === 'meloobit'), startHour: schedule.startHour, endHour: schedule.endHour, days: [...schedule.days] });

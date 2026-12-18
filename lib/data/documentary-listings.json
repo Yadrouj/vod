@@ -1,0 +1,18 @@
+{
+  "filmekade": {
+    "status": "editorial",
+    "items": [
+      {"title":"کودکان کاترینا · Katrina Babies","year":2022,"url":"https://filmekade.ir/katrina-babies-2022/"},
+      {"title":"هجوم کلیشه‌های هالیوودی · Attack of the Hollywood Clichés!","year":2021,"url":"https://filmekade.ir/attack-of-the-hollywoodcliches-2021/"},
+      {"title":"نجات · The Rescue","year":2021,"url":"https://filmekade.ir/the-rescue-2021/"},
+      {"title":"۱۴ قله: هیچ چیز غیرممکن نیست · 14 Peaks: Nothing Is Impossible","year":2021,"url":"https://filmekade.ir/14-peaksnothing-is-impossible-2021/"},
+      {"title":"بازگشت به هاگوارتز · Return to Hogwarts","year":2022,"url":"https://filmekade.ir/20anniversaryreturntohogwarts-2022/"}
+    ]
+  },
+  "topfilme": {
+    "status": "editorial",
+    "items": [
+      {"title":"زندگی با پلنگ‌ها · Living with Leopards","year":2024,"url":"https://topfilme.ir/living-with-leopards-2024/"}
+    ]
+  }
+}

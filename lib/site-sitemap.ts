@@ -42,6 +42,7 @@ async function allEntries(): Promise<SitemapEntry[]> {
   const entries: SitemapEntry[] = [
     entry("/", vodUpdatedAt, 1, "daily"),
     entry("/browse", vodUpdatedAt, 0.9, "daily"),
+    entry("/documentaries", vodUpdatedAt, 0.8, "daily"),
     ...Object.values(CATALOG_HUBS).map(hub => entry(hub.href, vodUpdatedAt, 0.9, 'daily')),
     entry('/developers', vodUpdatedAt, 0.6, 'monthly'),
     entry('/apps', vodUpdatedAt, 0.7, 'monthly'),

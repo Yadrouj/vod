@@ -57,7 +57,8 @@ export const DAILY_JOBS = [
   { id: "video", script: "scripts/sync-vod-catalog.mjs", minutes: 31 },
   { id: "f2my", script: "scripts/scrape-f2my-catalog.mjs", minutes: 25, args: ["--skip-imdb-lookup", "--concurrency=1", "--archive-concurrency=1", "--limit=80"] },
   { id: "curated-video", script: "scripts/refresh-curated-vod.mjs", minutes: 15 },
-  { id: "public-video", script: "scripts/refresh-public-vod.mjs", minutes: 26 },
+  { id: "documentaries", script: "scripts/scrape-documentaries.mjs", minutes: 2 },
+  { id: "public-video", script: "scripts/refresh-public-vod.mjs", minutes: 24 },
   { id: "public-archives", script: "scripts/refresh-public-archives.mjs", minutes: 8 },
   { id: "episode-images", script: "scripts/audit-series-episode-images.mjs", minutes: 14, args: ["--all", "--resume", "--retry-incomplete", "--concurrency=2"] },
   { id: "episode-images-tmdb", script: "scripts/scrape-tmdb-episode-images.mjs", minutes: 14, args: ["--partial-only", "--limit=50"] },
@@ -66,3 +67,7 @@ export const DAILY_JOBS = [
   { id: "meloobit", script: "scripts/refresh-meloobit.mjs", minutes: 8 },
   { id: "music", script: "scripts/daily-music-refresh.mjs", minutes: 62 },
 ];
+
+export const CATALOG_JOB_IDS = new Set([
+  "video", "f2my", "curated-video", "documentaries", "public-video", "public-archives", "meloobit", "music",
+]);

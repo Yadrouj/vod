@@ -37,6 +37,7 @@ import { weeklyDiscovery, recentlyUpdatedTitles } from "@/lib/home-discovery";
 import {analyticsEnabled, productAnalytics} from "@/lib/product-analytics-store";
 import { Suspense } from "react";
 import { LandingEntry } from "@/components/landing-entry";
+import { YaldaBanner } from "@/components/yalda-banner";
 import { loadImdbTrending, loadHeroArtwork } from "@/lib/imdb-trending";
 import { rankDiscovery } from "@/lib/discovery-ranking";
 import { loadAudienceSignals } from "@/lib/discovery-feedback";
@@ -67,6 +68,7 @@ export default async function HomePage() {
   return <main className={`shell film-spotify-page ${landingStyles.landing}`} data-media-theme="cinema">
     {showNotice && <AccessNotice locale={locale} origin={APP_WEB_ORIGIN} cookieName={ACCESS_NOTICE_COOKIE} />}
     <LandingEntry locale={locale}/>
+    <YaldaBanner locale={locale}/>
     <Suspense fallback={<div className={landingStyles.placeholder} aria-busy="true" aria-label={locale === "fa" ? "در حال دریافت پیشنهادها" : "Loading recommendations"}/> }><HomeShelves locale={locale}/></Suspense>
   </main>;
 }

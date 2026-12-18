@@ -3,7 +3,7 @@ import { mkdir, open, readFile, rename, stat, unlink, writeFile } from "node:fs/
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { assessCapacity, DAILY_JOBS, DEFAULT_IDLE_END_HOUR, DEFAULT_IDLE_START_HOUR, inIdleWindow, localClock, windowDeadline } from "./maintenance-policy.mjs";
+import { assessCapacity, CATALOG_JOB_IDS, DAILY_JOBS, DEFAULT_IDLE_END_HOUR, DEFAULT_IDLE_START_HOUR, inIdleWindow, localClock, windowDeadline } from "./maintenance-policy.mjs";
 import { hasScraperDashboardConfig, readScraperDashboardConfig } from "./scraper-dashboard-config.mjs";
 
 const ROOT = process.cwd();
@@ -15,6 +15,7 @@ const LOCK = path.join(DATA, "maintenance-scheduler.lock");
 const args = new Set(process.argv.slice(2));
 const FORCE = args.has("--force");
 const FULL = args.has("--full");
+const CATALOG_NOW = args.has("--catalog-now");
 const number = (name, fallback) => process.env[name]?.trim() && Number.isFinite(Number(process.env[name])) ? Number(process.env[name]) : fallback;
 const ENV_ZONE = process.env.MAINTENANCE_TIME_ZONE || "Asia/Tehran";
 const START = Math.min(23, Math.max(0, number("MAINTENANCE_IDLE_START_HOUR", DEFAULT_IDLE_START_HOUR)));
@@ -25,6 +26,9 @@ let activeStop = null;
 for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => { stopping = true; activeStop?.(); });
 
 async function main() {
+  if (CATALOG_NOW && (FORCE || FULL || args.has("--daemon"))) {
+    throw new Error("--catalog-now is a one-shot bounded refresh and cannot be combined with --force, --full or --daemon");
+  }
   if (args.has("--check")) {
     const { schedule, config } = await effectiveDashboardConfig();
     const local = localClock(new Date(), schedule.timeZone);
@@ -44,7 +48,7 @@ async function main() {
       child.once("exit", (code, signal) => {
         activeStop = null;
         if (code === 75) console.log("[maintenance] Another scheduler owns the lock; skipping this trigger");
-        process.exitCode = code === 75 ? 0 : code ?? (signal ? 1 : 0);
+        process.exitCode = code === 75 && !CATALOG_NOW ? 0 : code ?? (signal ? 1 : 0);
         resolve();
       });
     });
@@ -66,12 +70,13 @@ async function main() {
 async function runCycle() {
   const { schedule, config } = await effectiveDashboardConfig();
   const local = localClock(new Date(), schedule.timeZone);
-  const deadline = FORCE ? Date.now() + 3 * 60 * 60_000 : isScheduled(local, schedule) ? windowDeadline(new Date(), schedule.timeZone, schedule.startHour, schedule.endHour) : Date.now();
+  const manual = FORCE || CATALOG_NOW;
+  const deadline = manual ? Date.now() + 3 * 60 * 60_000 : isScheduled(local, schedule) ? windowDeadline(new Date(), schedule.timeZone, schedule.startHour, schedule.endHour) : Date.now();
   const trigger = {
-    id: `${local.day}@${String(schedule.startHour).padStart(2, "0")}-${String(schedule.endHour).padStart(2, "0")}`,
+    id: CATALOG_NOW ? `catalog@${new Date().toISOString()}` : `${local.day}@${String(schedule.startHour).padStart(2, "0")}-${String(schedule.endHour).padStart(2, "0")}`,
     name: "daily-scraper-check",
     schedule: "daily",
-    source: args.has("--daemon") ? "maintenance-daemon" : "scheduled-worker",
+    source: CATALOG_NOW ? "manual-catalog-refresh" : args.has("--daemon") ? "maintenance-daemon" : "scheduled-worker",
   };
   if (deadline <= Date.now()) {
     await writeStatus({ state: "waiting", local, trigger: { ...trigger, active: false }, reason: "Outside the configured maintenance window or scheduled day", checkedAt: new Date().toISOString() });
@@ -81,29 +86,31 @@ async function runCycle() {
   const lock = kernelLocked ? null : await acquireLock();
   if (!kernelLocked && !lock) {
     console.log("[maintenance] Another scheduler owns the lock; skipping this trigger");
+    if (CATALOG_NOW) process.exitCode = 75;
     return;
   }
   try {
     const previous = await readJson(STATE, { days: {} });
     const activatedAt = previous.lastDailyTrigger?.id === trigger.id ? previous.lastDailyTrigger.activatedAt : new Date().toISOString();
     const activeTrigger = { ...trigger, active: true, activatedAt, checkedAt: new Date().toISOString() };
-    if (previous.lastDailyTrigger?.id !== trigger.id) {
+    if (!CATALOG_NOW && previous.lastDailyTrigger?.id !== trigger.id) {
       await atomic(STATE, { ...previous, version: 3, lastDailyTrigger: activeTrigger, updatedAt: new Date().toISOString() });
     }
     const days = previous.days ?? {};
     const completed = days[local.day] ?? {};
     const steps = [];
-    const scheduledJobs = DAILY_JOBS.filter((job) => isJobScheduled(job, config, local, schedule));
+    const scheduledJobs = DAILY_JOBS.filter((job) => (!CATALOG_NOW || CATALOG_JOB_IDS.has(job.id)) && isJobScheduled(job, config, local, schedule, manual));
     if (!scheduledJobs.length) {
       await writeStatus({ state: "waiting", local, trigger: activeTrigger, steps, reason: "No enabled sources are scheduled at this time; check the per-source days and hours", checkedAt: new Date().toISOString() });
       return;
     }
     for (const job of scheduledJobs) {
       if (stopping || Date.now() >= deadline) break;
-      if (!FORCE && completed[job.id]) continue;
+      if (!manual && completed[job.id]) continue;
       const capacity = await checkCapacity();
       if (!FORCE && !capacity.idle) {
         await writeStatus({ state: "waiting", local, trigger: activeTrigger, steps, capacity, completedJobs: Object.keys(completed), checkedAt: new Date().toISOString() });
+        if (CATALOG_NOW) process.exitCode = 75;
         return;
       }
       if (stopping || Date.now() >= deadline) break;
@@ -112,14 +119,14 @@ async function runCycle() {
       await writeStatus({ state: "running", local, trigger: activeTrigger, steps, deadline: new Date(deadline).toISOString(), checkedAt: new Date().toISOString() });
       try {
         const source = config.sources.find((item) => item.id === job.id) || schedule;
-        const sourceDeadline = FORCE ? Number.POSITIVE_INFINITY : windowDeadline(new Date(), schedule.timeZone, source.startHour, source.endHour);
+        const sourceDeadline = manual ? Number.POSITIVE_INFINITY : windowDeadline(new Date(), schedule.timeZone, source.startHour, source.endHour);
         const jobDeadline = Math.min(deadline, sourceDeadline, Date.now() + job.minutes * 60_000);
         await runJob(job, jobDeadline, local.day);
         entry.state = "completed";
         completed[job.id] = new Date().toISOString();
         days[local.day] = completed;
         const recentDays = Object.fromEntries(Object.entries(days).sort(([a], [b]) => b.localeCompare(a)).slice(0, 14));
-        await atomic(STATE, { version: 3, lastDailyTrigger: activeTrigger, days: recentDays, updatedAt: new Date().toISOString() });
+        await atomic(STATE, { version: 3, lastDailyTrigger: CATALOG_NOW ? previous.lastDailyTrigger : activeTrigger, days: recentDays, updatedAt: new Date().toISOString() });
       } catch (error) {
         entry.state = "failed";
         entry.error = error.message;
@@ -128,7 +135,9 @@ async function runCycle() {
       }
       entry.finishedAt = new Date().toISOString();
     }
-    const complete = scheduledJobs.every(job => completed[job.id]);
+    const complete = CATALOG_NOW
+      ? scheduledJobs.every(job => steps.some(step => step.id === job.id && step.state === "completed"))
+      : scheduledJobs.every(job => completed[job.id]);
     await writeStatus({ state: complete ? "completed" : "partial", local, trigger: activeTrigger, steps, completedJobs: Object.keys(completed), checkedAt: new Date().toISOString() });
     if (!complete && !args.has("--daemon")) process.exitCode = 1;
   } finally {
@@ -213,7 +222,7 @@ async function readJson(file, fallback) { try { return JSON.parse(await readFile
 async function writeStatus(value) {
   await atomic(STATUS, value);
   // Preserve the nightly outcome when daytime checks switch back to waiting.
-  if (value.trigger?.active !== false) await atomic(LAST_RUN, value);
+  if (value.trigger?.active !== false && !CATALOG_NOW) await atomic(LAST_RUN, value);
   const job = value.steps?.at(-1)?.id;
   console.log(`[maintenance] ${value.checkedAt} ${value.state}${job ? ` ${job}` : ""}: ${value.reason || value.capacity?.reason || value.error || `${value.completedJobs?.length ?? 0} jobs completed`}`);
 }

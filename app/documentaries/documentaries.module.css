@@ -1,0 +1,15 @@
+.page { display: grid; gap: clamp(24px, 4vw, 56px); padding-block: 24px 64px; }
+.hero { padding: clamp(18px, 5vw, 68px); border: 1px solid #b3e1a636; border-radius: 24px; background: radial-gradient(ellipse at 75% 0%,#344c38,#151d19 68%); color: #f3f6eb; }
+.hero > a:first-child { display: inline-block; margin-block-end: 26px; color: #ccdfcd; }
+.hero span { display: flex; gap: 8px; align-items: center; font-size: .9rem; color: #c3e8b7; }
+.hero h1 { margin: 8px 0; font-size: clamp(2.7rem,7vw,5rem); line-height: 1.15; }
+.hero p { max-width: 52ch; line-height: 1.85; }
+.cta,.sourceLink { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; font-weight: 750; }
+.cta { border-radius: 12px; padding: 0 14px; color: #1a3023; background: #d2edc4; }
+.sources { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 14px; }
+.sources article { border: 1px solid #ffffff27; border-radius: 16px; padding: 16px; background: #1b211d; }
+.sources h3 { margin: 0 0 8px; font-size: 1.1rem; }
+.sources ul { list-style: none; padding: 0; margin: 0; }
+.sources li a { display: block; padding: 10px 0; border-bottom: 1px solid #ffffff1c; overflow-wrap: anywhere; }
+.sources small,.sourceLink { color: #c9e9bd; }
+.page a:focus-visible { outline: 2px solid #d2edc4; outline-offset: 3px; }
