@@ -1,8 +1,14 @@
-const start = Date.parse("2026-12-18T00:00:00+03:30");
-const end = Date.parse("2026-12-23T00:00:00+03:30");
+export const YALDA_START = Date.parse("2026-12-18T00:00:00+03:30");
+export const YALDA_END = Date.parse("2026-12-23T00:00:00+03:30");
+export const YALDA_PLAYLIST_HREF = "/music/collections/yalda-night";
 
 export function isYaldaSeason(now = Date.now(), mode = process.env.SARVNEMA_YALDA) {
-  return mode === "always" || (mode !== "off" && now >= start && now < end);
+  return mode === "always" || (mode !== "off" && now >= YALDA_START && now < YALDA_END);
+}
+
+export function nextYaldaTransition(now: number, mode: string) {
+  if (mode === "always" || mode === "off") return null;
+  return now < YALDA_START ? YALDA_START : now < YALDA_END ? YALDA_END : null;
 }
 
 export function instagramProfile(value = process.env.SARVNEMA_INSTAGRAM ?? "sarvnemair") {

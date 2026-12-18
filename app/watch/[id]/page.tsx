@@ -98,7 +98,7 @@ export default async function WatchPage({ params, searchParams }: Props) {
   return (
     <main className={`shell ${styles.page}`} data-media-theme="cinema" dir={locale === "fa" ? "rtl" : "ltr"}>
       <StructuredData data={{ "@context": "https://schema.org", "@graph": [videoData, { "@type": "WebPage", url: absoluteUrl(`/watch/${item.imdbCode}`), name: displayTitle }].filter(Boolean) }} />
-      <header className={styles.header}>
+      <header className={styles.header} data-seasonal-header>
         <BrandLogo locale={locale} compact />
         <nav><Link href={`/${item.imdbCode}`}>{t.common.details}</Link><Link href={`/${item.imdbCode}#downloads`}>{locale === "fa" ? "دانلودها" : "Downloads"}</Link><LanguageToggle locale={locale} /></nav>
       </header>

@@ -9,6 +9,7 @@ import { MusicArtistPlaylist } from "@/components/music-artist-playlist";
 import { MusicCard } from "@/components/music-card";
 import { MusicHorizontalRail } from "@/components/music-horizontal-rail";
 import { MusicLandingHero, type MusicArchiveStats, type MusicHeroTrack } from "@/components/music-landing-hero";
+import { YaldaPlaylistLink } from "@/components/yalda-playlist-link";
 import { PersonalListenLauncher } from "@/components/personal-listen-launcher";
 import { PublicPartyRooms } from "@/components/public-party-rooms";
 import { StructuredData } from "@/components/structured-data";
@@ -117,6 +118,7 @@ export default async function MusicPage({ searchParams }: Props) {
       <section className="music-landing-shell">
         <div className="wrap">
           <MusicHeader locale={locale}/>
+          <YaldaPlaylistLink locale={locale} />
           <MusicLandingHero tracks={heroTracks} archiveStats={archiveStats} iranian />
           <LandingPulse initial={{ version: index.updatedAt, updatedAt: Date.parse(index.updatedAt) > 0 ? index.updatedAt : null, recentCount: 0 }} locale={locale} endpoint="/api/music/pulse" updatesHref="/music?fresh=week" />
         </div>

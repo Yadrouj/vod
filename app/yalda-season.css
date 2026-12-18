@@ -1,0 +1,87 @@
+/* Keep the standard site untouched outside the Tehran campaign window. */
+.yalda-playlist-link { display: none !important; }
+html[data-season="yalda"] {
+  --bg: #13090e;
+  --panel: #1d1018;
+  --panel-2: #29151e;
+  --line: #f189a531;
+  --cinema-accent: #ffc0c9;
+  --cinema-accent-rgb: 255, 192, 201;
+  --cinema-accent-ink: #321023;
+  --music-accent: #ffa9bb;
+  --music-accent-rgb: 255, 169, 187;
+  --music-accent-ink: #321023;
+  --yalda-edge: #f09ab434;
+  --yalda-wash: linear-gradient(105deg, #1a0d15, #421726 53%, #271019);
+}
+html[data-season="yalda"] body {
+  background: radial-gradient(ellipse at 50% 0, #3e1527 0, transparent 37rem), var(--bg);
+}
+html[data-season="yalda"] :is(header.gradient-menu, header.topbar, [data-seasonal-header]) {
+  border-block-end: 1px solid var(--yalda-edge);
+  background: url("/brand/yalda-garnish.svg") center 52% / 230px auto no-repeat, linear-gradient(110deg, #2b111ce8, #451928d1 53%, #241018ed);
+}
+html[data-season="yalda"] header.gradient-menu {
+  /* The desktop menu is already dense: keep the mark by the logo, not behind its labels. */
+  background: var(--yalda-wash);
+}
+html[data-season="yalda"] header.gradient-menu a.gradient-brand {
+  background: url("/brand/yalda-pomegranate.svg") left center / 20px auto no-repeat;
+  padding-inline-end: 25px;
+}
+html[data-season="yalda"][dir="ltr"] header.gradient-menu a.gradient-brand { background-position: right center; }
+html[data-season="yalda"] nav:has(.yalda-playlist-link) {
+  background: url("/brand/yalda-garnish.svg") left 5% center / 230px auto no-repeat, var(--yalda-wash);
+}
+html[data-season="yalda"] .yalda-playlist-link {
+  display: inline-flex !important;
+  align-items: center;
+  gap: .45rem;
+  width: fit-content;
+  min-height: 44px;
+  margin-block: .35rem;
+  padding-inline: .8rem;
+  border: 1px solid #ffc1cf4f;
+  border-radius: .8rem !important;
+  background: #522035;
+  color: #ffe4e7;
+  font-size: .85rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+html[data-season="yalda"] .yalda-playlist-link img { flex: 0 0 auto; }
+html[data-season="yalda"] .yalda-playlist-link:hover { background: #742d49; }
+html[data-season="yalda"] .yalda-playlist-link:focus-visible { outline: 2px solid #ffd1cf; outline-offset: 3px; }
+html[data-season="yalda"] .music-landing-shell::before {
+  background: radial-gradient(ellipse at 72% 14%, #72274766, transparent 66%);
+}
+html[data-season="yalda"] :is(.music-artist-hero, .collection-intro) {
+  background: url("/brand/yalda-garnish.svg") left 1.1rem bottom .55rem / min(42%, 315px) auto no-repeat, var(--yalda-wash);
+  border-color: var(--yalda-edge);
+}
+html[data-season="yalda"] .music-artist-hero-copy p,
+html[data-season="yalda"] .music-artist-hero-meta a { color: #ffc0c9; }
+html[data-season="yalda"] :is(.music-landing-topbar .pill.active, .music-view-all, .music-section-head p) { color: #ffc0c9; }
+html[data-season="yalda"] :is(.music-section-head, .rail-title-row) { border-color: var(--yalda-edge); }
+html[data-season="yalda"] [data-site-footer] {
+  border-block-start-color: var(--yalda-edge);
+  background: url("/brand/yalda-garnish.svg") left 1rem top .4rem / min(32%, 250px) auto no-repeat, linear-gradient(180deg, #371723, transparent 85%);
+}
+html[data-season="yalda"] [data-community-footer] { --media-accent: #ffc0c9; }
+.community-dialog { --panel-accent: #c9eacb; }
+html[data-season="yalda"] .community-dialog { --panel-accent: #ffc0c9; background: #2a121e; }
+html[data-season="yalda"] .community-dialog > header { background: var(--yalda-wash); }
+@media (max-width: 760px) {
+  html[data-season="yalda"] :is(header.topbar, [data-seasonal-header]) {
+    background: url("/brand/yalda-pomegranate.svg") center / 20px auto no-repeat, var(--yalda-wash);
+  }
+  html[data-season="yalda"] nav:has(.yalda-playlist-link) { background-size: 145px auto, auto; }
+  .community-dialog[data-responsive-dialog] {
+    inset: auto max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    width: auto;
+    height: auto;
+    max-height: min(580px, calc(var(--panel-height, 100dvh) - 24px));
+    border: 1px solid #ffffff25;
+    border-radius: 20px !important;
+  }
+}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Clapperboard, Globe2, Headphones } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
+import { YaldaPlaylistLink } from "./yalda-playlist-link";
 import styles from "./landing-entry.module.css";
 
 /** First HTML: useful destinations even while editorial shelves are unavailable. */
@@ -15,7 +16,7 @@ export function LandingEntry({locale}:{locale:Locale}) {
         </svg>
         <strong>{fa ? "امروز چی می‌چسبه؟" : "What are you in the mood for?"}</strong>
       </div>
-      <div className={styles.links}><Link href="/browse"><Clapperboard/>{fa ? "فیلم و سریال" : "Watch"}</Link><Link href="/music"><Headphones/>{fa ? "موسیقی" : "Listen"}</Link><Link href="/documentaries"><Globe2/>{fa ? "مستند" : "Documentaries"}</Link></div>
+      <div className={styles.links}><Link href="/browse"><Clapperboard/>{fa ? "فیلم و سریال" : "Watch"}</Link><Link href="/music"><Headphones/>{fa ? "موسیقی" : "Listen"}</Link><Link href="/documentaries"><Globe2/>{fa ? "مستند" : "Documentaries"}</Link><YaldaPlaylistLink locale={locale} /></div>
     </div>
   </nav>;
 }

@@ -13,6 +13,8 @@ import { siteJsonLd } from "@/lib/landing-seo";
 import { getLocale } from "@/lib/server-locale";
 import { SITE_URL } from "@/lib/seo";
 import { SiteSectionLinks } from '@/components/site-section-links';
+import { YaldaAppearance } from "@/components/yalda-appearance";
+import { isYaldaSeason } from "@/lib/yalda";
 import "./globals.css";
 import "./watch-together-overrides.css";
 import "./mobile-ux-overrides.css";
@@ -23,6 +25,7 @@ import "./soft-surfaces.css";
 import "./mobile-player.css";
 import "./product-polish.css";
 import "./installed-app.css";
+import "./yalda-season.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -72,16 +75,19 @@ const hasGoogleAnalytics = Boolean(googleAnalyticsId && /^G-[A-Z0-9]+$/u.test(go
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
+  const mode = process.env.SARVNEMA_YALDA;
+  const season = mode === "always" || mode === "off" ? mode : "";
 
   return (
-    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"}>
+    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} data-season={isYaldaSeason(Date.now(), season) ? "yalda" : undefined}>
       <body>
+        <YaldaAppearance mode={season} />
         <StructuredData data={siteJsonLd()} />
         <Suspense fallback={null}>
           <NavigationFeedback />
         </Suspense>
         <AudienceBoundary measurementId={googleAnalyticsId} adultChrome={<>
-          <SiteSectionLinks />
+          <SiteSectionLinks locale={locale} yaldaMode={season} />
           <MobileAppShell locale={locale} />
           <WatchTogetherLauncher locale={locale} />
           <AppMessageCenter />

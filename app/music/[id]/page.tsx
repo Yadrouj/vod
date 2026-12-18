@@ -35,7 +35,7 @@ export default async function MusicDetailPage({ params, searchParams }: { params
     <main className={`shell ${styles.page}`} dir="rtl">
       <StructuredData data={musicJsonLd(track)} />
       <div className="wrap">
-        <nav className={styles.topbar} aria-label="مسیر موسیقی"><Link href="/music" className="music-back"><ArrowLeft size={16} /> بازگشت به موسیقی</Link><Link href="/music/playlists">پلی‌لیست‌های من</Link></nav>
+        <nav className={styles.topbar} data-seasonal-header aria-label="مسیر موسیقی"><Link href="/music" className="music-back"><ArrowLeft size={16} /> بازگشت به موسیقی</Link><Link href="/music/playlists">پلی‌لیست‌های من</Link></nav>
         <h1 className={styles.screenReaderTitle}>{track.persianTitle || track.title}</h1>
         <section id="downloads" className={styles.workspace} aria-label="آهنگ و کنترل‌های پخش">
           <MusicPlayer track={track} queue={more} playRequest={sharedPlay?1:undefined} />

@@ -81,7 +81,7 @@ export default async function DetailPage({ params }: Props) {
         {heroVideo && <DeferredBackgroundVideo key={heroVideo} src={heroVideo} poster={sizedImageUrl(heroBackdrop, 1280)} locale={locale} />}
         <div className={styles.shade} aria-hidden="true" />
         <div className={styles.inner}>
-          <header className={styles.topbar}>
+          <header className={styles.topbar} data-seasonal-header>
             <BrandLogo locale={locale} compact />
             <nav className={styles.breadcrumb} aria-label={fa ? "مسیر صفحه" : "Breadcrumb"}>
               <Link href="/">{t.common.home}</Link><span aria-hidden="true">/</span>

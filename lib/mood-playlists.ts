@@ -7,6 +7,7 @@ import { susanRoshanTracks, susanRoshanCollections } from './susan-roshan-collec
 import iranianEditorial from './data/iranian-music-selections.json';
 import {selectedPublisherTracks,publisherMusicCollections} from './musicdel-selections';
 import { regionalMusic } from './regional-music-collections';
+import { yaldaPlaylist, yaldaTracks } from './yalda-playlist';
 import { findMusicTrack, loadMusicIndex, normalizeMusicTrack } from "./music";
 import room from './data/listening-room.json';
 import { readFile } from 'node:fs/promises';
@@ -45,6 +46,10 @@ export function hasPlayablePlaylistSource(track?: MusicTrack | null) {
 
 /** Prefer the current catalog only when the saved playlist copy cannot play. */
 export async function resolveMoodPlaylistTracks(playlist: MoodPlaylist, ids: string[]) {
+  if (playlist.id === yaldaPlaylist.id) {
+    const snapshot = new Map(yaldaTracks.map(track => [track.id, track]));
+    return ids.map(id => snapshot.get(id)).filter((track): track is MusicTrack => hasPlayablePlaylistSource(track));
+  }
   if (playlist.selection === 'listening-room') {
     const snapshot = await roomSnapshot().catch(()=>null);
     if (snapshot && ids.every(id=>snapshot.has(id))) return ids.map(id=>normalizeMusicTrack(snapshot.get(id)!));
@@ -76,7 +81,7 @@ export async function loadMoodPlaylists(): Promise<MoodPlaylistIndex> {
     readFileSnapshot(path.join(process.cwd(), "public/data/music-mood-playlists.json"), cache).catch(() => ({ version: 1, updatedAt: "", uniqueTracks: 0, playlists: [] } as MoodPlaylistIndex)), hostedPlaylists(),
   ]);
   const instagramTrack = sousanTracks.find(track => track.id === 'editorial-sousan-mikham-beram-az-in-diyar-remix');
-  const editorial: MoodPlaylist[] = [...room.playlists, ...regionalMusic.playlists, ...iranianEditorial.playlists, ...publisherMusicCollections, sousanCollection, ...susanRoshanCollections];
+  const editorial: MoodPlaylist[] = [...room.playlists, ...regionalMusic.playlists, ...iranianEditorial.playlists, ...publisherMusicCollections, sousanCollection, ...susanRoshanCollections, yaldaPlaylist];
   const editorialIds = new Set(editorial.map(playlist => playlist.id));
   const playlists = [...editorial, ...hosted.playlists.filter(playlist => !editorialIds.has(playlist.id)), ...base.playlists.filter(playlist => !editorialIds.has(playlist.id))].map(playlist => {
     if (playlist.id !== 'library-tag-instagram-trends' || !instagramTrack) return playlist;

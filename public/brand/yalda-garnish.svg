@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 396 170" fill="none">
+  <path d="M5 110c52 36 96-46 141-36s79 40 122 22 75-62 122-61" stroke="#fdad86" stroke-opacity=".38" stroke-width="2" stroke-dasharray="2 7"/>
+  <g transform="translate(218 12)">
+    <path d="m18 13-7-10 12 4 7-5 1 11" fill="#e2bb72"/>
+    <path d="M24 13c14 0 26 11 26 24S39 60 24 60 0 51 0 37s10-24 24-24Z" fill="#e9617d" stroke="#ffabb1" stroke-width="2"/>
+    <path d="M24 19c12 0 20 8 20 18s-8 17-20 17S6 47 6 37s7-18 18-18Z" fill="#ffc8ab"/>
+    <path d="M24 22v29M8 38q16-10 33 0" stroke="#e3a18d" stroke-width="2"/>
+    <g fill="#a70a40"><circle cx="16" cy="29" r="3"/><circle cx="33" cy="29" r="3"/><circle cx="12" cy="35" r="2.5"/><circle cx="36" cy="35" r="2.5"/><circle cx="16" cy="43" r="3.7"/><circle cx="32" cy="43" r="3.7"/><circle cx="21" cy="48" r="2.6"/><circle cx="29" cy="49" r="2.5"/></g>
+  </g>
+  <g transform="translate(302 38) rotate(-17)">
+    <path d="M0 25A37 37 0 0 0 74 25L37 1Z" fill="#8caf7a"/>
+    <path d="M4 23A33 33 0 0 0 70 23L37 1Z" fill="#f3cfb1"/>
+    <path d="M7 21A30 30 0 0 0 67 21L37 1Z" fill="#ed6476"/>
+    <path d="m22 22 3 3m8 4 1 4m9-4-1 4m11-10-2 2m-13-9 1 3" stroke="#63122e" stroke-width="2.8" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(115 97) rotate(21)">
+    <path d="M0 14C0 5 5 0 11 0s12 7 12 14-6 15-12 15S0 23 0 14Z" fill="#e7b888"/>
+    <path d="M8 7c7-8 12 8 6 15-5 6-11-5-6-15Z" fill="#a0ac70"/>
+    <path d="M4 10Q1 23 10 25M18 5q6 8 1 17" stroke="#fff1cd" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(165 113) rotate(-17)">
+    <path d="M16 0c11 5 18 17 12 25-6 9-24 10-27 0C-2 16 5 6 16 0Z" fill="#d99866"/>
+    <path d="M16 5c-1 10-4 17-9 23m15-19c5 10 2 15-4 19M11 8Q5 16 5 21" stroke="#95503d" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(61 58) rotate(36)">
+    <path d="M14 0C6 3 0 11 0 17s5 10 11 10 13-4 13-11C24 10 20 4 14 0Z" fill="#dd9c70"/>
+    <path d="M14 5c-7 4-10 11-8 17m12-13q5 9-2 13" stroke="#a65447" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <path d="M157 47v14m-7-7h14m-124 0v10m-5-5h10m242 57v16m-8-8h16m91-10v9m-4.5-4.5h9" stroke="#efbc7c" stroke-width="2" stroke-linecap="round"/>
+  <g fill="#eb7286"><circle cx="209" cy="88" r="3"/><circle cx="227" cy="97" r="3.5"/><circle cx="220" cy="109" r="2.7"/><circle cx="82" cy="125" r="3"/><circle cx="96" cy="116" r="2"/><circle cx="308" cy="105" r="2.8"/></g>
+</svg>

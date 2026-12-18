@@ -4,3 +4,13 @@
 .footer a { color: inherit; line-height: 2; }
 .footer a:hover { color: #e8ca70; }
 .footer a:focus-visible { outline: 2px solid #e8ca70; outline-offset: 3px; }
+.community { border-block-start: 1px solid #ffffff14; margin-block-start: 1.25rem; padding-block-start: 1.25rem; }
+.community strong { color: #e8e2dd; }
+.community :is(a, button), .dialogLinks a { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; }
+.community :is(a, button) svg, .dialogLinks a svg { flex: 0 0 auto; }
+.community a bdi, .dialogLinks bdi { font-size: .83em; overflow-wrap: anywhere; }
+.community .communityTrigger { padding: 0; background: none; border: 0; color: var(--media-accent, #e8ca70); text-decoration: underline; text-underline-offset: .22em; font: inherit; cursor: pointer; }
+.dialogLinks { display: grid; gap: .5rem; }
+.dialogLinks a { padding: .6rem .8rem; border: 1px solid #ffffff22; border-radius: .7rem !important; color: #fff; flex-wrap: wrap; }
+.dialogLinks a:hover { background: #ffffff10; }
+.dialogLinks a svg:last-child { margin-inline-start: auto; }
