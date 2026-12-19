@@ -19,15 +19,17 @@ import { uploadedMusicPath } from '@/lib/uploaded-music';
 import {attachMusicSession} from '@/lib/music-session-client';
 import {markMusicIntent} from '@/lib/music-session';
 import {recordMusicHistory} from '@/lib/music-history';
-import {crossfade, mixTiming, mixTracks, type Mix} from '@/lib/music-automix';
+import {crossfade, flatDeck, loopTarget, mixTracks, mixWindow, neutralMixer, validBpm, type BeatGrid, type LiveMixer, type LoopRegion, type Mix} from '@/lib/music-automix';
+import { analyzeBeatSample, DjAudio } from '@/lib/music-dj-audio';
 import {AutoMix} from './music-automix';
+import {YaldaOrnament} from './yalda-ornament';
 
 const PLAYBACK_KEY = "sarvnema-music-playback";
 const LIKES_KEY = "sarvnema-music-likes";
 const EMPTY_QUEUE:MusicTrack[]=[];
 
 type RepeatMode = "off" | "all" | "one";
-export type MusicPlaybackSettings = { trackId: string; sourceUrl?: string; position?:number; resumePlaying?:boolean; volume: number; muted: boolean; rate: number; shuffle: boolean; repeat: RepeatMode };
+export type MusicPlaybackSettings = { trackId: string; sourceUrl?: string; position?:number; resumePlaying?:boolean; volume: number; muted: boolean; rate: number; shuffle: boolean; repeat: RepeatMode; mix?: Mix };
 
 export function MusicPlayerEngine({
   track,
@@ -68,7 +70,10 @@ export function MusicPlayerEngine({
   const restored=settings?.position!=null;
   const allTracks = useMemo(() => uniqueTracks(restored?[...queue,track]:[track, ...queue]), [queue, track,restored]);
   const mixable = useMemo(() => allTracks.filter(t => t.kind === 'track' && mixSource(t)), [allTracks]);
-  const [mix,setMix] = useState<Mix|null>(null);
+  const [mix,setMix] = useState<Mix|null>(settings?.mix ?? null);
+  const [live,setLive] = useState<LiveMixer>(neutralMixer);
+  const [loop,setLoop] = useState<LoopRegion|null>(null);
+  const [fxEnabled,setFxEnabled] = useState(false);
   const library = useMemo(()=>mix ? mixTracks(mixable,mix) : allTracks,[mix,mixable,allTracks]);
   const [activeIndex, setActiveIndex] = useState(()=>Math.max(0,library.findIndex(t=>t.id===track.id)));
   const activeTrack = library[activeIndex] ?? track;
@@ -108,17 +113,70 @@ export function MusicPlayerEngine({
   const completeFade = useRef<((ended?:boolean)=>boolean)|null>(null);
   const completedDeck = useRef<HTMLMediaElement|null>(null);
   const promotedDeck = useRef<HTMLAudioElement|null>(null);
-  const controls = useRef({volume,muted,rate,toneShift});
-  useLayoutEffect(()=>{ controls.current = {volume,muted,rate,toneShift}; });
-  const mixStart = mix && mixTiming(duration,mix.seconds,mix.startAfter)?.start;
-  const mixNext = mix && !preview && !hasVideo && mixStart != null && currentTime >= mixStart - 12
-    ? library[activeIndex+1] ?? (repeat==='all'?library[0]:undefined) : undefined;
+  const dsp = useRef<DjAudio|null>(null);
+  const controls = useRef({volume,muted,rate,toneShift,live});
+  useLayoutEffect(()=>{ controls.current = {volume,muted,rate,toneShift,live}; });
+  const nextTrack = library[activeIndex+1] ?? (repeat==='all'?library[0]:undefined);
+  const loopHere = loop?.id === activeTrack.id ? loop : null;
+  const [beatEstimates,setBeatEstimates] = useState<Record<string,BeatGrid|null>>({});
+  const beatGridRef = useRef<{outgoing?:BeatGrid;incoming?:BeatGrid}>({});
+  const gridFor = (id:string) => mix?.beats?.[id] && validBpm(mix.beats[id].bpm) ? mix.beats[id] : beatEstimates[id] ?? undefined;
+  const mixGrid = mix?.beatmatch ? {outgoing:gridFor(activeTrack.id),incoming:nextTrack && gridFor(nextTrack.id)} : {};
+  useLayoutEffect(()=>{beatGridRef.current=mixGrid;});
+  useEffect(()=>{
+    if (!mix?.beatmatch || preview || !nextTrack || !playing) return;
+    const abort = new AbortController();
+    for(const item of [activeTrack,nextTrack]){
+      if (item.id in beatEstimates || (mix.beats?.[item.id] && validBpm(mix.beats[item.id].bpm))) continue;
+      const url=mixSource(item);
+      if(!url) continue;
+      const timeout=setTimeout(()=>abort.abort(),12000);
+      void analyzeBeatSample(url,abort.signal)
+        .catch(()=>null).then(result=>{
+          if(!abort.signal.aborted) setBeatEstimates(state=>({...state,[item.id]:result}));
+        }).finally(()=>clearTimeout(timeout));
+    }
+    return()=>abort.abort();
+  // Keep in-flight estimates for this pair; adding one result shouldn't cancel the other.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[mix,preview,activeTrack,nextTrack,playing]);
+  const windowPlan = mix && mixWindow(duration,Infinity,mix.seconds,mix,mixGrid);
+  const isNearMix = !!windowPlan && currentTime >= windowPlan.start - 12;
+  const mixNext = mix && !preview && !hasVideo && !loopHere && isNearMix ? nextTrack : undefined;
   const mixUrl = mixNext && mixNext.id !== activeTrack.id ? mixSource(mixNext) : null;
-  const fade = mix?.seconds;
-  const startAfter = mix?.startAfter;
+  useLayoutEffect(()=>{
+    const a=media.current, b=standby.current;
+    return ()=>{
+      queueMicrotask(()=>{
+        for (const deck of [a,b]) if (deck && deck!==media.current && deck!==standby.current) dsp.current?.release(deck);
+      });
+    };
+  },[mediaKey,mixUrl]);
+  useEffect(()=>()=>{dsp.current?.close();dsp.current=null;},[]);
+  useLayoutEffect(()=>{
+    for (const [player,deck,primary] of [[media.current,live.a,true],[standby.current,live.b,false]] as const) {
+      if (!player || !dsp.current) continue;
+      if (fxEnabled) dsp.current.attach(player);
+      dsp.current.eq(player,fxEnabled ? deck : flatDeck);
+      if (primary && (!standby.current || standby.current.paused)) dsp.current.level(player, volume * deck.level);
+      if (!primary && player.paused) dsp.current.level(player, 0);
+    }
+  },[fxEnabled,live,volume,muted,mediaKey,mixUrl]);
+  useEffect(()=>{
+    const player = media.current;
+    if (!loopHere || !player) return;
+    const wrap = () => {
+      if (player.paused || player.seeking) return;
+      const target = loopTarget(player.currentTime,loopHere.start,loopHere.end,player.duration);
+      if (target !== null) player.currentTime=target;
+    };
+    const timer = setInterval(wrap,40);
+    player.addEventListener('timeupdate',wrap);
+    return ()=>{clearInterval(timer);player.removeEventListener('timeupdate',wrap);};
+  },[loopHere,mediaKey]);
   useLayoutEffect(()=>{
     const main = media.current, incoming = standby.current;
-    if (!fade || !main || !incoming || !mixUrl || !mixNext) return;
+    if (!mix || !main || !incoming || !mixUrl || !mixNext) return;
     let active = true;
     const finish = (ended = false) => {
       if (!active || media.current !== main || standby.current !== incoming || completedDeck.current === main ||
@@ -127,12 +185,14 @@ export function MusicPlayerEngine({
       completedDeck.current = main;
       promotedDeck.current = incoming;
       autoplayTrackId.current = mixNext.id;
+      setLive(state=>state.fader == null ? state : {...state,fader:null});
       setActiveIndex(library.findIndex(t=>t.id===mixNext.id));
       if (!ended) main.pause();
       return true;
     };
-    const dispose = crossfade(main,incoming,fade,()=>controls.current,()=>media.current===incoming,
-      {startAfter,onComplete:()=>{finish();}});
+    const dispose = crossfade(main,incoming,mix.seconds,()=>controls.current,()=>media.current===incoming,
+      {...mix,grid:()=>beatGridRef.current,live:()=>controls.current.live,
+        level:(deck,level)=>dsp.current?.level(deck,level) ?? false,onComplete:()=>{finish();}});
     const cancel = () => {
       if (!active) return;
       active = false;
@@ -142,7 +202,7 @@ export function MusicPlayerEngine({
     completeFade.current = finish;
     cancelFade.current = cancel;
     return () => { cancel(); if (cancelFade.current === cancel) cancelFade.current = null; };
-  },[fade,startAfter,mixUrl,mediaKey,mixNext,library]);
+  },[mix,mixUrl,mediaKey,mixNext,library]);
   const sessionSnapshot=useRef({id:activeTrack.id,queue:library.map(t=>t.id),shuffle,repeat,albumMode,origin:playbackOrigin,quality:source?.quality||undefined,provider:source?.provider});
   useLayoutEffect(()=>{sessionSnapshot.current={id:activeTrack.id,queue:library.map(t=>t.id).slice(0,80),shuffle,repeat,albumMode,origin:playbackOrigin,quality:source?.quality||undefined,provider:source?.provider};});
   useEffect(()=>{
@@ -201,6 +261,9 @@ export function MusicPlayerEngine({
   if (requestedId !== requestKey) {
     setRequestedId(requestKey);
     setMix(null);
+    setLoop(null);
+    setLive(neutralMixer);
+    setFxEnabled(false);
     setActiveIndex(Math.max(0,allTracks.findIndex(t=>t.id===track.id)));
   }
 
@@ -224,6 +287,7 @@ export function MusicPlayerEngine({
       setSourceIndex(defaultSourceIndex);
       setVolume(settings.volume); setMuted(settings.muted); setRate(settings.rate);
       setShuffle(settings.shuffle); setRepeat(settings.repeat);
+      if (settings.mix) setMix(settings.mix);
     }
   }
   useLayoutEffect(() => { onReady?.(); }, [onReady]);
@@ -299,8 +363,8 @@ export function MusicPlayerEngine({
   useEffect(() => {
     const player = media.current;
     if (!player) return;
-    player.volume = volume;
     player.muted = muted;
+    if (!dsp.current?.level(player,volume*controls.current.live.a.level)) player.volume=volume*controls.current.live.a.level;
     player.playbackRate = rate;
     if ("preservesPitch" in player) player.preservesPitch = !toneShift;
   }, [activeTrack.id, muted, mediaKey, rate, volume, toneShift]);
@@ -317,7 +381,7 @@ export function MusicPlayerEngine({
       artwork: activeTrack.coverUrl ? [{ src: activeTrack.coverUrl, sizes: "512x512", type: "image/jpeg" }] : [],
     });
     const handlers: Partial<Record<MediaSessionAction,MediaSessionActionHandler>> = {
-      play: () => { markMusicIntent(player,true);void player.play().catch(() => {}); }, pause: () => {markMusicIntent(player,false);player.pause();},
+      play: () => { markMusicIntent(player,true);if(dsp.current)void dsp.current.unlock();void player.play().catch(() => {}); }, pause: () => {markMusicIntent(player,false);player.pause();},
       seekto: e => { if (typeof e.seekTime === 'number') seek(e.seekTime); },
       seekbackward: e => seek(Math.max(0, player.currentTime - (e.seekOffset ?? 10))),
       seekforward: e => seek(Math.min(player.duration || 0, player.currentTime + (e.seekOffset ?? 10))),
@@ -358,6 +422,7 @@ export function MusicPlayerEngine({
     if (terminalError || player.error) { retrySource(); return; }
     if (player.paused) {
       autoplayTrackId.current = activeTrack.id;
+      if(dsp.current)void dsp.current.unlock();
       try { await player.play(); } catch (error) { setPlaying(false); if ((error as { name?: string }).name === "NotAllowedError") setSourceIssue("برای شروع پخش، یک بار دیگر دکمهٔ پخش را بزن."); }
     } else { autoplayTrackId.current = null; markMusicIntent(player,false);player.pause(); }
   }
@@ -397,8 +462,8 @@ export function MusicPlayerEngine({
     setQueueOpen(false);
   }
 
-  function activatePreview(selected: MusicTrack) {
-    onActivate?.(selected, { trackId: selected.id, sourceUrl: selected.id === activeTrack.id ? source?.url : undefined, volume, muted, rate, shuffle, repeat });
+  function activatePreview(selected: MusicTrack, mix?: Mix) {
+    onActivate?.(selected, { trackId: selected.id, sourceUrl: selected.id === activeTrack.id ? source?.url : undefined, volume, muted, rate, shuffle: mix ? false : shuffle, repeat: mix ? 'off' : repeat, mix });
   }
 
   function changeMix(selection: Mix | null) {
@@ -412,6 +477,9 @@ export function MusicPlayerEngine({
     }
     setMix(selection);
     if (!selection) {
+      setLoop(null);
+      setLive(neutralMixer);
+      setFxEnabled(false);
       setActiveIndex(Math.max(0,allTracks.findIndex(t=>t.id===activeTrack.id)));
       return;
     }
@@ -419,6 +487,7 @@ export function MusicPlayerEngine({
     setRepeat('off');
     setQueueOpen(false);
     const chosen = mixTracks(mixable,selection);
+    if (preview && chosen[0]) { activatePreview(chosen[0],selection); return; }
     const currentIndex = chosen.findIndex(t=>t.id===activeTrack.id);
     if (mix && currentIndex >= 0) {
       setActiveIndex(currentIndex);
@@ -448,6 +517,10 @@ export function MusicPlayerEngine({
   function onEnded(event: {currentTarget:HTMLMediaElement}) {
     if (event.currentTarget !== media.current || completedDeck.current === event.currentTarget) return;
     if (completeFade.current?.(true)) return;
+    if (loopHere) {
+      const target=loopTarget(event.currentTarget.duration,loopHere.start,loopHere.end,event.currentTarget.duration);
+      if (target!==null) {event.currentTarget.currentTime=target;void event.currentTarget.play().catch(()=>{});return;}
+    }
     if (repeat === "one" && media.current) {
       media.current.currentTime = 0;
       void media.current.play().catch(() => undefined);
@@ -523,7 +596,7 @@ export function MusicPlayerEngine({
       </>) : null}
 
       <div className="music-player-shell" data-playing={playing}>
-        <div className={`music-player-art ${playing ? "is-spinning" : ""}`} style={activeTrack.coverUrl ? { backgroundImage: `url(${mirroredImageUrl(activeTrack.coverUrl)})` } : undefined} />
+        <div className={`music-player-art ${playing ? "is-spinning" : ""}`} data-yalda-player-art style={activeTrack.coverUrl ? { backgroundImage: `url(${mirroredImageUrl(activeTrack.coverUrl)})` } : undefined}><YaldaOrnament id={activeTrack.id}/></div>
         <div className="music-player-now" dir="auto"><span>{playing && !hasVideo && <i className={albumStyles.meter} aria-hidden="true"><b/><b/><b/><b/></i>}{activeTrack.kind === "video" ? "موزیک‌ویدیو" : playing ? "در حال پخش" : "آهنگ"}</span><strong>{activeTrack.persianTitle || activeTrack.title}</strong><small>{activeTrack.artists.map((artist, index) => <span key={artist.slug}>{index > 0 && " · "}<Link href={`/music/artists/${encodeURIComponent(artist.slug)}`}>{artist.name}</Link></span>)}</small><button className={`music-lyrics-toggle ${lyricsOpen ? "is-active" : ""}`} type="button" onClick={() => { setQueueOpen(false); setSettingsOpen(false); setLyricsOpen((value) => !value); }}><Captions size={14} /> متن آهنگ</button></div>
         <div className="music-player-actions" style={{display:'flex',alignItems:'center',gap:4}}>
           {!preview&&<ContentShare kind="music" id={activeTrack.id} title={activeTrack.persianTitle||activeTrack.title} artist={activeTrack.artists.map(a=>a.name).join('، ')} cover={mirroredImageUrl(activeTrack.coverUrl||undefined)} audioSource={hasVideo?undefined:musicPlaybackUrl(activeTrack.id,source.url)} downloadHref={downloadGateUrl({url:source.url,musicId:activeTrack.id,title:activeTrack.persianTitle||activeTrack.title,quality:source.quality||source.label})}/>}
@@ -533,7 +606,26 @@ export function MusicPlayerEngine({
       </div>
 
       {!hasVideo && !preview && !compact && <div className={albumStyles.soundTools}>
-        <AutoMix tracks={mixable} mix={mix} onChange={changeMix}/>
+        <AutoMix tracks={mixable} mix={mix} onChange={changeMix}
+          activeId={activeTrack.id} position={currentTime} duration={duration} estimates={beatEstimates}
+          live={live} onLive={value=>{
+            setLive(value);
+            const main=media.current;
+            if(standby.current && !standby.current.paused) return; // The fade owns both decks.
+            if(main && !dsp.current?.level(main,volume*value.a.level)) main.volume=volume*value.a.level;
+          }} loop={loopHere} onLoop={setLoop}
+          fxEnabled={fxEnabled && !useDirectSource} enableFx={async()=>{
+            const main=media.current;
+            if (!main || useDirectSource || hasVideo) return false;
+            dsp.current ??= new DjAudio();
+            if (!await dsp.current.unlock() || main!==media.current || !dsp.current.attach(main)) return false;
+            setFxEnabled(true);
+            return true;
+          }}
+          detectBeat={(item,signal)=>{
+            const url=mixSource(item);
+            return url ? analyzeBeatSample(url,signal) : Promise.resolve(null);
+          }}/>
         <details className={albumStyles.fx}><summary>FX · افکت صدا</summary><div role="group" aria-label="افکت سرعت و زیر و بمی">
         {([[1,"طبیعی"],[.88,"آهسته و بم"],[1.12,"تند و زیر"]] as const).map(([value,name])=><button key={name} type="button" aria-pressed={rate===value && toneShift===(value!==1)} onClick={()=>{setToneShift(value!==1);setRate(value);}}>{name}</button>)}
       </div></details></div>}

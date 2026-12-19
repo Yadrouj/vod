@@ -8,6 +8,7 @@ import {mirroredImageUrl} from '@/lib/image-url';
 import styles from './album-library.module.css';
 import {albumTracks} from '@/lib/album-library';
 import {searchText} from '@/lib/typo-search';
+import {YaldaOrnament} from './yalda-ornament';
 const title=(t:MusicTrack)=>(t.persianTitle||t.title).replace(/^دانلود\s+(?:آهنگ\s+)?(?:جدید\s+)?/,'').trim();
 export function MusicArtistPlaylist({artistName,tracks:allTracks}:{artistName:string;tracks:MusicTrack[]}){
  const audioTracks=useMemo(()=>albumTracks(allTracks,'audio'),[allTracks]),videoTracks=useMemo(()=>albumTracks(allTracks,'video'),[allTracks]);
@@ -32,7 +33,7 @@ export function MusicArtistPlaylist({artistName,tracks:allTracks}:{artistName:st
   </div>
   <section className={styles.library}><header className={styles.header}><div><h2>فهرست قطعه‌ها</h2><p>{tracks.length.toLocaleString('fa-IR')} آهنگ در این صفحه · پخش پیوسته به ترتیب انتخاب</p></div><ListMusic size={22}/></header>
    <ol className={styles.list}>{filtered.map(t=><li className={styles.row} data-active={t.id===selected.id} key={t.id}><button className={styles.track} onClick={()=>select(t)} type="button" aria-current={t.id===selected.id?'true':undefined} aria-label={'پخش '+title(t)}>
-    <span className={styles.number}>{(tracks.indexOf(t)+1).toLocaleString('fa-IR')}</span>{t.coverUrl?<img className={styles.cover} src={mirroredImageUrl(t.coverUrl)} alt="" loading="lazy" decoding="async"/>:<span className={styles.cover}><Disc3 size={20}/></span>}
+    <span className={styles.number}>{(tracks.indexOf(t)+1).toLocaleString('fa-IR')}</span><span className={styles.cover} data-yalda-thumb>{t.coverUrl?<img src={mirroredImageUrl(t.coverUrl)} alt="" loading="lazy" decoding="async"/>:<Disc3 size={20}/>}<YaldaOrnament id={t.id}/></span>
     <span className={styles.copy}><strong>{title(t)}</strong><small>{t.artists.map(a=>a.name).join(' · ')||artistName}</small></span><Play className={styles.play} size={17} fill={t.id===selected.id?'currentColor':'none'}/>
    </button><Link href={'/music/'+t.id} className={styles.info} aria-label={'صفحه و دانلود '+title(t)}><Info size={18}/></Link></li>)}</ol>{!filtered.length&&<p className={styles.empty} role="status">قطعه‌ای پیدا نشد؛ نام کوتاه‌تری امتحان کن.</p>}{unavailableList}
   </section>

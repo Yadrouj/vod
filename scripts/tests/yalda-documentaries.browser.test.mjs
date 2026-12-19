@@ -37,6 +37,14 @@ test("Yalda appearance, dismissible community links, playlist and documentary li
     }
     assert.ok(await page.locator("a[href^='https://filmekade.ir/']:not([href*='/genre-movies/'])").count());
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
+    await page.goto(origin+"/music",{waitUntil:"domcontentloaded"});
+    await page.locator("[data-yalda-music-feature]").waitFor();
+    assert.ok(await page.locator("header .brand-logo [data-yalda-brand-trim]").first().isVisible());
+    const stickers=page.locator(".music-card-cover [data-yalda-ornament]");
+    assert.ok(await stickers.count()>0);
+    assert.equal(await stickers.first().evaluate(e=>getComputedStyle(e).pointerEvents),'none');
+    assert.ok((await stickers.evaluateAll(nodes=>new Set(nodes.map(n=>n.dataset.yaldaOrnament)).size))>=2);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
     await page.close();
   }
 });

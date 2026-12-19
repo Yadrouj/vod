@@ -41,6 +41,7 @@ export function BrandLogo({
         <span className="brand-word">{label}</span>
         {showSlogan && !compact && <span className="brand-slogan">{slogan}</span>}
       </span>
+      <span data-yalda-brand-trim aria-hidden="true" />
     </Link>
   );
 }

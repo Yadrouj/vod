@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowDown, ArrowUpLeft, Clock3, Film, Play, Star } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import { YaldaOrnament } from "@/components/yalda-ornament";
 import { DeferredBackgroundVideo } from "@/components/deferred-background-video";
 import { DownloadButton } from "@/components/ui/download-animation";
 import { LanguageToggle } from "@/components/language-toggle";
@@ -91,7 +92,7 @@ export default async function DetailPage({ params }: Props) {
             <LanguageToggle locale={locale} />
           </header>
           <div className={styles.heroGrid}>
-            <aside className={styles.posterPanel}>
+            <aside className={styles.posterPanel} data-yalda-hero-cover>
               <div className={styles.posterFrame}>
                 {posterUrl ? <img className={styles.poster} src={sizedImageUrl(posterUrl, 500) ?? undefined} alt={title} loading="eager" fetchPriority="high" decoding="async" /> : <Film className={styles.posterFallback} aria-hidden="true" />}
                 {canPlay && <Link href={watchHref} className={styles.posterPlay} aria-label={`${t.common.playOnline} · ${title}`}>
@@ -99,6 +100,7 @@ export default async function DetailPage({ params }: Props) {
                   <span><strong>{t.common.playOnline}</strong><small>{playHint}</small></span>
                 </Link>}
               </div>
+              <YaldaOrnament id={item.imdbCode} />
               <span className={styles.posterCaption}>{fa ? isSeries ? "سریال در سرونما" : "سینما در سرونما" : "SARVNEMA CINEMA"}</span>
             </aside>
             <div className={styles.copy}>

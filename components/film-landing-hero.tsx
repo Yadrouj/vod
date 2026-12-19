@@ -12,6 +12,7 @@ import { localizedTitle } from "@/lib/title-display";
 import type { VodCard } from "@/lib/types";
 import type { TrendingTitle } from "@/lib/imdb-trending";
 import featureStyles from "./landing-feature-actions.module.css";
+import { YaldaOrnament } from "./yalda-ornament";
 
 export function FilmLandingHero({ items, locale }: { items: (VodCard & { popularity?: TrendingTitle["popularity"] })[]; locale: Locale }) {
   const t = getDictionary(locale);
@@ -83,7 +84,7 @@ export function FilmLandingHero({ items, locale }: { items: (VodCard & { popular
             </button>
           </div>
 
-          <Link className={`film-landing-artwork ${featureStyles.artwork}`}
+          <Link className={`film-landing-artwork ${featureStyles.artwork}`} data-yalda-hero-cover
             href={activeItem.linksCount > 0 ? `/watch/${activeItem.imdbCode}` : `/${activeItem.imdbCode}`}
             aria-label={`${activeItem.linksCount > 0 ? t.common.playOnline : t.common.details} · ${displayTitle}`}
             onPointerEnter={() => setIsAutoPlaying(false)} onFocus={() => setIsAutoPlaying(false)}>
@@ -91,6 +92,7 @@ export function FilmLandingHero({ items, locale }: { items: (VodCard & { popular
             <span className="film-landing-artwork-shine" aria-hidden="true" />
             <span className={featureStyles.playOverlay} aria-hidden="true"><span className={featureStyles.playIcon}>{activeItem.linksCount > 0 ? <Play size={28} fill="currentColor" /> : <Film size={28} />}</span></span>
             <em>{activeItem.type === "series" ? "SERIES" : "FILM"}</em>
+            <YaldaOrnament id={activeItem.imdbCode}/>
           </Link>
 
           <div className="film-landing-title-copy" dir="auto">

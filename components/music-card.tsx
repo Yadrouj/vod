@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Music2, Play } from "lucide-react";
 import type { MusicTrack } from "@/lib/music-types";
 import { mirroredImageUrl } from "@/lib/image-url";
+import { YaldaOrnament } from "./yalda-ornament";
 
 export function MusicCard({ track, priority = false }: { track: MusicTrack; priority?: boolean }) {
   const year = Number(track.publishedAt?.match(/\b(19|20)\d{2}\b/)?.[0] ?? 0);
@@ -21,6 +22,7 @@ export function MusicCard({ track, priority = false }: { track: MusicTrack; prio
         <i><Play size={15} fill="currentColor" /></i>
         <em>{track.kind === "video" ? "Video" : "Track"}</em>
         {freshLabel && <span className="music-card-fresh">{freshLabel}</span>}
+        <YaldaOrnament id={track.id} />
       </div>
       <div className="music-card-copy">
         <strong>{track.title}</strong>

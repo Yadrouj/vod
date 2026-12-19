@@ -18,6 +18,13 @@ async function setup(t,seconds=12) {
   const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'msedge'});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  await page.addInitScript(()=>{
+    window.djFilters=[];
+    const NativeAudioContext=window.AudioContext;
+    window.AudioContext=class extends NativeAudioContext {
+      createBiquadFilter(){const node=super.createBiquadFilter();window.djFilters.push(node);return node;}
+    };
+  });
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message.slice(0,200));});
   const bytes=fixture(seconds);
@@ -141,5 +148,52 @@ test('timed mix starts before the end, preserves settings updates and promotes t
   await page.waitForTimeout(600);
   assert.ok(await primary.evaluate(a=>a===window.currentDeck&&!a.paused&&a.volume>.85));
   assert.equal(await primary.getAttribute('data-analytics-id'),'music:'+ids[1]);
+  assert.deepEqual(errors,[]);
+});
+
+test('DJ panel controls an actual EQ, cue, beatmatched deck, A/B loop and mix out',options,async t=>{
+  const {page,host,toggle,dialog,errors}=await setup(t,45);
+  await dialog.getByRole('button',{name:'زمان دلخواه',exact:true}).click();
+  await dialog.getByRole('spinbutton',{name:'ثانیه تا شروع میکس'}).fill('8');
+  const advanced=dialog.locator('details').filter({hasText:'زمان‌بندی پیشرفته'});
+  await advanced.locator('summary').click();
+  await advanced.getByText('زمان پایان دستی').click();
+  await advanced.getByRole('spinbutton',{name:'ثانیهٔ پایان گذار'}).fill('12');
+  await advanced.getByRole('spinbutton',{name:'نقطهٔ ورود قطعهٔ بعد (ثانیه)'}).fill('2');
+  await advanced.getByText(/هماهنگی ضرب \(Beatmatch\)/).click();
+  await advanced.getByRole('spinbutton',{name:'BPM A'}).fill('120');
+  await advanced.getByRole('spinbutton',{name:'BPM B'}).fill('115');
+  await dialog.locator('[data-start-mix]').click();
+  const primary=host.locator('audio[data-native-queue]');
+  await page.waitForFunction(()=>document.querySelector('audio[data-native-queue]')?.currentTime>0);
+  await primary.evaluate(a=>{window.original=a;});
+  await toggle.click();
+  const dj=dialog.locator('details').filter({hasText:'کنترل زندهٔ دو دک'});
+  await dj.locator('summary').click();
+  await dj.getByRole('button',{name:'فعال‌کردن اکولایزر'}).click();
+  const bass=dj.getByRole('slider',{name:'Deck A bass'});
+  await bass.fill('-6');
+  await page.waitForFunction(()=>window.djFilters.some(node=>node.type==='lowshelf' && node.gain.value < -5));
+  assert.ok(await dj.getByRole('slider',{name:'کراس‌فیدر'}).isDisabled());
+  await dj.getByRole('button',{name:'دستی',exact:true}).click();
+  assert.ok(await dj.getByRole('slider',{name:'کراس‌فیدر'}).isEnabled());
+  await dj.getByRole('button',{name:'خودکار',exact:true}).click();
+
+  const loop=dialog.locator('details').filter({hasText:'لوپ دو نقطه‌ای'});
+  await loop.locator('summary').click();
+  await loop.getByRole('spinbutton',{name:/نقطهٔ A/}).fill('1');
+  await loop.getByRole('spinbutton',{name:/نقطهٔ B/}).fill('2.5');
+  await loop.getByRole('button',{name:'فعال‌کردن لوپ'}).click();
+  await primary.evaluate(a=>{a.currentTime=2.4;});
+  await page.waitForFunction(()=>window.original.currentTime>=1&&window.original.currentTime<1.5);
+  await loop.getByRole('button',{name:'خروج از لوپ'}).click();
+  await dialog.getByRole('button',{name:'بستن',exact:true}).click();
+  await primary.evaluate(a=>{a.currentTime=7.9;});
+  await page.waitForFunction(()=>{
+    const deck=document.querySelector('[data-automix-incoming]');
+    if(deck&&!deck.paused&&deck.currentTime>2&&deck.playbackRate>1.03){window.djIncoming=deck;return true;}
+  },null,{timeout:12000});
+  await page.waitForFunction(()=>document.querySelector('audio[data-native-queue]')===window.djIncoming,null,{timeout:12000});
+  assert.ok(await page.evaluate(()=>window.original.currentTime<13 && window.original.paused));
   assert.deepEqual(errors,[]);
 });

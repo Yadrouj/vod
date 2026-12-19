@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE, getDictionary, type Locale, typeLabel } from "@/lib/i18
 import { localizedTitle } from "@/lib/title-display";
 import type { VodCard } from "@/lib/types";
 import { isAwaitingTitleLinks } from '@/lib/title-availability';
+import { YaldaOrnament } from "./yalda-ornament";
 
 export type PosterCardData = Pick<VodCard,
   | "id"
@@ -50,6 +51,7 @@ export function PosterCard({ item, locale = DEFAULT_LOCALE, priority = false }: 
           <span>{item.genres.slice(0, 3).join(" / ") || `${item.linksCount} ${t.common.files}`}</span>
         </span>
       </div>
+      <YaldaOrnament id={item.imdbCode || item.id} />
     </Link>
   );
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, {type TestContext} from 'node:test';
-import {crossfade, gains, mixTiming, mixTracks, type Mix} from '../../lib/music-automix';
+import {beatRatio, crossfade, gains, loopTarget, mixTiming, mixTracks, mixWindow, neutralMixer, type LiveMixer, type Mix} from '../../lib/music-automix';
+import {estimateBeatGrid} from '../../lib/music-dj-audio';
 import type {MusicTrack} from '../../lib/music-types';
 
 class Deck extends EventTarget {
@@ -33,7 +34,7 @@ class Deck extends EventTarget {
 
 async function flush() { await Promise.resolve(); await Promise.resolve(); }
 
-function setup(t: TestContext, startAfter?: number | null, seconds = 6) {
+function setup(t: TestContext, startAfter?: number | null, seconds = 6, options: NonNullable<Parameters<typeof crossfade>[5]> = {}) {
   t.mock.timers.enable({apis:['setInterval']});
   const outgoing = new Deck(), incoming = new Deck();
   outgoing.paused = false;
@@ -41,7 +42,7 @@ function setup(t: TestContext, startAfter?: number | null, seconds = 6) {
   let completed = 0, promoted = false;
   const dispose = crossfade(outgoing as unknown as HTMLMediaElement, incoming as unknown as HTMLAudioElement,
     seconds, ()=>controls, ()=>promoted,
-    {startAfter,onComplete:()=>{completed += 1; promoted = true; outgoing.pause();}});
+    {...options,startAfter,onComplete:()=>{completed += 1; promoted = true; outgoing.pause();}});
   t.after(dispose);
   const at = async (position: number, incomingPosition = incoming.currentTime) => {
     outgoing.currentTime = position;
@@ -68,6 +69,57 @@ test('mix timing separates the start timer from the overlap and clamps to measur
   assert.deepEqual(mixTiming(180,10,30,12),{start:30,seconds:4});
   assert.deepEqual(mixTiming(180,6,-3),mixTiming(180,6));
   for (const duration of [0,-1,NaN,Infinity]) assert.equal(mixTiming(duration,6,30),null);
+});
+
+test('explicit mix out, cue, beat grid and short tracks produce bounded timing', () => {
+  assert.deepEqual(mixWindow(180,120,6,{startAfter:10,finishAt:24,cueIn:7}),{start:10,end:24,seconds:14,cue:7,ratio:1});
+  const grid={outgoing:{bpm:120,offset:.25},incoming:{bpm:115,offset:.3}};
+  const timing=mixWindow(180,120,6,{startAfter:10,finishAt:24,cueIn:7},grid)!;
+  assert.equal(timing.start,10.25);
+  assert.equal(timing.end,24);
+  assert.ok(timing.cue >= 7 && timing.cue < 7.6);
+  assert.equal(timing.ratio,120/115);
+  assert.equal(beatRatio({bpm:120,offset:0},{bpm:60,offset:0}),1);
+  assert.equal(beatRatio({bpm:160,offset:0},{bpm:105,offset:0}),1);
+  const short=mixWindow(12,3,6,{startAfter:30,finishAt:36,cueIn:400})!;
+  assert.equal(short.end,12);
+  assert.equal(short.cue,2);
+  assert.deepEqual(gains(.25,.8,'linear').map(v=>Number(v.toFixed(3))),[.6,.2]);
+  assert.ok(gains(.25,.8,'smooth')[1] < gains(.25,.8)[1]);
+});
+
+test('live fader trims both decks, and taking it to B promotes the cued deck', async t => {
+  let live:LiveMixer={...neutralMixer,a:{...neutralMixer.a,level:.8},b:{...neutralMixer.b,level:.5},fader:.5};
+  const {outgoing,incoming,at,completed}=setup(t,20,6,{cueIn:3,curve:'linear',live:()=>live});
+  await at(15);
+  assert.equal(incoming.currentTime,3);
+  await at(20);
+  await at(21,4);
+  assert.ok(Math.abs(outgoing.volume-.36)<1e-10);
+  assert.ok(Math.abs(incoming.volume-.225)<1e-10);
+  await at(30,13);
+  assert.equal(completed(),0);
+  live={...live,fader:1};
+  await at(31,14);
+  assert.equal(completed(),1);
+  assert.ok(!incoming.paused);
+});
+
+test('A/B loop waits for B and rejects out-of-range clip points', () => {
+  assert.equal(loopTarget(8.9,4,9,180),null);
+  assert.equal(loopTarget(9,4,9,180),4);
+  assert.equal(loopTarget(4,3.9,4,180),null);
+  assert.equal(loopTarget(181,4,181,180),null);
+});
+
+test('beat estimation finds a steady 120 BPM pulse but leaves silent tracks alone', () => {
+  const sr=12000;
+  const pcm=new Float32Array(sr*16);
+  for(let start=sr/10;start<pcm.length-120;start+=sr/2) pcm.fill(.8,start,start+120);
+  const beat=estimateBeatGrid(pcm,sr)!;
+  assert.ok(Math.abs(beat.bpm-120)<1);
+  assert.ok(Math.abs(beat.offset-.10)<.04);
+  assert.equal(estimateBeatGrid(new Float32Array(sr*16),sr),null);
 });
 
 test('default end-of-track mix never completes early and retains the incoming playhead', async t => {

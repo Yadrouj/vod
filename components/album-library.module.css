@@ -12,3 +12,5 @@
 
 .fx{font-size:.8rem;margin:0;text-align:start}.fx summary{cursor:pointer;color:#b4c9bd;min-height:44px;align-content:center;width:fit-content;padding-inline:10px}.fx>div{display:flex;gap:6px;flex-wrap:wrap}.fx button{min-height:44px;background:none;color:#ddd;border:1px solid #ffffff22;padding-inline:14px;border-radius:12px!important}.fx button[aria-pressed=true]{color:#14281b;background:#b9ebce}.fx :focus-visible{outline:2px solid #b9ebce}
 .soundTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;direction:rtl}
+.cover[data-yalda-thumb]{position:relative}
+.cover[data-yalda-thumb]>img{width:100%;height:100%;object-fit:cover;border-radius:inherit!important}
