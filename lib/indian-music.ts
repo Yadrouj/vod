@@ -1,69 +1,109 @@
-// Editorial selection, in listening order. Chart entries were present in
-// Apple Music India's Top Songs feed on the date below. No live chart fetch,
-// previews, media URLs or player embeds are needed to render the shelf.
-export const indiaChart = {
-  date: "2026-12-25",
-  source: "https://rss.marketingtools.apple.com/api/v2/in/music/most-played/50/songs.json",
+﻿import { searchText } from "./typo-search";
+
+export const indianMusicSources = {
+  upmusics: {
+    name: "UpMusics",
+    url: "https://upmusics.com/دانلود-آهنگ-های-هندی/",
+  },
+  "musics-fa": {
+    name: "Musics-Fa",
+    url: "https://musics-fa.com/download-song/01105606/",
+  },
+  sevilmusics: {
+    name: "Sevil Musics",
+    url: "https://sevilmusics.com/article/ahangehendi/",
+  },
 } as const;
 
-type Track = {
+export type IndianMusicSource = keyof typeof indianMusicSources;
+
+export type IndianTrack = {
   title: string;
-  artist: string;
-  kind: "chart" | "classic";
-  href: `/music/${string}?play=1` | `https://music.apple.com/in/${string}`;
+  persianTitle: string;
+  artist?: string;
+  aliases?: readonly string[];
+  sources: readonly IndianMusicSource[];
+  catalog?: { id: string; provider: string };
 };
 
-export const indianMusic: readonly Track[] = [
-  {
-    title: "Ashke", artist: "Karan Aujla & MXRCI", kind: "chart",
-    href: "https://music.apple.com/in/album/ashke/6814002539?i=6814002647",
-  },
-  {
-    title: "Jai Ho", artist: "A.R. Rahman · Sukhvinder Singh, Tanvi Shah, Mahalaxmi Iyer & Vijay Prakash", kind: "classic",
-    href: "/music/worldofmusic-69835?play=1",
-  },
-  {
-    title: "Dilruba Dilnasheen", artist: "Rito Riba & Siddhant Kaushal", kind: "chart",
-    href: "https://music.apple.com/in/album/dilruba-dilnasheen/6819312748?i=6819312875",
-  },
-  {
-    title: "Chaiyya Chaiyya", artist: "Sukhwinder Singh & Sapna Awasthi", kind: "classic",
-    href: "https://music.apple.com/in/song/1127827617",
-  },
-  {
-    title: "Tu Mil Jaaye", artist: "Sachin-Jigar, Arijit Singh, Ed Sheeran, Madhubanti Bagchi & Kumaar", kind: "chart",
-    href: "https://music.apple.com/in/album/tu-mil-jaaye-from-king/6829145292?i=6829145293",
-  },
-  {
-    title: "Ringa Ringa", artist: "A.R. Rahman · Alka Yagnik & Ila Arun", kind: "classic",
-    href: "/music/worldofmusic-69828?play=1",
-  },
-  {
-    title: "Veezha Veera", artist: "Sai Abhyankkar, Tippu & Arun Srinivasan", kind: "chart",
-    href: "https://music.apple.com/in/album/veezha-veera-from-om-chapter-1-udhiram-the-blood-wood-tamil/6824473544?i=6824473553",
-  },
-  {
-    title: "Tujhe Dekha To", artist: "Lata Mangeshkar & Kumar Sanu", kind: "classic",
-    href: "https://music.apple.com/in/song/1610795469",
-  },
-  {
-    title: "Arz Kiya Hai", artist: "Anuv Jain · Coke Studio Bharat", kind: "chart",
-    href: "https://music.apple.com/in/album/arz-kiya-hai-coke-studio-bharat/1831237583?i=1831237608",
-  },
-  {
-    title: "Tum Hi Ho", artist: "Mithoon & Arijit Singh", kind: "classic",
-    href: "https://music.apple.com/in/song/1073359419",
-  },
-  {
-    title: "Khuda Jaane", artist: "Vishal & Shekhar, KK & Shilpa Rao", kind: "chart",
-    href: "https://music.apple.com/in/album/khuda-jaane/673521054?i=673521359",
-  },
-  {
-    title: "Aaj Ki Raat", artist: "Sonu Nigam, Mahalaxmi Iyer & Alisha Chinai", kind: "classic",
-    href: "/music/worldofmusic-69831?play=1",
-  },
-  {
-    title: "Pal Pal Dil Ke Paas", artist: "Kishore Kumar", kind: "classic",
-    href: "https://music.apple.com/in/song/1444017326",
-  },
+const both = ["upmusics", "musics-fa"] as const;
+const all = [...both, "sevilmusics"] as const;
+
+// Titles from the three publisher collections, reviewed on 2026-12-25.
+// Publisher pages are references in the search index, with no imported audio.
+export const indianMusic: readonly IndianTrack[] = [
+  { title: "Tum Hi Ho", persianTitle: "توم هی هو", artist: "Arijit Singh", aliases: ["آرجیت سینگ", "آریجیت سینگ", "तुम ही हो", "अरिजीत सिंह"], sources: both },
+  { title: "Jai Ho", persianTitle: "جی هو", artist: "A.R. Rahman", aliases: ["آر رحمان", "जय हो", "Slumdog Millionaire"], sources: [], catalog: { id: "worldofmusic-69835", provider: "World of Music" } },
+  { title: "Chaleya", persianTitle: "چالیا", artist: "Arijit Singh", aliases: ["آرجیت سینگ", "آریجیت سینگ", "चलेया", "अरिजीत सिंह", "Jawan"], sources: both },
+  { title: "Kala Chashma", persianTitle: "کالا چشما", aliases: ["काला चश्मा", "Baar Baar Dekho"], sources: all },
+  { title: "Jalebi Baby", persianTitle: "جلبی بیبی", artist: "Tesher", aliases: ["Jalebi Baby", "जलेबी बेबी"], sources: ["sevilmusics"] },
+  { title: "Janam Janam", persianTitle: "جنم جنم", aliases: ["जनम जनम", "Dilwale"], sources: both },
+  { title: "Kaavaalaa", persianTitle: "کاوالا", aliases: ["Kaavaala", "Kaavalaa", "Jailer", "जेलर"], sources: both },
+  { title: "Ringa Ringa", persianTitle: "رینگا رینگا", artist: "A.R. Rahman", aliases: ["آر رحمان", "Slumdog Millionaire"], sources: [], catalog: { id: "worldofmusic-69828", provider: "World of Music" } },
+  { title: "Ramaiya Vastavaiya (Remix)", persianTitle: "رامایا مساویا", aliases: ["रमैया वस्तावैया"], sources: [], catalog: { id: "musicfa-88d3afb4a32b28", provider: "Musics-Fa" } },
+  { title: "Tu Meri", persianTitle: "تو مری", aliases: ["तू मेरी", "Bang Bang"], sources: both },
+  { title: "Dilbar", persianTitle: "دلبر دلبر", aliases: ["दिलबर"], sources: all },
+  { title: "Sawan Aaya Hai", persianTitle: "ساون آیا هه", artist: "Arijit Singh", aliases: ["آرجیت سینگ", "آریجیت سینگ", "सावन आया है", "अरिजीत सिंह"], sources: both },
+  { title: "Aaj Ki Raat", persianTitle: "آج کی رات", artist: "Sonu Nigam · Mahalaxmi Iyer · Alisha Chinai", aliases: ["آج کی رات", "आज की रात"], sources: [], catalog: { id: "worldofmusic-69831", provider: "World of Music" } },
+  { title: "Kabhi Jo Baadal Barse", persianTitle: "کبی جو بادل", aliases: ["کابھی جو بادل", "कभी जो बादल बरसे"], sources: both },
+  { title: "Raabta", persianTitle: "رابتا", aliases: ["Raabta", "राब्ता", "رابطه"], sources: both },
+  { title: "Mere Nishaan", persianTitle: "مره نیشان", aliases: ["मेरे निशान", "Darshan Raval", "دارشان", "Mere Nishaan"], sources: all },
+  { title: "Hamdard", persianTitle: "همدرد", artist: "Arijit Singh", aliases: ["Humdard", "آرجیت سینگ", "آریجیت سینگ", "हमदर्द", "अरिजीत सिंह"], sources: both },
+  { title: "Main Yahaan Hoon", persianTitle: "مین یاهان هو", aliases: ["Main Yahan Hoon", "मैं यहाँ हूँ", "Veer Zaara"], sources: both },
+  { title: "Mercy", persianTitle: "مرسی", artist: "Badshah", aliases: ["بادشاه"], sources: all },
+  { title: "Saturday Saturday", persianTitle: "ستردی ستردی", aliases: ["Saturday Saturday"], sources: all },
+  { title: "Naah", persianTitle: "ناح کوریه", aliases: ["Naah Goriye", "नाह"], sources: all },
+  { title: "Thodi Jagah", persianTitle: "تودی جاگا", artist: "Arijit Singh", aliases: ["Todi Jagah", "آرجیت سینگ", "آریجیت سینگ", "अरिजीत सिंह", "थोड़ी जगह"], sources: both },
+  { title: "Ranjha", persianTitle: "رنجها", aliases: ["Ranjha", "रांझा", "Shershaah"], sources: both },
+  { title: "Bom Diggy", persianTitle: "بوم دیگی دیگی بام بام", aliases: ["Bom Diggy Diggy"], sources: all },
+  { title: "Mundian", persianTitle: "موندیان", aliases: ["Mundian", "Mundian To Bach Ke"], sources: all },
+  { title: "Ishqam", persianTitle: "عشقم دلبر دیدی نه", aliases: ["Mika Singh", "Ali Quli Mirza", "میکا سینگ"], sources: all },
+  { title: "Mashallah", persianTitle: "ماشالا ماشالا", aliases: ["Mashallah", "Ek Tha Tiger", "माशाअल्लाह"], sources: both },
+  { title: "Manike Mage Hithe", persianTitle: "مانیکه ماگه هیته", artist: "Yohani", aliases: ["Manike", "یوهانی"], sources: both },
+  { title: "Desi Girl", persianTitle: "دسی گرل", aliases: ["देसी गर्ल"], sources: ["sevilmusics"] },
+  { title: "Cutiepie", persianTitle: "کیوتی پای", aliases: ["Cutie Pie"], sources: ["sevilmusics"] },
+  { title: "Baaki Baatein Peene Baad", persianTitle: "باقی باتین پینے بعد", sources: ["sevilmusics"] },
+  { title: "Thug Ranjha", persianTitle: "تاگ رنجها", sources: ["sevilmusics"] },
+  { title: "Beat Juunglee", persianTitle: "بیت جنگلی", sources: ["sevilmusics"] },
+  { title: "Lado Rani", persianTitle: "لادو رانی", sources: all },
 ];
+
+const countryQueries = new Set([
+  "indian", "india", "indian music", "indian songs", "bollywood", "bollywood music",
+  "بولیوود", "بالیوود", "هندی", "هند", "آهنگ هندی", "آهنگ های هندی", "آهنگهای هندی", "موسیقی هند",
+  "موزیک هندی", "موسیقی هندی", "भारतीय संगीत", "हिंदी गाने", "बॉलीवुड",
+].map(value => searchText(value)));
+
+export function isIndianMusicSource(value: string): value is IndianMusicSource {
+  return Object.hasOwn(indianMusicSources, value);
+}
+
+export function searchIndianMusic(query = "", source?: IndianMusicSource) {
+  const normalized = searchText(query, 160);
+  const candidates = source ? indianMusic.filter(track =>
+    track.sources.includes(source) || track.catalog?.provider === indianMusicSources[source].name
+  ) : indianMusic;
+  if (!query.trim() || countryQueries.has(normalized)) return candidates;
+  if (normalized.length < 2) return [];
+  const terms = normalized.split(" ");
+  return candidates.filter(track => {
+    const text = searchText([
+      track.title, track.persianTitle, track.artist, ...(track.aliases ?? []),
+      ...track.sources.map(id => indianMusicSources[id].name), track.catalog?.provider,
+    ].filter(Boolean).join(" "), 2000);
+    return terms.every(term => text.includes(term));
+  });
+}
+
+export function indianMusicHref(track: IndianTrack) {
+  return track.catalog ? `/music/${track.catalog.id}?play=1`
+    : `/music?indian=1&q=${encodeURIComponent(track.title)}`;
+}
+
+export function indianSourceHref(track: IndianTrack, source: IndianMusicSource) {
+  // A text fragment helps locate the song on the publisher's collection page.
+  // Some pages display English titles too.
+  const label = source === "sevilmusics" && ["Jalebi Baby", "Desi Girl", "Cutiepie", "Baaki Baatein Peene Baad", "Thug Ranjha", "Beat Juunglee", "Saturday Saturday", "Bom Diggy", "Lado Rani", "Mercy", "Mundian", "Mere Nishaan"].includes(track.title)
+    ? track.title : track.persianTitle;
+  return indianMusicSources[source].url + "#:~:text=" + encodeURIComponent(label);
+}
