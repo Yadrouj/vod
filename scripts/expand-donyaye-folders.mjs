@@ -71,10 +71,10 @@ async function findMissing(index, catalog, deadline) {
 async function listedFolders(row, fetchImpl, deadline) {
   const response = await fetchImpl(row.page, {
     redirect: 'manual', signal: AbortSignal.timeout(Math.max(1, Math.min(7000, deadline - Date.now()))),
-    headers: { 'user-agent': 'SarvNema-Season-Index/1.0', accept: 'text/html' },
+    headers: { 'user-agent': 'SarvNema-Season-Index/1.0', accept: 'text/html, application/xhtml+xml' },
   });
   if (response.status !== 200 || !response.body || response.redirected ||
-      !/^text\/html(?:;|$)/i.test(response.headers.get('content-type') || '') ||
+      !/^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(response.headers.get('content-type') || '') ||
       Number(response.headers.get('content-length')) > MAX_BYTES) {
     await response.body?.cancel();
     throw new Error('Invalid directory response');
@@ -175,6 +175,10 @@ export async function expandDonyayeFolders({
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-  expandDonyayeFolders({ file: process.argv[2] }).then(report => console.log(JSON.stringify(report)))
-    .catch(error => { console.error(error.message); process.exitCode = 1; });
+  expandDonyayeFolders({ file: process.argv[2] }).then(report => {
+    console.log(JSON.stringify(report));
+    if (report.requested && report.rejected === report.requested) {
+      throw new Error('All season directory requests failed. Check the publisher response before retrying.');
+    }
+  }).catch(error => { console.error(error.message); process.exitCode = 1; });
 }

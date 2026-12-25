@@ -63,6 +63,17 @@ test('only direct, listed, needed folders expand, preserving origin disk prefixe
   assert.equal(publishedDonyayeUrl(original, result, id), host + key + '/Show.S01E01.720p.mkv');
 });
 
+test('publisher XHTML directory pages work but arbitrary XML and external bases are ignored', async t => {
+  const { run } = await fixture(t);
+  const page = (type, base = '') => new Response('<?xml version="1.0"?>' + base + '<a href="720p.BluRay/">720p</a>',
+    { headers: { 'content-type': type } });
+  assert.equal((await run(async () => page('application/xml'))).rejected, 1);
+  assert.equal((await run(async () => page('application/xhtml+xml', '<base href="https://outside.invalid/">'))).rejected, 1);
+  const live = await run(async () => page('application/xhtml+xml; charset=UTF-8'));
+  assert.equal(live.added, 1);
+  assert.equal(live.rejected, 0);
+});
+
 test('cache survives a rebuilt index only while the same published parent is trusted, and expires after 14 days', async t => {
   const { file, cacheFile, run, index } = await fixture(t);
   assert.equal((await run(async () => html())).added, 1);
