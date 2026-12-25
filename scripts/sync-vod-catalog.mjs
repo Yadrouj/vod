@@ -12,10 +12,9 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import { donyayeArchiveUrl, DONYAYE_ARCHIVE_URL } from "../lib/donyaye-link-updates.mjs";
 
-const SOURCE_URL =
-  process.env.VOD_SOURCE_URL ||
-  "https://dls2.aparatchi-dlcenter.top/DonyayeSerial/donyaye_serial_all_archive.html";
+const SOURCE_URL = donyayeArchiveUrl(process.env.VOD_SOURCE_URL);
 const DATA_DIR = path.resolve(process.env.VOD_DATA_DIR || path.join("public", "data"));
 const WORK_DIR = path.resolve(process.env.VOD_SYNC_WORK_DIR || path.join(".media-cache", "vod-sync"));
 const CATALOG_FILE = path.join(DATA_DIR, "vod-catalog.json");
@@ -72,11 +71,31 @@ async function main() {
 
     const source = await readCatalogHeader(sourceFile);
     validateCoverage(source, previousStatus);
+    const auditEnv = {};
+    if (SOURCE_URL === DONYAYE_ARCHIVE_URL && source.totalTitles >= 22000) {
+      try {
+        await run("Refresh DonyayeSerial publisher file and episode locations", "scripts/build-donyaye-publisher.mjs", [
+          sourceFile, path.join(DRY_RUN ? runDir : "data", "donyaye-publisher.json"),
+        ]);
+        if (!DRY_RUN && !process.env.DONYAYE_REPAIR_FAILURES_FILE) {
+          try {
+            await run("Check missing DonyayeSerial quality folders against publisher season listings", "scripts/expand-donyaye-folders.mjs", []);
+          } catch (error) {
+            console.warn("Season listing refresh incomplete:", error.message);
+          }
+          const audit = path.join(WORK_DIR, "donyaye-audit.json");
+          await run("Audit DonyayeSerial file paths and rotating playback ranges", "scripts/audit-donyaye-publisher.mjs", [audit]);
+          auditEnv.DONYAYE_REPAIR_FAILURES_FILE = audit + ".failures.json";
+        }
+      } catch (error) {
+        console.warn("DonyayeSerial location index retained:", error.message);
+      }
+    }
     await run("Verify changed DonyayeSerial media before updating live links", "scripts/refresh-donyaye-links.mjs", [
       sourceFile,
       path.join(DRY_RUN ? runDir : DATA_DIR, "donyaye-link-updates.json"),
       path.join(runDir, "donyaye-link-refresh-report.json"),
-    ]);
+    ], auditEnv);
     const mergedFile = path.join(runDir, "catalog-merged.json");
     await run("Merge fresh links without deleting archive history", "scripts/merge-vod-source-stream.mjs", [
       CATALOG_FILE,

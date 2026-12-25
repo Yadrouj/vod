@@ -19,6 +19,8 @@ data/telegram-channel/
 data/media-import-backups/
 data/mcp/
 data/analytics/
+data/media-requests/
+data/donyaye-publisher.json
 public/data/titles.old/
 public/data/title-map.old.json
 public/data/vod-catalog.json.tmp-*

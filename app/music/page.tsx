@@ -9,6 +9,7 @@ import { MusicArtistCard } from "@/components/music-artist-card";
 import { MusicArtistPlaylist } from "@/components/music-artist-playlist";
 import { MusicCard } from "@/components/music-card";
 import { MusicHorizontalRail } from "@/components/music-horizontal-rail";
+import { SearchActions } from "@/components/search-actions";
 import { MusicLandingHero, type MusicArchiveStats, type MusicHeroTrack } from "@/components/music-landing-hero";
 import { YaldaMusicFeature } from "@/components/yalda-playlist-link";
 import { PersonalListenLauncher } from "@/components/personal-listen-launcher";
@@ -60,6 +61,7 @@ export default async function MusicPage({ searchParams }: Props) {
         <MusicLandingHero tracks={[]} initialQuery={q} initialKind={kind} iranian={false}/>
       </div></section>
       <section className="wrap music-content music-landing-content">
+        <SearchActions locale={locale} query={q} kind="music" />
         <Suspense key={JSON.stringify(params)} fallback={<p role="status">در حال پیدا کردن موسیقی…</p>}><FilteredMusic params={params}/></Suspense>
       </section>
     </main>;
@@ -143,6 +145,7 @@ function MusicLanding({ index, locale }: { index: LandingIndex; locale: Awaited<
         <div className="wrap">
           <MusicHeader locale={locale}/>
           <MusicLandingHero tracks={heroTracks} archiveStats={archiveStats} iranian />
+          <SearchActions locale={locale} kind="music" />
           <LandingPulse initial={{ version: index.updatedAt, updatedAt: Date.parse(index.updatedAt) > 0 ? index.updatedAt : null, recentCount: 0 }} locale={locale} endpoint="/api/music/pulse" updatesHref="/music?fresh=week" />
         </div>
       </section>

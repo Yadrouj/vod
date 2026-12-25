@@ -1,5 +1,6 @@
 import { access, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { DONYAYE_ARCHIVE_URL, donyayeArchiveUrl } from "../lib/donyaye-link-updates.mjs";
 
 export const SCRAPER_DASHBOARD_CONFIG_FILE = path.join(process.cwd(), "data", "scraper-dashboard.json");
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -25,7 +26,7 @@ export const DEFAULT_SCRAPER_DASHBOARD_CONFIG = {
     source("world-box-office", "گیشهٔ جهان", "https://www.boxofficemojo.com/year/world/", "refresh-world-box-office.mjs"),
     source("imdb-trending", "ترند IMDb", "https://www.imdb.com/chart/moviemeter/", "refresh-imdb-trending.mjs"),
     source("imdb-trailers", "تریلر ۱۰۰ فیلم جدید و محبوب", "https://www.imdb.com/trailers/", "refresh-imdb-trailers.mjs"),
-    source("video", "کاتالوگ فیلم و سریال", "https://dls2.aparatchi-dlcenter.top/DonyayeSerial/donyaye_serial_all_archive.html", "sync-vod-catalog.mjs"),
+    source("video", "کاتالوگ فیلم و سریال", DONYAYE_ARCHIVE_URL, "sync-vod-catalog.mjs"),
     source("f2my", "فیلم و سریال F2MY", "https://www.f2my.top/", "scrape-f2my-catalog.mjs"),
     source("curated-video", "منابع منتخب ویدیویی", "https://www.moviesho.com/", "refresh-curated-vod.mjs"),
     source("public-video", "منابع جدید فیلم و سریال", "https://familymovie.tr/", "refresh-public-vod.mjs"),
@@ -89,7 +90,7 @@ export function sanitizeScraperDashboardConfig(value) {
     return {
       id,
       name: text(item?.name, sourceFallback.name, 100),
-      siteUrl: url(item?.siteUrl, sourceFallback.siteUrl),
+      siteUrl: url(id === "video" ? donyayeArchiveUrl(item?.siteUrl) : item?.siteUrl, sourceFallback.siteUrl),
       scraper: text(item?.scraper, sourceFallback.scraper, 100),
       enabled: item?.enabled !== false,
       startHour: hour(item?.startHour, sourceFallback.startHour),

@@ -46,6 +46,9 @@
 .externalLinks { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 18px; font-size: 11px; color: #bcb6a7; }
 .externalLinks a { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
 .externalLinks a:hover { color: var(--gold); }
+.externalLinks[data-series-listings] { align-items: center; gap: 2px 18px; margin: 8px 0 0; font-size: 13px; }
+.externalLinks[data-series-listings] strong { width: 100%; color: #eedba3; }
+.externalLinks[data-series-listings] a { min-height: 44px; color: #d6e9e0; text-decoration: underline; text-underline-offset: 4px; }
 .availability { font-size: 13px; line-height: 1.8; color: #d8c993; }
 .page .hero :global(.trailer-controls) { position: absolute; left: max(32px,calc((100% - 1280px)/2)); bottom: 4px; z-index: 2; display: flex; gap: 6px; align-items: center; color: #e3d9bc; font-size: 11px; }
 .page :global(.trailer-controls button) { display: flex; align-items: center; justify-content: center; gap: 7px; background: #171810d9; border: 1px solid var(--edge); min-width: 40px; min-height: 40px; border-radius: 20px !important; padding: 8px 12px; color: var(--gold); cursor: pointer; }

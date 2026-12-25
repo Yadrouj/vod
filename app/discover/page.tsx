@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CirclePlus } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
+import { LanguageToggle } from "@/components/language-toggle";
+import { getLocale } from "@/lib/server-locale";
+import { discoverKind, searchActionHref } from "@/lib/discover-links";
+import { Finder } from "./finder";
+import styles from "./finder.module.css";
+
+export const metadata: Metadata = {
+  title: "جستجوی توصیفی فیلم، سریال و موسیقی | سرونما",
+  robots: { index: false, follow: true },
+};
+
+export default async function DiscoverPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [locale, params] = await Promise.all([getLocale(), searchParams]);
+  const query = typeof params.q === "string" ? params.q.trim().slice(0, 160) : "";
+  const kind = discoverKind(typeof params.kind === "string" ? params.kind : undefined);
+  const fa = locale === "fa";
+  return <main className={styles.page} dir={fa ? "rtl" : "ltr"}>
+    <header>
+      <BrandLogo compact locale={locale} />
+      <LanguageToggle locale={locale} />
+      <Link href={searchActionHref("/request", query, kind)} prefetch={false}>
+        <CirclePlus aria-hidden size={17} />{fa ? "درخواست اثر" : "Request a title"}
+      </Link>
+    </header>
+    <Finder key={JSON.stringify([locale,kind,query])} query={query} kind={kind} locale={locale} />
+  </main>;
+}

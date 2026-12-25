@@ -3,12 +3,11 @@ import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
+import { DONYAYE_ARCHIVE_URL, DONYAYE_DELIVERY_HOST_RE, donyayeArchiveUrl, isDonyayePublisherSource } from "../lib/donyaye-link-updates.mjs";
 
 const execFileP = promisify(execFile);
 
-const SOURCE_URL =
-  process.argv[2] ||
-  "https://dls2.aparatchi-dlcenter.top/DonyayeSerial/donyaye_serial_all_archive.html";
+const SOURCE_URL = donyayeArchiveUrl(process.argv[2]);
 const OUT_FILE =
   process.argv[3] || path.join("public", "data", "vod-archive.json");
 
@@ -67,7 +66,7 @@ function inferRelease(label, href) {
   return match ? match[1] : null;
 }
 
-export function parseArchive(html) {
+export function parseArchive(html, sourceUrl = DONYAYE_ARCHIVE_URL) {
   const blocks = html.split(/<hr\s*\/?>/i);
   const items = [];
 
@@ -94,31 +93,22 @@ export function parseArchive(html) {
       /<b>\s*IMDb Rates:\s*<\/b>\s*([^<]+)/i.exec(block)?.[1] ?? ""
     );
     const links = [];
-    const linkPattern =
-      /<p[^>]*>\s*<a\s+href="([^"]+)"[^>]*>(.*?)<\/a>\s*\/\s*([^<]+)<\/p>/gis;
-    let linkMatch;
-
-    while ((linkMatch = linkPattern.exec(block))) {
-      const before = block.slice(0, linkMatch.index);
-      const groupMatch = /<p[^>]*>\s*<b>(SoftSub|Dubbed|HardSub|Subtitle|نسخه دوبله|زیرنویس چسبیده)<\/b>\s*<\/p>/gi;
-      let currentGroup = "Unknown";
-      let group;
-      while ((group = groupMatch.exec(before))) currentGroup = stripTags(group[1]);
-
-      const href = decodeEntities(linkMatch[1]);
-      const label = stripTags(linkMatch[2]);
-      const size = parseSize(linkMatch[3]);
-
-      links.push({
-        label,
-        url: href,
-        size,
-        group: currentGroup,
-        quality: inferQuality(label, href),
-        release: inferRelease(label, href),
-        sourceProvider: "donyayeserial",
-        sourceUrl: SOURCE_URL,
-      });
+    let currentGroup = "Unknown";
+    for (const [, paragraph] of block.matchAll(/<p\b[^>]*>(.*?)<\/p>/gis)) {
+      const group = /^\s*<b>(SoftSub|Dubbed|HardSub|Subtitle|نسخه دوبله|زیرنویس چسبیده)<\/b>\s*$/i.exec(paragraph);
+      if (group) { currentGroup = group[1]; continue; }
+      // A film row contains one file plus a size. A series row can contain
+      // several quality folders separated by slashes. Keep each label local.
+      for (const [, , rawHref, rawLabel, tail] of paragraph.matchAll(/<a\s+href=(["'])(.*?)\1[^>]*>(.*?)<\/a>\s*(?:\/\s*([^<]*))?/gis)) {
+        const href = decodeEntities(rawHref);
+        if (!/^https?:\/\//i.test(href)) continue;
+        const label = stripTags(rawLabel);
+        links.push({
+          label, url: href, size: parseSize(tail || ""), group: currentGroup,
+          quality: inferQuality(label, href), release: inferRelease(label, href),
+          sourceProvider: "donyayeserial", sourceUrl,
+        });
+      }
     }
 
     const qualities = Array.from(
@@ -156,15 +146,19 @@ async function fetchArchive(url) {
       "-A",
       UA,
       "--write-out",
-      "\n__SARVNEMA_HTTP_STATUS__:%{http_code}",
+      "\n__SARVNEMA_HTTP_STATUS__:%{http_code} %{url_effective}",
       url,
     ],
     { maxBuffer: 64 * 1024 * 1024 }
   );
-  const marker = /\n__SARVNEMA_HTTP_STATUS__:(\d{3})\s*$/.exec(stdout);
+  const marker = /\n__SARVNEMA_HTTP_STATUS__:(\d{3}) (\S+)\s*$/.exec(stdout);
   const status = Number(marker?.[1] ?? 0);
   const body = marker ? stdout.slice(0, marker.index) : stdout;
-  return { status, body };
+  const effective = marker?.[2] || url;
+  if (isDonyayePublisherSource(url) && !isDonyayePublisherSource(effective)) {
+    throw new Error("Archive redirected away from a known publisher source");
+  }
+  return { status, body, effective };
 }
 
 async function main() {
@@ -177,7 +171,7 @@ async function main() {
       attempts.push({ url: candidate, status: response.status, bytes: Buffer.byteLength(response.body) });
       if (response.status >= 200 && response.status < 300 && looksLikeArchive(response.body)) {
         html = response.body;
-        resolvedSourceUrl = candidate;
+        resolvedSourceUrl = response.effective;
         break;
       }
       if (isIranIpBlock(response.body)) attempts[attempts.length - 1].reason = "iran-ip-required";
@@ -190,7 +184,7 @@ async function main() {
     throw new Error(`${blocked ? "Archive access requires an Iranian server IP. " : "No healthy archive endpoint was found. "}Existing data was preserved. Attempts: ${JSON.stringify(attempts)}`);
   }
 
-  const items = parseArchive(html);
+  const items = parseArchive(html, resolvedSourceUrl);
   const linkCount = items.reduce((sum, item) => sum + item.links.length, 0);
   if (items.length < 100 || linkCount < 1_000) {
     throw new Error(`Archive validation failed (${items.length} titles / ${linkCount} links). Existing data was preserved.`);
@@ -233,7 +227,8 @@ function sourceCandidates(sourceUrl) {
   const parsed = new URL(sourceUrl);
   const hostMatch = /^(dls\d*)\.(.+)$/i.exec(parsed.hostname);
   if (!hostMatch) return [sourceUrl];
-  const hosts = ["dls2", "dls", "dls3", "dls4", "dls5", "dls6", "dls7", "dls8", "dls9"];
+  const hosts = ["dls2", "dls", "dls3", "dls4", "dls5", "dls6", "dls7", "dls8", "dls9"]
+    .filter(host => !isDonyayePublisherSource(sourceUrl) || DONYAYE_DELIVERY_HOST_RE.test(host + "." + hostMatch[2]));
   return Array.from(new Set([sourceUrl, ...hosts.map((host) => {
     const candidate = new URL(sourceUrl);
     candidate.hostname = `${host}.${hostMatch[2]}`;

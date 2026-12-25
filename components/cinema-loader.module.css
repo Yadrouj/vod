@@ -1,0 +1,13 @@
+.loader { display:grid; place-items:center; min-height:126px; perspective:500px; }
+.lens { width:80px; height:80px; position:relative; transform-style:preserve-3d; }
+.lens span,.lens i { position:absolute; border-radius:50%!important; }
+.lens span { inset:0; border:2px solid #acdcca29; border-top-color:#e9ffed; border-bottom-color:#b48447; box-shadow:inset 0 0 10px #8ce8d116; }
+.lens span:nth-child(2) {inset:5px; border-top-color:#80ecc6; transform:rotateY(60deg);}
+.lens span:nth-child(3) {inset:10px; border-top-color:#ffe5ac; transform:rotateX(-55deg);}
+.lens i { inset:17px; background-size:contain; transform:translateZ(20px); }
+@media (prefers-reduced-motion:no-preference){
+ .lens span {animation:iris 2.35s linear infinite;}
+ .lens span:nth-child(2){animation-duration:1.9s;animation-direction:reverse;}
+ .lens span:nth-child(3){animation-delay:-1.4s;}
+ @keyframes iris {from{transform:rotateZ(0deg) rotateX(58deg) rotateY(12deg)} to{transform:rotateZ(360deg) rotateX(58deg) rotateY(12deg)}}
+}

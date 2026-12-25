@@ -1,11 +1,10 @@
 import { execFile } from "node:child_process";
 import { copyFile } from "node:fs/promises";
 import { promisify } from "node:util";
+import { donyayeArchiveUrl } from "../lib/donyaye-link-updates.mjs";
 
 const execFileP = promisify(execFile);
-const SOURCE_URL =
-  process.env.VOD_SOURCE_URL ||
-  "https://dls2.aparatchi-dlcenter.top/DonyayeSerial/donyaye_serial_all_archive.html";
+const SOURCE_URL = donyayeArchiveUrl(process.env.VOD_SOURCE_URL);
 const HAS_TMDB_KEY = Boolean(process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY);
 
 async function run(label, args) {

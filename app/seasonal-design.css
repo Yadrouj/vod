@@ -40,3 +40,63 @@ html .film-landing-content .section-head { margin-block:0 14px; }
   html[data-season="christmas"] [data-music-hero]:not([data-search-mode])::before { left: 6px; width: 108px; }
   html .film-landing-shell header.gradient-menu { width:100%; margin-inline:0; padding-inline:14px; }
 }
+
+.brand-logo .brand-mark .brand-emblem { display:block; flex:none; width:100%; height:100%; aspect-ratio:1; background: center / contain no-repeat; }
+html .brand-logo .brand-mark { position:relative; width:43px; height:43px; flex-shrink:0; }
+html .brand-logo .brand-word { font-weight:900; letter-spacing:-.035em; }
+html .brand-logo.brand-logo-compact .brand-mark { width:37px; height:37px; }
+html[data-season="christmas"] .brand-logo .brand-mark::before { width:60%; height:45%; top:-14%; transform:translateX(-65%) rotate(-15deg); }
+@media(max-width:760px) {
+  html .brand-logo .brand-mark { width:35px; height:35px; }
+}
+
+html[data-season="christmas"] .film-spotify-page { background:linear-gradient(#091916,#071714 770px,#081010 1300px); }
+html[data-season="christmas"] .film-landing-shell {background:transparent;}
+html[data-season="christmas"] [data-cinema-hero]::before {
+  width:clamp(154px,22vw,342px); top:0; left:0;
+}
+html[data-season="christmas"] .film-landing-content .section-head h2::before {
+  content:""; display:inline-block; height:.58em; width:.58em; vertical-align:middle;
+  margin-inline-end:.55em; border-radius:50%; box-shadow:0 3px 12px #db233955;
+  background:radial-gradient(circle at 32% 26%,#fff1d6,#eb5d64 26%,#b31e39 60%,#671522);
+}
+html[data-season="christmas"] .film-landing-content .section:nth-child(even) h2::before {
+  background:radial-gradient(circle at 32% 26%,#fff9e9,#ffdb86 30%,#da934b 65%,#703920);
+}
+html[data-season="christmas"] .film-landing-shell header.gradient-menu { box-shadow:none; }
+html .film-landing-content .poster { box-shadow:0 9px 22px #0003; }
+@media (prefers-reduced-motion:no-preference) and (hover:hover) {
+  html .film-landing-content .poster { transition:transform .24s ease-out; }
+  html .film-landing-content .poster:hover {transform:perspective(700px) translateY(-3px) rotateX(2deg);}
+}
+@media (prefers-reduced-motion:reduce) {
+  html,html * {scroll-behavior:auto!important;}
+}
+
+/* Text entry surfaces. Compound fields cast one shadow around the wrapper. */
+html body :is(input:not([type]),input:is([type="search"],[type="text"],[type="url"],[type="password"],[type="email"],[type="tel"],[type="number"]),textarea):not([aria-invalid="true"]) {
+  border-color:transparent!important; outline:none!important;
+  box-shadow:0 4px 14px #00000024,0 10px 28px #030e1221!important;
+}
+html body :is(input:not([type]),input:is([type="search"],[type="text"],[type="url"],[type="password"],[type="email"],[type="tel"],[type="number"]),textarea):not([aria-invalid="true"]):focus {
+  background-color:#19332f;
+  box-shadow:0 7px 24px #0003,0 0 19px #8ce3c838,inset 0 0 16px #89ffe717!important;
+}
+html body :is(.suggest-input-shell, [data-search-surface]) {
+  border:none!important;
+  box-shadow:0 6px 18px #0003,0 12px 30px #0001!important;
+}
+html body :is(.suggest-input-shell,[data-search-surface]):focus-within {
+  border:none!important;
+  outline:none;
+  box-shadow:0 8px 25px #0004,0 0 22px #8ce3c840,inset 0 0 18px #89ffe71a!important;
+}
+html body :is(.suggest-input-shell,[data-search-surface]) input:is([type],.search):not([aria-invalid="true"]):not(:disabled) {
+  border:none!important; outline:none!important; box-shadow:none!important; background-color:transparent!important;
+}
+html[dir="rtl"] [data-search-surface] input:placeholder-shown { direction:rtl; text-align:right; }
+html[dir="ltr"] [data-search-surface] input:placeholder-shown { direction:ltr; text-align:left; }
+@media(forced-colors:active) {
+  html body :is(input,textarea):enabled:not([aria-invalid=true]):focus-visible,
+  html body :is(.suggest-input-shell,[data-search-surface]):focus-within { outline:2px solid Highlight!important; }
+}

@@ -1,7 +1,7 @@
 import type { VodLink } from "./types";
-import { isDonyayeSource } from "./alternative-source-links.mjs";
+import { isDonyayeSource, sourceLinkExpiry, validAlternativeLink } from "./alternative-source-links.mjs";
 import {videoCodecHint,sameVideoEdition,unsupportedVideoCodec} from './video-codec';
-import {qualityScore} from './release-options';
+import {qualityScore, releaseKind} from './release-options';
 import {donyayeLinkKey} from './donyaye-link-updates.mjs';
 
 export function isDonyayeSerial(link?: Partial<VodLink>) {
@@ -9,7 +9,17 @@ export function isDonyayeSerial(link?: Partial<VodLink>) {
 }
 
 export function isWizardingCenter(link?: Partial<VodLink>) {
-  return link?.sourceProvider === "wizardingcenter" || /^https:\/\/downloads\.wizardingcenter\.com\//i.test(link?.url ?? "");
+  // The article also lists public mirrors. Only the original delivery host
+  // has demonstrated the regional restriction.
+  return /^https:\/\/downloads\.wizardingcenter\.com\//i.test(link?.url ?? "");
+}
+
+export function usesDolbyDigitalPlus(link?: Partial<VodLink>) {
+  const url = link?.url?.split(/[?#]/)[0] ?? "";
+  // The 720p filename omits its audio codec. Track headers for both
+  // published episodes identify E-AC-3, just like their 1080p counterparts.
+  return /(?:^|[./ _-])(?:DDP(?:\d(?:[.]\d)?)?|E-?AC-?3)(?:[. _-]|$)/i.test(url)
+    || /^https:\/\/dl5\.sermoviedown\.pw\/Series\/2026\/Harry\.Potter\/S1\/720x265\/Harry\.Potter\.and\.the\.Philosophers\.Stone\.S01E0[12]\.720p\.HEVC\.x265-MeGusta\.Sermovie\.mkv$/i.test(url);
 }
 
 export function isRegionalPlaybackSource(link?: Partial<VodLink>) {
@@ -45,23 +55,48 @@ export function needsPlaybackBuffer(media: Pick<HTMLMediaElement, "error" | "rea
   return true;
 }
 
+/** Only allow a change of Persian subtitle presentation on a checked
+ * replacement. The publisher's SoftSub release carries the original audio. */
+export function verifiedSubtitleReplacement(active: VodLink, link: VodLink) {
+  if (!isDonyayeSerial(active) || isRegionalPlaybackSource(link) || !samePlaybackEpisode(active, link)
+      || releaseKind(active.group) !== "softsub" || releaseKind(link.group) !== "hardsub"
+      || !validAlternativeLink(link) || sourceLinkExpiry(link) <= Date.now() + 60_000
+      || Date.parse(link.verifiedAt!) > Date.now()) return false;
+  const file = (source: VodLink) => [source.fileName, source.url.split(/[?#]/)[0], source.label, source.release].join(" ");
+  const previous = file(active), replacement = file(link);
+  if (/dubbed|dual[ ._-]?audio|دوبله|(?:arabic|english|turkish|french|german|spanish)[ ._-]?(?:soft|hard)?sub/i.test(previous + " " + replacement)) return false;
+  const persian = /(?:^|[\W_])(?:farsi|persian)(?=$|[\W_])|فارسی/i;
+  const originalPersian = active.subtitles?.length
+    ? active.subtitles.some(sub => /^(fa|fas|per|persian|farsi|فارسی)$/i.test(sub.language))
+    : persian.test(previous) || /[.]SoftSub[.].*DonyayeSerial[.]/i.test(previous);
+  return originalPersian && persian.test(replacement);
+}
+
 /** Explicit user choices win; passive history must not pin a regional source. */
-export function preferredPlaybackIndex(sources: VodLink[], requested?: string, remembered?: string) {
+export function preferredPlaybackIndex(sources: VodLink[], requested?: string, remembered?: string,
+  failed: ReadonlySet<string> = new Set()) {
   const explicit = sources.findIndex(link => matchesPlaybackSource(link, requested));
   if (explicit >= 0) return explicit;
-  const previous = sources.findIndex(link => matchesPlaybackSource(link, remembered));
-  if (previous < 0) return sources.length ? 0 : -1;
-  if (!isDonyayeSerial(sources[previous])) {
-    const safer = sources.findIndex(link => !isDonyayeSerial(link) && samePlaybackEpisode(link, sources[previous])
-      && playbackCodecRisk(link) < playbackCodecRisk(sources[previous]));
+  if (!sources.length) return -1;
+  const previous = Math.max(0, sources.findIndex(link => matchesPlaybackSource(link, remembered)));
+  const current = sources[previous];
+  const untried = (link: VodLink) => !failed.has(link.url) && samePlaybackEpisode(link, current);
+  if (!isDonyayeSerial(current)) {
+    if (!remembered && !failed.has(current.url)) return previous;
+    const safer = sources.findIndex(link => untried(link) && !isDonyayeSerial(link) && sameVideoEdition(link, current)
+      && (failed.has(current.url) || playbackCodecRisk(link) < playbackCodecRisk(current)));
     return safer >= 0 ? safer : previous;
   }
-  const alternative = sources.findIndex(link => !isDonyayeSerial(link) && samePlaybackEpisode(link, sources[previous]));
+  const alternative = sources.findIndex(link => untried(link) && !isDonyayeSerial(link) && sameVideoEdition(link, current));
   if (alternative >= 0) return alternative;
-  const key = donyayeLinkKey(sources[previous].url);
-  const refreshed = key && !hasFreshPlaybackProof(sources[previous])
-    ? sources.findIndex(link => donyayeLinkKey(link.url) === key && hasFreshPlaybackProof(link)) : -1;
-  return refreshed >= 0 ? refreshed : previous;
+  if (remembered && current.sourceOriginalUrl === remembered && hasFreshPlaybackProof(current) && !failed.has(current.url)) return previous;
+  const key = donyayeLinkKey(current.url);
+  const refreshed = key && !hasFreshPlaybackProof(current)
+    ? sources.findIndex(link => untried(link) && donyayeLinkKey(link.url) === key && hasFreshPlaybackProof(link)) : -1;
+  if (refreshed >= 0) return refreshed;
+  const subtitled = sources.findIndex(link => untried(link) && verifiedSubtitleReplacement(current, link));
+  if (subtitled >= 0) return subtitled;
+  return previous;
 }
 
 export function regionalPlaybackHint(fa: boolean, link?: Partial<VodLink>) {
@@ -92,14 +127,17 @@ export function recoverySources<T extends Partial<VodLink> & Pick<VodLink, "url"
 export function sourceHost(link: Pick<VodLink, "url">) {
   try { return new URL(link.url).hostname; } catch { return ""; }
 }
-/** Automatic recovery never changes episode or dubbing/subtitle preference. */
+/** Prefer the same edition. A failed regional soft-sub stream can use a
+ * verified burned-in Persian alternative without changing audio or episode. */
 export function nextPlaybackRecovery(active:VodLink,sources:VodLink[],failed:ReadonlySet<string>,code:number,probe:Pick<HTMLMediaElement,'canPlayType'>|null=null) {
   return recoverySources(active,sources,{differentServerFirst:code!==3})
-    .filter(({link})=>!failed.has(link.url)&&sameVideoEdition(link,active)&&!unsupportedVideoCodec(link,probe)
+    .filter(({link})=>!failed.has(link.url)&&(sameVideoEdition(link,active)||verifiedSubtitleReplacement(active,link))&&!unsupportedVideoCodec(link,probe)
       && !(code===3&&videoCodecHint(active).penalty>0&&videoCodecHint(link).penalty>=videoCodecHint(active).penalty))
-    .sort((a,b)=>videoCodecHint(a.link).penalty-videoCodecHint(b.link).penalty
+    .sort((a,b)=>Number(isDonyayeSerial(a.link))-Number(isDonyayeSerial(b.link))
+      || Number(sameVideoEdition(b.link,active))-Number(sameVideoEdition(a.link,active))
+      || videoCodecHint(a.link).penalty-videoCodecHint(b.link).penalty
       || playbackCodecRisk(a.link)-playbackCodecRisk(b.link)
-      || (code===3?Math.abs(qualityScore(a.link.quality)-qualityScore(active.quality))-Math.abs(qualityScore(b.link.quality)-qualityScore(active.quality)):0))[0];
+      || Math.abs(qualityScore(a.link.quality)-qualityScore(active.quality))-Math.abs(qualityScore(b.link.quality)-qualityScore(active.quality)))[0];
 }
 
 export function playbackFailureText(code: number, fa: boolean, link?: Partial<VodLink>) {

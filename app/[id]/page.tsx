@@ -130,6 +130,17 @@ export default async function DetailPage({ params }: Props) {
               </div>
               {!canPlay && <p className={styles.availability}>{isOldIranianArchive && fa ? "این عنوان در فهرست آرشیوی ثبت شده، اما لینک پخشِ تأییدشده ندارد. لینک منبع و جست‌وجوی YouTube پایین در دسترس‌اند؛ هنگام پیدا شدن نسخهٔ عمومیِ قابل‌پخش، همان‌جا به پلیر اضافه می‌شود." : fa ? "نسخه قابل پخش آنلاین هنوز در آرشیو نیست؛ لینک‌های موجود را در بخش دانلود بررسی کنید." : "No browser-playable release is available yet. Check the available download links below."}</p>}
               {regionalSource && <details className="source-region-notice"><summary>{fa ? "راهنمای VPN و محدودیت منبع" : "VPN & source availability"}</summary><p>{regionalPlaybackHint(fa, regionalSource)}</p></details>}
+              {item.imdbCode === "tt13918446" && (
+                <nav className={styles.externalLinks} data-series-listings aria-labelledby="series-listings-label">
+                  <strong id="series-listings-label">{fa ? "صفحهٔ سریال در سایت‌های دیگر" : "Series pages on other sites"}</strong>
+                  <a href="https://bamabin.com/series/harry-potter/" target="_blank" rel="noopener noreferrer">
+                    {fa ? "بامابین · نیاز به اشتراک" : "Bamabin · Subscription required"}<ArrowUpLeft size={14} aria-hidden />
+                  </a>
+                  <a href="https://9movie.info/series/harry-potter-2026" target="_blank" rel="noopener noreferrer">
+                    {fa ? "ناین‌مووی · ورود برای دانلود" : "9Movie · Sign in to download"}<ArrowUpLeft size={14} aria-hidden />
+                  </a>
+                </nav>
+              )}
               <div className={styles.externalLinks}>
                 <ContentShare kind="video" id={item.imdbCode} title={title}/>
                 <a href={subzoneSearchUrl(item.title, item.year)} target="_blank" rel="noreferrer">{t.title.subzoneSubtitles}<ArrowUpLeft size={14} aria-hidden="true" /></a>

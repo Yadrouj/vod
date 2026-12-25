@@ -7,6 +7,7 @@ import { plainText } from "./moviesho-source-lib.mjs";
 
 export const SOURCE = "https://wizardingcenter.com/articles/news/hp-tv-series/harry-potter-tv-show-s1-download/";
 const ID = "tt13918446";
+const tokenLink = /^https:\/\/wizardingcenter\.com\/\?wc_dl_media=[\w-]{1,1024}$/i;
 const digits = text => text.replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15));
 const classes = attrs => attrs.match(/(?:^|\s)class\s*=\s*["']([^"']+)["']/i)?.[1].split(/\s+/) || [];
 
@@ -15,7 +16,8 @@ export function parseWizardingEpisodes(html) {
   for (const [, attrs, body] of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<details\b([^>]*)>([\s\S]*?)<\/details>/gi)) {
     const card = classes(attrs);
     if (!card.includes("wc-hp-ep-card") || card.includes("wc-hp-soon")) continue;
-    const title = body.match(/<span\b[^>]*class=["']wc-hp-ep-title["'][^>]*>([^<]+)<\/span>/i)?.[1] || "";
+    const title = [...body.matchAll(/<span\b([^>]*)>([\s\S]*?)<\/span>/gi)]
+      .find(([, attrs]) => classes(attrs).includes("wc-hp-ep-title"))?.[2] || "";
     const episode = Number(digits(plainText(title)).match(/^قسمت\s+0?([1-8])$/u)?.[1]);
     if (!episode) continue;
     // Each card contains all three badge labels, even when hidden by CSS.
@@ -23,11 +25,12 @@ export function parseWizardingEpisodes(html) {
     for (const [, button, label] of body.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
       const flags = classes(button);
       if (!flags.includes("wc-hp-btn-primary") || flags.includes("wc-hp-btn-disabled") || /aria-disabled=["']true/i.test(button)) continue;
-      const url = button.match(/\shref\s*=\s*["'](https:\/\/wizardingcenter\.com\/\?wc_dl_media=[\w-]{1,1024})["']/i)?.[1];
+      const url = button.match(/\shref\s*=\s*["']([^"']{1,1200})["']/i)?.[1];
       const quality = digits(plainText(label)).match(/\b(?:720|1080|2160)p\b/i)?.[0].toLowerCase();
-      if (!url || !quality) continue;
+      if (!url || !quality || (!tokenLink.test(url) && !directFile(url, { episode, quality }))) continue;
       const size = plainText(label).match(/\b[\d.]+\s*(?:MB|GB)\b/i)?.[0] || null;
-      links.set(episode + ":" + quality, { episode, quality, group, size, url });
+      // Multiple codecs and subtitle editions may share the same resolution.
+      links.set(url, { episode, quality, group, size, url });
     }
   }
   return [...links.values()];
@@ -49,46 +52,99 @@ async function readArticle(fetchImpl, signal) {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-async function verifyEpisode(candidate, fetchImpl, signal) {
-  const options = { method: "HEAD", redirect: "manual", signal };
-  const redirect = await fetchImpl(candidate.url, options);
-  if (![301, 302, 303, 307, 308].includes(redirect.status)) return null;
-  const url = redirect.headers.get("location") || "";
-  // Only follow the publisher's direct, permanent filenames. Never save the opaque article token.
+function directFile(url, candidate) {
+  if (typeof url !== "string") return null;
+  const mirror = url.match(/^https:\/\/dl5\.sermoviedown\.pw\/Series\/2026\/Harry\.Potter\/S1\/(1080HD|720x265)\/(Harry\.Potter(?:\.and\.the\.Philosophers\.Stone)?\.S01E0([1-8])\.(1080p|720p)\.[\w.-]{1,160}\.Sermovie\.mkv)$/);
+  if (mirror) {
+    const [, directory, filename, episode, quality] = mirror;
+    if (Number(episode) !== candidate.episode || quality !== candidate.quality || !directory.startsWith(quality.slice(0, -1))) return null;
+    if (/\b(?:teaser|preview|trailer|sample|clip)\b/i.test(filename)) return null;
+    return filename;
+  }
   const file = url.match(/^https:\/\/downloads\.wizardingcenter\.com\/(Harry\.Potter\.and\.the\.Philosophers\.Stone\.S01E0([1-8])\.[\w.-]{1,200}\.(?:mp4|mkv))$/i);
   if (!file || Number(file[2]) !== candidate.episode || file[1].match(/\b(?:720|1080|2160)p\b/i)?.[0].toLowerCase() !== candidate.quality) return null;
-  const link = { ...candidate, url, fileName: file[1], season: 1, sourceProvider: "wizardingcenter",
+  return file[1];
+}
+
+async function resolveEpisode(candidate, fetchImpl, signal) {
+  let url = candidate.url;
+  if (tokenLink.test(url)) {
+    const redirect = await fetchImpl(url, { method: "HEAD", redirect: "manual", signal });
+    if (![301, 302, 303, 307, 308].includes(redirect.status)) return null;
+    url = redirect.headers.get("location") || "";
+  }
+  // Only follow the publisher's direct, permanent filenames. Never save the opaque article token.
+  const fileName = directFile(url, candidate);
+  if (!fileName) return null;
+  return { ...candidate, url, fileName, season: 1, sourceProvider: "wizardingcenter",
     sourceUrl: SOURCE, mediaKind: "video", release: null,
     label: "S01E0" + candidate.episode + " / " + candidate.quality + " / Wizarding Center" };
-  const result = await fetchImpl(url, { ...options, headers: { Range: "bytes=524288-524291" } });
+}
+
+async function verifyFile(link, previous, fetchImpl, signal) {
+  const options = { redirect: "manual", headers: { Range: "bytes=524288-524291" } };
+  let result = await fetchImpl(link.url, { ...options, method: "HEAD", signal: signal(8000) });
+  // Some origins reject HEAD for an otherwise working file. Only mark a
+  // formerly verified URL unavailable after an independent ranged GET agrees.
+  const confirmMissing = previous && [404, 410].includes(result.status);
+  if (confirmMissing || [200, 405, 501].includes(result.status)) {
+    result = await fetchImpl(link.url, { ...options, method: "GET", signal: signal(8000) });
+    await result.body?.cancel();
+    if (confirmMissing && [404, 410].includes(result.status)) return { ...previous, unavailableAt: new Date().toISOString() };
+  }
   const total = Number(result.headers.get("content-range")?.match(/^bytes 524288-524291\/(\d+)$/i)?.[1]);
   if (result.status !== 206 || Number(result.headers.get("content-length")) !== 4 ||
       !Number.isSafeInteger(total) || total < 8 * 1024 ** 2 ||
       !/^(?:application\/octet-stream|video\/(?:mp4|x-matroska))(?:;|$)/i.test(result.headers.get("content-type") || "")) return null;
-  link.verifiedAt = new Date().toISOString();
-  return validAlternativeLink(link) ? link : null;
+  const verified = { ...link, verifiedAt: new Date().toISOString() };
+  delete verified.unavailableAt;
+  return validAlternativeLink(verified) ? verified : null;
 }
 
 export async function refreshWizardingCenter({ fetchImpl = fetch,
   output = path.join(process.env.VOD_DATA_DIR || "public/data", "alternative-source-links.json") } = {}) {
   const deadline = Math.min(Number(process.env.MAINTENANCE_DEADLINE) || Infinity, Date.now() + 60000);
   const signal = ms => AbortSignal.timeout(Math.max(0, Math.min(ms, deadline - Date.now())));
-  const candidates = parseWizardingEpisodes(await readArticle(fetchImpl, signal(15000)));
-  const links = [];
-  for (const candidate of candidates) {
-    if (Date.now() >= deadline) break;
-    const verified = await verifyEpisode(candidate, fetchImpl, signal(8000)).catch(() => null);
-    if (verified) links.push(verified);
-  }
-  if (!links.length) throw new Error("No Wizarding Center episodes passed the range check");
   let previous;
   try { previous = JSON.parse(await readFile(output, "utf8")); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
   if (previous !== undefined && (previous?.version !== 1 || !previous.items || typeof previous.items !== "object" || Array.isArray(previous.items))) {
     throw new Error("Unexpected alternative link snapshot");
   }
+  const prior = new Map();
+  for (const link of previous?.items?.[ID]?.links ?? []) {
+    if (link.sourceProvider === "wizardingcenter" && link.season === 1 && link.sourceUrl === SOURCE &&
+        validAlternativeLink(link) && directFile(link.url, link)) prior.set(link.url, link);
+  }
+  let candidates = [], articleAvailable = true;
+  try { candidates = parseWizardingEpisodes(await readArticle(fetchImpl, signal(15000))); }
+  catch (error) {
+    if (!prior.size) throw error;
+    articleAvailable = false;
+  }
+  const files = new Map();
+  for (const candidate of candidates) {
+    if (Date.now() >= deadline) break;
+    const link = await resolveEpisode(candidate, fetchImpl, signal(8000)).catch(() => null);
+    if (link) files.set(link.url, link);
+  }
+  // Recheck cached filenames even when the listing is temporarily offline.
+  // A later positive probe clears an earlier exact-file failure.
+  for (const [url, link] of prior) if (!files.has(url)) files.set(url, link);
+  const links = [];
+  let unavailable = 0;
+  for (const [url, link] of files) {
+    if (Date.now() >= deadline) break;
+    const update = await verifyFile(link, prior.get(url), fetchImpl, signal).catch(() => null);
+    if (update) {
+      if (update.unavailableAt) unavailable++;
+      links.push(update);
+    }
+  }
+  if (!links.length) throw new Error("No Wizarding Center episodes passed the range check");
   await writeJsonAtomic(output, mergeAlternativeSourceUpdates(previous, { version: 1, items: { [ID]: { links } } }));
-  return { source: SOURCE, candidates: candidates.length, verified: links.length, unverified: candidates.length - links.length };
+  return { source: SOURCE, articleAvailable, candidates: candidates.length, checkedFiles: files.size,
+    verified: links.length - unavailable, unavailable, unverified: files.size - links.length };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

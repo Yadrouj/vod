@@ -15,9 +15,11 @@ import { playableLinks, playbackSourceLabel } from "@/lib/link-labels";
 import type { VodLink } from "@/lib/types";
 import { readProgress, saveHistoryValue, PROGRESS_KEY } from "@/lib/media-history";
 import Link from "next/link";
+import { downloadGateUrl } from "@/lib/download-gate";
 import { PlaybackHelp } from "@/components/playback-help";
 import { PlayerRecovery } from "@/components/player-recovery";
-import { isRegionalPlaybackSource, isWizardingCenter, matchesPlaybackSource, needsPlaybackBuffer, nextPlaybackRecovery, preferredPlaybackIndex, regionalPlaybackHint, recoverySources, sourceHost } from "@/lib/playback-help";
+import { isRegionalPlaybackSource, isWizardingCenter, matchesPlaybackSource, needsPlaybackBuffer, nextPlaybackRecovery, preferredPlaybackIndex, regionalPlaybackHint, recoverySources, sourceHost, usesDolbyDigitalPlus, verifiedSubtitleReplacement } from "@/lib/playback-help";
+import { failedPlaybackSources, notePlaybackResult, savedPlayback } from "@/lib/player-source-memory";
 import styles from "./vod-player.module.css";
 import { compatibleMediaIndex } from "@/lib/media-compatibility";
 import { mediaDeliveryRoutes } from "@/lib/media-delivery";
@@ -36,6 +38,7 @@ export function VodPlayer({
   isSeries = false,
   locale = DEFAULT_LOCALE,
   initialSource,
+  resumeFromHistory = false,
   tvMode = false,
   autoPlay = false,
 }: {
@@ -46,6 +49,7 @@ export function VodPlayer({
   isSeries?: boolean;
   locale?: Locale;
   initialSource?: string;
+  resumeFromHistory?: boolean;
   tvMode?: boolean;
   autoPlay?: boolean;
 }) {
@@ -76,6 +80,7 @@ export function VodPlayer({
   const [selectionOpen, setSelectionOpen] = useState(false);
   const [sourceReady, setSourceReady] = useState(false);
   const [message, setMessage] = useState("");
+  const [subtitleSwitch, setSubtitleSwitch] = useState(false);
   const [mediaError, setMediaError] = useState(0);
   const [mediaErrorDetail, setMediaErrorDetail] = useState("");
   const [buffering, setBuffering] = useState(true);
@@ -118,6 +123,11 @@ export function VodPlayer({
   // playback progress render or retaining a stale selection-dialog state.
   useEffect(()=>{bufferFailure.current=sourceFailure;});
   useEffect(() => {
+    if (!subtitleSwitch || buffering) return;
+    const timeout = window.setTimeout(() => setSubtitleSwitch(false), 6000);
+    return () => window.clearTimeout(timeout);
+  }, [subtitleSwitch, buffering]);
+  useEffect(() => {
     if (!buffering || !sourceReady || !active?.url || selectionOpen) return;
     const timer = setTimeout(() => {
       setBuffering(false);
@@ -158,7 +168,9 @@ export function VodPlayer({
       if (!current) return;
       setMediaError(0); setMediaErrorDetail(""); setMessage(""); setBuffered(0); setDuration(0); setTime(0);
       pendingSeekRef.current = null; playAfterSourceReadyRef.current = autoPlay; pendingPlayRef.current = false;
-      setFailedSourceUrls(new Set());
+      const recentFailures = failedPlaybackSources(playableSources);
+      setFailedSourceUrls(recentFailures);
+      setSubtitleSwitch(false);
       automaticSwitches.current=0;
       lastReconnect.current = null;
       if (!playableSources.length) {
@@ -170,19 +182,24 @@ export function VodPlayer({
       }
       try {
         const saved = readProgress();
-        const latest = Object.entries(saved).sort((a, b) => (typeof b[1] === "number" ? 0 : b[1].at) - (typeof a[1] === "number" ? 0 : a[1].at))
-          .find(([url]) => playableSources.some((link) => matchesPlaybackSource(link, url)))?.[0];
-        const preferred = preferredPlaybackIndex(playableSources, initialSource, latest);
+        // Both links used to pass ?resume. The history rail requests a position,
+        // while a publisher's Play button explicitly requests a particular file.
+        const requested = !resumeFromHistory && playableSources.some(link => matchesPlaybackSource(link, initialSource))
+          ? initialSource : undefined;
+        const previous = savedPlayback(playableSources, saved, itemId, isSeries, initialSource);
+        const remembered = previous && matchesPlaybackSource(previous.source, previous.url)
+          ? previous.url : previous?.source.url ?? initialSource;
+        const preferred = preferredPlaybackIndex(playableSources, requested, remembered, recentFailures);
         const match = compatibleMediaIndex(playableSources, preferred, videoRef.current, navigator.userAgent);
         if (match >= 0) {
           const previousSource = playableSources[preferred];
           const previousProgress = previousSource ? saved[previousSource.url] ?? saved[previousSource.sourceOriginalUrl ?? ''] : undefined;
           if (match !== preferred && previousProgress) {
             pendingSeekRef.current = typeof previousProgress === 'number' ? previousProgress : previousProgress.time;
-          } else if (latest && playableSources[match].url !== latest && !initialSource) {
-            const entry = saved[latest];
-            pendingSeekRef.current = typeof entry === "number" ? entry : entry?.time ?? null;
+          } else if (previous && playableSources[match].url !== previous.url && !requested) {
+            pendingSeekRef.current = previous.time;
           }
+          if (previous && verifiedSubtitleReplacement(previous.source, playableSources[match])) setSubtitleSwitch(true);
           setActiveIndex(match);
           setSelectionOpen(false);
           setSourceReady(true);
@@ -196,7 +213,7 @@ export function VodPlayer({
       }
     });
     return () => { current = false; };
-  }, [initialSource, playableSources, autoPlay]);
+  }, [initialSource, playableSources, autoPlay, itemId, isSeries, resumeFromHistory]);
 
   useEffect(() => {
     const syncFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -328,13 +345,19 @@ export function VodPlayer({
       return;
     }
     const failed=new Set(failedSourceUrls).add(active.url);
+    if ((code === 2 || code === 4) && navigator.onLine !== false) notePlaybackResult(active, true);
     setFailedSourceUrls(failed);
     const next=nextPlaybackRecovery(active,playableSources,failed,code,video);
     const wantedPlayback=interrupted||pendingPlayRef.current||playAfterSourceReadyRef.current||!video.paused;
     if(!selectionOpen&&automaticSwitches.current<2&&next&&(wantedPlayback||!video.duration)){
       automaticSwitches.current++;
+      // An error can reset currentTime before the event, or arrive before
+      // metadata has restored the position on an explicitly selected file.
+      const saved = readProgress();
+      const progress = saved[active.url] ?? saved[active.sourceOriginalUrl ?? ""];
+      pendingSeekRef.current ??= position || (typeof progress === "number" ? progress : progress?.time) || 0;
       changeSource(String(next.index),true);
-      setMessage(locale==='fa'?'این نسخه باز نشد؛ نسخهٔ دیگری از همین قسمت را امتحان می‌کنیم.':'This version failed. Trying another source for the same episode.');
+      setMessage(locale === "fa" ? "در حال اتصال به منبع جایگزین…" : "Trying another source…");
       return;
     }
     video.pause();
@@ -354,6 +377,7 @@ export function VodPlayer({
     }
     const next = playableSources[nextIndex];
     if (!next) return;
+    setSubtitleSwitch(Boolean(automatic && active && verifiedSubtitleReplacement(active, next)));
     lastReconnect.current = null;
     setDelivery({ url: next.url, index: 0 });
     const sameEpisode = !isSeries || (next.season === active?.season && next.episode === active?.episode);
@@ -488,7 +512,7 @@ export function VodPlayer({
             }
           }}
           onEnded={() => { pendingPlayRef.current = false; playAfterSourceReadyRef.current = false; setPaused(true); if (active?.url) { const progress = readProgress(); delete progress[active.url]; saveHistoryValue(PROGRESS_KEY, progress, "sarvnema-progress"); } }}
-          onPlaying={(event) => { playingVideo.current = event.currentTarget; automaticSwitches.current=0; pendingPlayRef.current = false; if (active?.url) setFailedSourceUrls(previous => { const next = new Set(previous); next.delete(active.url); return next; }); setBuffering(false); setMediaError(0); setMessage(""); }}
+          onPlaying={(event) => { playingVideo.current = event.currentTarget; automaticSwitches.current=0; pendingPlayRef.current = false; if (active?.url) { notePlaybackResult(active, false); setFailedSourceUrls(previous => { const next = new Set(previous); next.delete(active.url); return next; }); } setBuffering(false); setMediaError(0); setMessage(""); }}
           onPlay={() => { setPaused(false); setControlsVisible(true); }}
           onPause={(event) => {
             // Some browsers pause automatically before reporting a network error.
@@ -530,7 +554,9 @@ export function VodPlayer({
         </div>
 
         <div className="player-osd">
-          {message && <span>{message}</span>}
+          {message ? <span>{message}</span> : subtitleSwitch && !mediaError && <span role="status" data-subtitle-switch dir="auto">
+            {locale === "fa" ? "منبع جایگزین زیرنویس فارسی چسبیده دارد و نمی‌توان آن را خاموش کرد." : "The alternate source has Persian subtitles that cannot be turned off."}
+          </span>}
         </div>
 
         <MediaPlayerControls
@@ -613,6 +639,20 @@ export function VodPlayer({
               ? locale === "fa" ? "پخش فقط با IP ایران" : "Iranian IP required"
               : locale === "fa" ? "راهنمای پخش و VPN" : "Playback & VPN help"}</summary>
             <p>{regionalPlaybackHint(locale === "fa", active)}</p>
+          </details>
+          <button type="button" onClick={openEpisodes}>{locale === "fa" ? "انتخاب نسخه" : "Choose version"}</button>
+        </aside>
+      )}
+      {!mediaError && active && usesDolbyDigitalPlus(active) && (
+        <aside className={styles.sourceHelp} dir={locale === "fa" ? "rtl" : "ltr"} data-audio-help>
+          <details>
+            <summary>{locale === "fa" ? "تصویر دارید ولی صدا ندارید؟" : "Picture but no sound?"}</summary>
+            <p>{locale === "fa"
+              ? "صدای این فایل دالبی دیجیتال پلاس است. اگر مرورگرتان از آن پشتیبانی نمی‌کند، فایل را در پخش‌کننده‌ای سازگار مثل VLC باز کنید."
+              : "This file uses Dolby Digital Plus. If your browser plays it without sound, open the file in a compatible player such as VLC."}</p>
+            <a href={downloadGateUrl({ url: active.url, title, itemId, quality: active.quality ?? undefined })} target="_blank" rel="noreferrer">
+              {locale === "fa" ? "دریافت همین نسخه" : "Get this version"}
+            </a>
           </details>
           <button type="button" onClick={openEpisodes}>{locale === "fa" ? "انتخاب نسخه" : "Choose version"}</button>
         </aside>

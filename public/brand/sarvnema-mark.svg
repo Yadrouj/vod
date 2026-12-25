@@ -1,7 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
-  <title id="title">SarvNema mark</title>
-  <desc id="desc">A cypress-shaped mark with a play aperture.</desc>
-  <path fill="#f4f4f4" d="M32 4c11.6 10.6 18 22.2 18 34.1 0 12.1-7.6 20.2-18 21.9-10.4-1.7-18-9.8-18-21.9C14 26.2 20.4 14.6 32 4Z"/>
-  <path fill="#050505" d="M30 25.2 43.4 32 30 38.8V25.2Z"/>
-  <path fill="#050505" fill-opacity=".22" d="M31.8 10.8c4.9 8.3 7.5 17.1 7.5 26.4 0 7.6-2.4 13.8-7.3 18.5 8.6-2 13.6-8.5 13.6-17.5 0-9.6-4.8-18.8-13.8-27.4Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80" role="img" aria-labelledby="title">
+  <title id="title">SarvNema</title>
+  <defs>
+    <linearGradient id="gold" x2=".9" y2="1">
+      <stop stop-color="#fff9da"/><stop offset=".41" stop-color="#ffe4a4"/><stop offset=".7" stop-color="#eda651"/><stop offset="1" stop-color="#985533"/>
+    </linearGradient>
+    <linearGradient id="green" x1=".1" y1=".9" x2=".7" y2=".1">
+      <stop stop-color="#208673"/><stop offset=".5" stop-color="#70d9ac"/><stop offset="1" stop-color="#defdeb"/>
+    </linearGradient>
+    <linearGradient id="fold" x2="0" y2="1"><stop stop-color="#16483f"/><stop offset="1" stop-color="#1ca282"/></linearGradient>
+  </defs>
+  <path fill="url(#gold)" d="M39 4Q42 1 45 6L68 50Q74 62 61 66L30 75 40 61 58 55 33 13Z"/>
+  <path fill="url(#fold)" d="M33 13 53 54 43 58 22 34Z"/>
+  <path fill="url(#green)" d="M39 4 11 51Q6 61 15 68L24 75 56 55 26 56 35 40 25 42 42 25 31 28 43 14Z"/>
+  <path fill="#062420" d="M29 27Q29 23 33 25L59 40Q62 42 59 44L33 59Q29 61 29 57Z"/>
+  <path fill="url(#gold)" d="M34 33Q34 31 36 32L52 41Q54 42 52 43L36 52Q34 53 34 51Z"/>
+  <path fill="#fff3cf" d="M63 6Q63 16 73 17Q63 18 63 28Q62 18 53 17Q62 16 63 6Z"/>
 </svg>

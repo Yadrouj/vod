@@ -1,8 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isDonyayeSerial, isRegionalPlaybackSource, matchesPlaybackSource, needsPlaybackBuffer, playbackFailureText, preferredPlaybackIndex, recoverySources, regionalPlaybackHint } from "../../lib/playback-help";
+import { isDonyayeSerial, isRegionalPlaybackSource, matchesPlaybackSource, needsPlaybackBuffer, playbackFailureText, preferredPlaybackIndex, recoverySources, regionalPlaybackHint, usesDolbyDigitalPlus } from "../../lib/playback-help";
 import type { VodLink } from "../../lib/types";
 import { GET } from "../../app/api/viewer-connection/route";
+
+test("Dolby help follows the chosen edition and known audio tracks only", () => {
+  const url = "https://dl5.sermoviedown.pw/Series/2026/Harry.Potter/S1/720x265/Harry.Potter.and.the.Philosophers.Stone.S01E02.720p.HEVC.x265-MeGusta.Sermovie.mkv";
+  assert.ok(usesDolbyDigitalPlus({ url }));
+  assert.ok(usesDolbyDigitalPlus({ url: "https://example.com/show.DDP5.1.H.264.mkv" }));
+  assert.equal(usesDolbyDigitalPlus({ url: url.replace("E02", "E03") }), false);
+  assert.equal(usesDolbyDigitalPlus({ url: "https://example.com/show.AAC.mkv?q=.DDP5.1" }), false);
+});
 
 test("recovery prefers another server and never moves to another episode", () => {
   const source = { url: "https://example.com/DonyayeSerial/a.mkv", season: 1, episode: 2, group: "SoftSub" } as VodLink;
@@ -17,6 +25,8 @@ test("regional playback guidance is specific to the source and distinguishes HEV
   assert.equal(isRegionalPlaybackSource(source), true);
   assert.equal(isDonyayeSerial(source), false);
   assert.equal(isRegionalPlaybackSource({ url: "https://downloads.wizardingcenter.com.invalid/Series.mkv" }), false);
+  assert.equal(isRegionalPlaybackSource({ sourceProvider: "wizardingcenter", url: "https://dl5.sermoviedown.pw/Series/Harry.Potter.S01E01.mkv" }), false);
+  assert.equal(isRegionalPlaybackSource({ sourceProvider: "wizardingcenter", url: source.url }), true);
   assert.match(regionalPlaybackHint(false, source), /Iranian IP.*HEVC/);
   assert.match(regionalPlaybackHint(true, source), /IP ایران.*HEVC/);
   assert.doesNotMatch(regionalPlaybackHint(false, {url: source.url.replace("HEVC", "x264")}), /HEVC/);

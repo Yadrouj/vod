@@ -12,6 +12,7 @@ import { StructuredData } from "@/components/structured-data";
 import { findVodItem, normalizeVodType } from "@/lib/catalog";
 import { getDictionary } from "@/lib/i18n";
 import { playbackSourceLabel, playableLinks } from "@/lib/link-labels";
+import { watchSourceSelection } from "@/lib/player-source-memory";
 import { getOldIranianFilmMedia, getOldIranianYouTubeVideos } from "@/lib/old-iranian-media";
 import { getLocale } from "@/lib/server-locale";
 import { subzoneSearchUrl } from "@/lib/subtitles";
@@ -66,9 +67,12 @@ export default async function WatchPage({ params, searchParams }: Props) {
   if (contentRestriction(item)) return <ContentRestrictionNotice locale={locale} />;
 
   const isSeries = normalizeVodType(item.type) === "series";
-  const links = playableLinks(item.links, { isSeries, title: item.title, includeAlternateFiles: true });
-  const requested = links.find(link => link.season === Number(query?.season) && link.episode === Number(query?.episode));
-  const initialSource = typeof resume === 'string' ? resume : requested?.url;
+  const { sources: links, requested, initialSource } = watchSourceSelection(
+    playableLinks(item.links, { isSeries, title: item.title, includeAlternateFiles: true }),
+    item.imdbCode, typeof resume === "string" ? resume : undefined,
+    typeof query?.season === "string" ? Number(query.season) : undefined,
+    typeof query?.episode === "string" ? Number(query.episode) : undefined,
+  );
   const oldFilmMedia = getOldIranianFilmMedia(item.id) ?? getOldIranianFilmMedia(item.imdbCode);
   const youtubeSource = !links.length ? oldFilmMedia?.youtubeVideos[0] ?? getOldIranianYouTubeVideos(item.id)?.[0] ?? getOldIranianYouTubeVideos(item.imdbCode)?.[0] ?? item.youtubeVideos?.[0] ?? null : null;
   const publisher = !links.length && !youtubeSource ? validPublisherPlayer(item.publisherPlayer) : null;
@@ -84,7 +88,7 @@ export default async function WatchPage({ params, searchParams }: Props) {
   const displayTitle = localizedTitle(item, locale);
   const displayOverview = locale === "fa" ? item.persianOverview || item.overview : item.overview;
   const displayGenres = locale === "fa" && item.persianGenres?.length ? item.persianGenres : item.genres;
-  const partySource = partySources.find(source => source.url === initialSource) || partySources[0];
+  const partySource = partySources.find(source => source.url === requested?.url) || partySources[0];
   const partyMedia = partySource ? {
     itemId: item.imdbCode,
     title: item.title,
@@ -108,7 +112,7 @@ export default async function WatchPage({ params, searchParams }: Props) {
             <h2>{locale === 'fa' ? 'نسخهٔ کامل برای پخش موجود نیست' : 'No full-length playback source available'}</h2>
             <p>{locale === 'fa' ? 'ممکن است صفحهٔ ناشر فقط تریلر داشته باشد. تریلر را به‌جای فیلم کامل پخش نمی‌کنیم.' : 'The publisher may only have a trailer. Previews are not presented as full releases.'}</p>
             <Link href={`/${item.imdbCode}`}>{locale === 'fa' ? 'بازگشت به اطلاعات اثر و منابع ناشر' : 'Back to title details and publisher sources'}</Link>
-          </div> : publisher ? <PublisherFilmPlayer source={publisher} title={displayTitle} poster={mirroredImageUrl(heroImage)} /> : youtubeSource ? <YouTubePlayer source={youtubeSource} title={displayTitle} /> : <VodPlayer itemId={item.imdbCode} initialSource={initialSource} autoPlay={query?.play==='1'} title={item.title} posterUrl={heroImage} links={links} isSeries={isSeries} locale={locale} />}
+          </div> : publisher ? <PublisherFilmPlayer source={publisher} title={displayTitle} poster={mirroredImageUrl(heroImage)} /> : youtubeSource ? <YouTubePlayer source={youtubeSource} title={displayTitle} /> : <VodPlayer itemId={item.imdbCode} initialSource={initialSource} resumeFromHistory={query?.history === "1"} autoPlay={query?.play==='1'} title={item.title} posterUrl={heroImage} links={links} isSeries={isSeries} locale={locale} />}
           <div className={styles.titleRow}>
             <ContentShare kind="video" id={item.imdbCode} title={displayTitle} season={requested?.season} episode={requested?.episode}/>
             <div><h1>{displayTitle}</h1><p>{item.year} · {isSeries ? t.common.series : t.common.films}{item.imdbRating ? ` · IMDb ${item.imdbRating.toFixed(1)}` : ""}</p></div>

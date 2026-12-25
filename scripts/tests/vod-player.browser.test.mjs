@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 const origin = process.env.APPS_TEST_ORIGIN;
 const options = { skip: !origin || !process.env.PLAYWRIGHT_MODULE, timeout: 120000 };
 
-async function watch(t, mobile = false) {
+async function watch(t, mobile = false, titleId = "tt0212338") {
   assert.ok(["localhost", "127.0.0.1"].includes(new URL(origin).hostname));
   const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
   const browser = await chromium.launch({ channel: "chrome" });
@@ -30,10 +30,41 @@ async function watch(t, mobile = false) {
     return request.resourceType() === "image" || new URL(request.url()).origin !== origin ? route.abort() : route.continue();
   });
   // A single-source title lets the stall test exercise a same-URL reconnect.
-  await page.goto(origin + "/watch/tt0212338", { waitUntil: "domcontentloaded", timeout: 90000 });
+  await page.goto(origin + "/watch/" + titleId, { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.waitForFunction(() => document.querySelector("video.player")?.readyState >= 3);
   return page;
 }
+
+test("Mine preserves an explicit Donyaye resume on failure, announces the subtitle change and avoids a repeat", options, async t => {
+  const page = await watch(t, false, "tt3707104");
+  const original = "https://dls4.varzeshha3-uploader.top/DonyayeSerial/movies/2016/tt3707104/SoftSub/Mine.2016.720p.BluRay.SoftSub.ShAaNiG.DonyayeSerial.mkv";
+  const player = page.locator("video.player");
+  assert.match(await player.evaluate(v => v.src), /moviesho[.]com.*720p/i);
+  let blocked = 0;
+  await page.route(/\/DonyayeSerial\//i, route => {
+    if (route.request().resourceType() === "media") blocked++;
+    return route.abort("failed");
+  });
+  await page.evaluate(url => {
+    localStorage.setItem("sarvnema_progress", JSON.stringify({
+      [url]: { itemId: "tt3707104", title: "Mine", url, at: Date.now(), time: 7 },
+    }));
+  }, original);
+  const target = origin + "/watch/tt3707104?resume=" + encodeURIComponent(original);
+  await page.goto(target, { waitUntil: "domcontentloaded" });
+  const resumed = () => page.waitForFunction(() => {
+    const video = document.querySelector("video.player");
+    return video?.readyState >= 2 && /moviesho[.]com.*720p/i.test(video.src) && video.currentTime >= 6.9;
+  }, undefined, { timeout: 12000 });
+  await resumed();
+  assert.ok(blocked > 0, "explicit publisher choice was tried");
+  await page.locator("[data-subtitle-switch]").waitFor({ timeout: 2500 });
+  const attempts = blocked;
+  await page.goto(target + "&history=1", { waitUntil: "domcontentloaded" });
+  await resumed();
+  assert.equal(blocked, attempts, "Continue Watching avoids the recently failed file");
+  assert.equal(await page.locator("[data-player-recovery]").count(), 0);
+});
 
 test("watch shortcuts work before focus, respect text fields and support Persian key layouts", options, async t => {
   const page = await watch(t);

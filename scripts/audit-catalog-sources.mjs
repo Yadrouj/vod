@@ -1,8 +1,9 @@
 import { readFile, mkdir, writeFile, rename } from "node:fs/promises";
+import { DONYAYE_ARCHIVE_URL } from "../lib/donyaye-link-updates.mjs";
 
 // Metadata HTML/API checks only. A successful page is not a playback guarantee.
 export const SOURCES = [
-  ["donyaye-serial", "film", "https://dls2.aparatchi-dlcenter.top/DonyayeSerial/donyaye_serial_all_archive.html"],
+  ["donyaye-serial", "film", DONYAYE_ARCHIVE_URL],
   ["f2my", "film", "https://www.f2my.top/"],
   ["moviesho-korean", "film", "https://www.moviesho.com/wp-json/wp/v2/posts?categories=1306&per_page=1"],
   ["moviesho-turkish", "film", "https://www.moviesho.com/wp-json/wp/v2/posts?categories=9627&per_page=1"],

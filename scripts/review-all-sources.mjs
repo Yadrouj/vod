@@ -5,6 +5,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {writeJsonAtomic} from './atomic-json.mjs';
 import {PUBLIC_VOD_SOURCES} from './public-vod-sources.mjs';
+import {DONYAYE_ARCHIVE_URL} from '../lib/donyaye-link-updates.mjs';
 
 export function sourceReviewTasks(root) {
   const tasks=[],video=[],music=[];
@@ -33,7 +34,7 @@ export function sourceReviewTasks(root) {
     DONYAYE_SERIES_FEED_CACHE:path.join(root,'series-cache.json'),DONYAYE_SERIES_PAGES:'1',
     DONYAYE_SERIES_CONCURRENCY:'1',DONYAYE_SERIES_TIMEOUT_MS:'10000',
   },path.join(root,'series-source.json'),'video',90000);
-  add('donyaye-archive','scripts/scrape-vod-archive.mjs',['https://dls2.aparatchi-dlcenter.top/DonyayeSerial/donyaye_serial_all_archive.html',path.join(root,'donyaye-source.json')],{},path.join(root,'donyaye-source.json'),'video',90000);
+  add('donyaye-archive','scripts/scrape-vod-archive.mjs',[DONYAYE_ARCHIVE_URL,path.join(root,'donyaye-source.json')],{},path.join(root,'donyaye-source.json'),'video',90000);
   add('f2my','scripts/scrape-f2my-catalog.mjs',['--no-merge','--no-build','--skip-imdb-lookup','--limit=30','--fresh-pages=1','--concurrency=1','--archive-concurrency=1','--stale-hours=1'],{},path.join('.media-cache/vod-sync/f2my-source.json'),'video',240000);
   // F2MY has a checkpointed legacy output; copy its completed result into this run.
   video[video.length-1]='f2my-source.json';

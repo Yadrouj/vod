@@ -2,6 +2,23 @@
   "version": 1,
   "checkedAt": "2026-11-05T09:16:14.007Z",
   "items": {
+    "tt3707104": {
+      "links": [],
+      "checks": [],
+      "replacements": [
+        {
+          "fromUrl": "https://dls4.varzeshha3-uploader.top/DonyayeSerial/movies/2016/tt3707104/SoftSub/Mine.2016.720p.BluRay.SoftSub.ShAaNiG.DonyayeSerial.mkv",
+          "link": {
+            "url": "https://dls4.farsi-servicesapi.icu/DonyayeSerial/movies/2016/tt3707104/SoftSub/Mine.2016.720p.BluRay.SoftSub.ShAaNiG.DonyayeSerial.mkv",
+            "quality": "720p",
+            "group": "SoftSub",
+            "sourceProvider": "donyayeserial",
+            "sourceUrl": "https://dls2.farsi-servicesapi.icu/DonyayeSerial/donyaye_serial_all_archive.html",
+            "verifiedAt": "2026-12-25T12:07:00.000Z"
+          }
+        }
+      ]
+    },
     "tt4154756": {
       "links": [
         {

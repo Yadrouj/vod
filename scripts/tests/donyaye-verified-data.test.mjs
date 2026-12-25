@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { applyDonyayeLinkUpdates, resolveDonyayeDownloadUrl, validDonyayeUpdate } from '../../lib/donyaye-link-updates.mjs';
+import { applyDonyayeLinkUpdates, donyayeLinkKey, resolveDonyayeDownloadUrl, validDonyayeUpdate } from '../../lib/donyaye-link-updates.mjs';
 
 const updates = JSON.parse(await readFile('lib/data/donyaye-link-updates.json', 'utf8'));
 test('the bundled repair snapshot has 171 validated additions and preserves copyright restrictions', () => {
@@ -33,11 +33,19 @@ test('the bundled quarantine affects exactly 24 stored sources without deleting 
     const raw = JSON.parse(await readFile(`public/data/titles/${id}.json`, 'utf8'));
     const before = JSON.stringify(raw);
     const result = applyDonyayeLinkUpdates(raw, updates, now);
-    const active = new Set(result.links.map(link => link.url));
+    const active = new Set(result.links.flatMap(link => [link.url, link.sourceOriginalUrl]));
     removed += raw.links.filter(link => !active.has(link.url)).length;
     assert.equal(JSON.stringify(raw), before);
   }
   assert.equal(removed, 24);
+});
+
+test('the repaired Mine file keeps the exact publisher path and quality on the new generation', () => {
+  const row = updates.items.tt3707104.replacements.find(entry => entry.link.quality === '720p');
+  assert.ok(row);
+  assert.equal(new URL(row.link.url).hostname, 'dls4.farsi-servicesapi.icu');
+  assert.equal(donyayeLinkKey(row.fromUrl), donyayeLinkKey(row.link.url));
+  assert.equal(resolveDonyayeDownloadUrl(row.fromUrl, updates), row.link.url);
 });
 
 test('nightly sync verifies source changes and keeps dry-run repairs out of live data', async () => {

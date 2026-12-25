@@ -2,13 +2,11 @@ import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { donyayeArchiveUrl } from "../lib/donyaye-link-updates.mjs";
 
 const execFileP = promisify(execFile);
 
-const SOURCE_URL =
-  process.env.VOD_SOURCE_URL ||
-  process.argv[2] ||
-  "https://dls2.aparatchi-dlcenter.top/DonyayeSerial/donyaye_serial_all_archive.html";
+const SOURCE_URL = donyayeArchiveUrl(process.env.VOD_SOURCE_URL || process.argv[2]);
 const OUT_FILE = process.argv[3] || path.join("public", "data", "vod-catalog.json");
 const RAW_HTML_FILE = process.env.VOD_RAW_HTML_FILE || "";
 const UA =

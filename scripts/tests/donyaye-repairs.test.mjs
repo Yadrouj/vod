@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { applyDonyayeLinkUpdates, donyayeLinkKey, mergeDonyayeUpdateSets, resolveDonyayeDownloadUrl } from '../../lib/donyaye-link-updates.mjs';
+import { applyDonyayeLinkUpdates, donyayeLinkKey, isDonyayePublisherSource, mergeDonyayeUpdateSets, resolveDonyayeDownloadUrl } from '../../lib/donyaye-link-updates.mjs';
 import { probeDonyayeMedia } from '../donyaye-link-health.mjs';
 import { refreshDonyayeLinks } from '../refresh-donyaye-links.mjs';
 import { mergeItem } from '../merge-vod-source-stream.mjs';
@@ -16,6 +16,41 @@ const checkedAt = new Date().toISOString();
 const link = { url: goodUrl, label: '1080p', quality: '1080p', group: 'SoftSub', size: null, release: 'BluRay', verifiedAt: checkedAt };
 const item = { id, imdbCode: id, title: 'Fixture film', type: 'movie', links: [{ ...link, url: oldUrl }], groups: ['SoftSub'], qualities: ['1080p'] };
 const manifest = patch => ({ version: 1, items: { [id]: patch } });
+const publisher = { sourceUrl: 'https://dls2.farsi-servicesapi.icu/DonyayeSerial/donyaye_serial_all_archive.html', scrapedAt: checkedAt };
+
+test('the current publisher family admits only the observed leaf hosts and default ports', async () => {
+  assert.equal(isDonyayePublisherSource(publisher.sourceUrl), true);
+  for (const shard of ['', '2', '3', '4', '5', '6', '7', '9']) {
+    const url = makeUrl('dls' + shard + '.farsi-servicesapi.icu');
+    assert.equal(donyayeLinkKey(url), donyayeLinkKey(oldUrl));
+  }
+  for (const prefix of ['user@dls2', 'user:pass@dls', 'dls1', 'dls8', 'dls29', 'dls02', 'foo.dls2', 'dls2.fake']) {
+    assert.equal(donyayeLinkKey(makeUrl(prefix + '.farsi-servicesapi.icu')), null);
+  }
+  for (const suffix of [':8080', '.example', '.']) {
+    const host = 'dls2.farsi-servicesapi.icu' + suffix;
+    const url = makeUrl(host);
+    assert.equal(donyayeLinkKey(url), null);
+    assert.equal(isDonyayePublisherSource(publisher.sourceUrl.replace('dls2.farsi-servicesapi.icu', host)), false);
+    assert.equal((await probeDonyayeMedia(url, { fetchImpl: () => assert.fail('invalid host contacted') })).state, 'invalid-source');
+  }
+});
+
+test('a publisher replacement needs a complete initial range and media signature', async () => {
+  const body = Buffer.concat([Buffer.from('1a45dfa3', 'hex'), Buffer.alloc(1020)]);
+  const probe = (status, range, bytes = body) => probeDonyayeMedia(goodUrl, {
+    requireRange: true, fetchImpl: async () => new Response(bytes, { status, headers: {
+      'content-range': range, 'content-length': String(bytes.length),
+    } }),
+  });
+  const valid = 'bytes 0-1023/90000000';
+  assert.equal((await probe(206, valid)).state, 'verified');
+  assert.equal((await probe(200, valid)).state, 'unverified');
+  assert.equal((await probe(206, 'bytes 10-1033/90000000')).state, 'unverified');
+  assert.equal((await probe(206, 'bytes 0-1023/1024')).state, 'unverified');
+  assert.equal((await probe(206, valid, body.subarray(0, 8))).state, 'unverified');
+  assert.equal((await probe(206, valid, Buffer.alloc(1024))).state, 'unverified');
+});
 
 test('the observed current delivery generation keeps file identity without trusting lookalike domains', async () => {
   const current = makeUrl('dls4.irankala-dlhost-th.top');
@@ -158,4 +193,99 @@ test('legacy series URLs without IMDb folders can be quarantined and rechecked w
     probe: async () => ({ state: 'verified', checkedAt: healthyAt }) });
   assert.equal(restored.report.restored, 1);
   assert.equal(applyDonyayeLinkUpdates(value, restored.updates).links.length, 1);
+});
+
+test('a changed host cannot reuse the first 404 after a healthy or inconclusive confirmation', async t => {
+  const options = await fixture(t);
+  const source = { ...publisher, items: [{ ...item, links: [link] }] };
+  for (const second of ['verified', 'unverified', 'network-unverified']) {
+    let probes = 0;
+    const checked = await refreshDonyayeLinks(source, { ...options, observedFailures: [{ itemId: id, url: oldUrl }],
+      probe: async url => { assert.equal(url, oldUrl); return { state: ++probes === 1 ? 'missing' : second }; } });
+    assert.equal(probes, 2);
+    assert.equal(checked.report.replaced, 0);
+    assert.equal(checked.report.quarantined, 0);
+    assert.equal(applyDonyayeLinkUpdates(item, checked.updates).links[0].url, oldUrl);
+  }
+});
+
+test('explicit failures go first and transport failures only move to freshly published, verified equivalents', async t => {
+  const options = await fixture(t);
+  const url = makeUrl('dls7.farsi-servicesapi.icu');
+  const otherId = 'tt7654321';
+  await writeFile(path.join(options.titleDir, otherId + '.json'), JSON.stringify({ ...item, imdbCode: otherId, links: [] }));
+  const items = [
+    { ...item, imdbCode: otherId, links: [{ ...link, url: url.replace(id, otherId) }] },
+    { ...item, links: [{ ...link, url }] },
+  ];
+  const run = (source, old = 'network-unverified', next = 'verified') => refreshDonyayeLinks({ ...source, items }, {
+    ...options, observedFailures: [{ itemId: id, url: oldUrl }], limit: 3,
+    probe: async current => ({ state: current === oldUrl ? old : next, checkedAt }),
+  });
+  const result = await run(publisher);
+  assert.deepEqual(result.report.checks.map(row => row.url), [oldUrl, oldUrl, url]);
+  assert.equal(result.report.networkReplaced, 1);
+  assert.equal(result.report.replaced, 1);
+  assert.equal(result.report.quarantined, 0);
+  assert.equal(resolveDonyayeDownloadUrl(oldUrl, result.updates), url);
+  for (const attempt of [
+    await run({ ...publisher, sourceUrl: 'https://archive.example/index' }),
+    await run({ ...publisher, scrapedAt: '2020-01-01' }),
+    await run({ ...publisher, feedWarning: 'stale cache' }),
+    await run(publisher, 'unverified'), await run(publisher, 'network-unverified', 'unverified'),
+  ]) assert.equal(resolveDonyayeDownloadUrl(oldUrl, attempt.updates), oldUrl);
+});
+
+test('a subsequent publisher move updates both original and previously repaired URLs', async t => {
+  const options = await fixture(t);
+  const next = makeUrl('dls3.farsi-servicesapi.icu');
+  const source = { ...publisher, items: [{ ...item, links: [{ ...link, url: next }] }] };
+  const result = await refreshDonyayeLinks(source, {
+    ...options, initial: manifest({ replacements: [{ fromUrl: oldUrl, link }] }),
+    probe: async current => ({ state: current === next ? 'verified' : 'missing', checkedAt }),
+  });
+  assert.equal(result.report.replaced, 1);
+  assert.equal(applyDonyayeLinkUpdates(item, result.updates).links[0].url, next);
+  assert.equal(resolveDonyayeDownloadUrl(oldUrl, result.updates), next);
+  assert.equal(resolveDonyayeDownloadUrl(goodUrl, result.updates), next);
+  const failed = mergeDonyayeUpdateSets(result.updates, manifest({ checks: [{ url: next, state: 'missing', checkedAt }] }));
+  assert.equal(resolveDonyayeDownloadUrl(oldUrl, failed), null);
+  const originalRestored = await refreshDonyayeLinks({ ...publisher, items: [item] }, {
+    ...options, initial: failed, probe: async current => ({ state: current === oldUrl ? 'verified' : 'missing', checkedAt }),
+  });
+  assert.equal(applyDonyayeLinkUpdates(item, originalRestored.updates).links[0]?.url, oldUrl);
+  assert.equal(resolveDonyayeDownloadUrl(next, originalRestored.updates), oldUrl);
+});
+
+test('legacy series host repair requires one matching publisher and catalog owner and never creates a new file', async t => {
+  const options = await fixture(t);
+  const original = 'https://dls2.aparatchi-dlcenter.top/DonyayeSerial/series/24/Dubbed/S03/24.S03E08.720p.mkv';
+  const current = original.replace('dls2.aparatchi-dlcenter.top', 'dls4.farsi-servicesapi.icu');
+  const raw = { ...item, type: 'tvSeries', links: [{ ...link, url: original }] };
+  const fresh = { ...raw, links: [{ ...link, url: current }] };
+  const collision = { ...raw, imdbCode: 'tt7654321' };
+  await writeFile(path.join(options.titleDir, id + '.json'), JSON.stringify(raw));
+  const run = async (catalogItems, items, source = publisher) => {
+    await writeFile(path.join(options.titleDir, '..', 'vod-catalog.json'), JSON.stringify({ items: catalogItems }));
+    return refreshDonyayeLinks({ ...source, items }, {
+      ...options, probe: async url => ({ state: url === original ? 'network-unverified' : 'verified', checkedAt }),
+    });
+  };
+  const result = await run([raw], [fresh]);
+  assert.equal(result.report.legacyReplaced, 1);
+  assert.equal(applyDonyayeLinkUpdates(raw, result.updates).links[0].url, current);
+  assert.equal(resolveDonyayeDownloadUrl(original, result.updates), current);
+  const written = result.updates.items[id].replacements[0];
+  for (const invalid of [{ ...written, legacyOwner: undefined }, { ...written, legacyOwner: collision.imdbCode },
+    { ...written, link: { ...written.link, sourceUrl: 'https://unknown.invalid' } }]) {
+    assert.equal(resolveDonyayeDownloadUrl(original, manifest({ replacements: [invalid] })), original);
+  }
+  for (const attempt of [
+    await run([raw, collision], [fresh]), await run([raw], [fresh, collision]), await run([], [fresh]),
+    await run([raw], [fresh], { ...publisher, sourceUrl: 'https://unknown.invalid' }),
+    await run([raw], [{ ...fresh, links: [{ ...link, url: current.replace('E08', 'E09') }] }]),
+  ]) {
+    assert.equal(attempt.report.added, 0);
+    assert.equal(resolveDonyayeDownloadUrl(original, attempt.updates), original);
+  }
 });

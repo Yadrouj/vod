@@ -20,7 +20,9 @@ test('Harry Potter has two distinct season-one entries, while Mine has two alter
   const series = mergeCurrentVideoRelease(null, 'tt13918446');
   const mine = mergeCurrentVideoRelease(null, 'tt3707104');
   assert.equal(series?.type, 'series');
-  assert.deepEqual(playableLinks(series?.links, { isSeries: true }).map(link => [link.season,link.episode]), [[1,1],[1,2]]);
+  const episodes = playableLinks(series?.links, { isSeries: true });
+  assert.deepEqual(episodes.map(link => [link.season, link.episode, link.quality].join('/')).sort(),
+    ['1/1/1080p', '1/1/720p', '1/2/1080p', '1/2/720p']);
   assert.deepEqual(playableLinks(mine?.links).map(link => link.quality), ['720p','1080p']);
 });
 

@@ -67,6 +67,8 @@ public/data/glorytoon-downloads.json.*.tmp
 data/discovery/
 data/search-popularity/
 data/analytics/
+data/media-requests/
+data/donyaye-publisher.json
 public/data/vod-sync-status.json
 public/data/documentary-listings.json
 public/data/documentary-listings.json.*.tmp

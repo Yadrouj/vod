@@ -13,6 +13,7 @@ import { SearchCorrections } from "./search-corrections";
 import styles from "./search-suggest.module.css";
 import surface from './discovery-search.module.css';
 import {ResponsiveDialog} from './responsive-dialog';
+import { SearchActions } from "./search-actions";
 import {SearchStart} from './search-start';
 import {SearchHistory, rememberSearch} from './search-history';
 import { mergeDiscoverySuggestions, type SearchSuggestion as Suggestion, type SuggestResponse } from '@/lib/discovery-search-results';
@@ -205,8 +206,16 @@ export function SearchSuggest({
     };
   }, [cinemaSearch, endpoint, effectiveKind, includeMusic, locale, maxItems, query, menuOpen, onExactArtist]);
 
-  useEffect(() => {
-    if (activeIndex >= 0 && keyboardSelection.current) document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
+  useLayoutEffect(() => {
+    if (activeIndex < 0 || !keyboardSelection.current) return;
+    const list = document.getElementById(listId);
+    const row = document.getElementById(`${listId}-${activeIndex}`);
+    if (!list || !row) return;
+    // Only reveal the selected option inside its list. Moving an ancestor
+    // here can scroll the page and shift the input while the user types.
+    const bounds = list.getBoundingClientRect(), item = row.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
   }, [activeIndex, listId]);
 
   useEffect(() => {
@@ -251,18 +260,24 @@ export function SearchSuggest({
   useLayoutEffect(() => {
     if (!menuOpen || !anchored) return;
 
-    const updatePosition = () => {
+    const updatePosition = (event?: Event) => {
+      if (event?.target instanceof Node && menuRef.current?.contains(event.target)) return;
       const field = inputRef.current;
       const anchor = (field?.closest("form.film-landing-search, form.music-landing-search") ?? field?.closest(".suggest-input-shell"))?.getBoundingClientRect();
       if (!anchor) return;
       const viewport = window.visualViewport;
-      const bottom = (viewport?.height ?? window.innerHeight) + (viewport?.offsetTop ?? 0);
-      const height = Math.max(140, Math.min(600, bottom - anchor.bottom - 16));
+      const top = viewport?.offsetTop ?? 0;
+      const bottom = (viewport?.height ?? window.innerHeight) + top;
+      const below = bottom - anchor.bottom - 16;
+      const above = anchor.top - top - 16;
+      const flip = below < 320 && above > below;
       setPortalPosition({
-        top: `${Math.round(anchor.bottom + 8)}px`,
+        top: `${Math.round(flip ? anchor.top - 8 : anchor.bottom + 8)}px`,
+        transform: flip ? "translateY(-100%)" : undefined,
+        visibility: anchor.bottom <= top || anchor.top >= bottom ? "hidden" : undefined,
         left: `${Math.max(8, Math.round(anchor.left))}px`,
         width: `${Math.min(Math.round(anchor.width), window.innerWidth - 16)}px`,
-        maxHeight: `${height}px`,
+        maxHeight: `${Math.max(0, Math.min(600, flip ? above : below))}px`,
       });
     };
 
@@ -270,37 +285,15 @@ export function SearchSuggest({
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
     window.visualViewport?.addEventListener("resize", updatePosition);
-    const observer = new ResizeObserver(updatePosition);
+    window.visualViewport?.addEventListener("scroll", updatePosition);
+    const observer = new ResizeObserver(() => updatePosition());
     if (inputRef.current) observer.observe(inputRef.current);
     return () => {
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
       window.visualViewport?.removeEventListener("resize", updatePosition);
+      window.visualViewport?.removeEventListener("scroll", updatePosition);
       observer.disconnect();
-    };
-  }, [menuOpen, anchored]);
-
-  useLayoutEffect(() => {
-    if (!menuOpen || !anchored) return;
-
-    const bringSearchIntoView = () => {
-      const field = inputRef.current;
-      const anchor = field?.closest("form.film-landing-search, form.music-landing-search") ?? field?.closest(".suggest-input-shell");
-      if (!anchor) return;
-
-      const bounds = anchor.getBoundingClientRect();
-      // Keep enough vertical room for six useful suggestions. This is only
-      // applied when the field is close to either edge of the viewport.
-      if (bounds.top < 16 || window.innerHeight - bounds.bottom < 550) {
-        window.scrollTo({ top: Math.max(0, window.scrollY + bounds.top - 24), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-      }
-    };
-
-    const frame = window.requestAnimationFrame(bringSearchIntoView);
-    const settledFrame = window.setTimeout(bringSearchIntoView, 280);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(settledFrame);
     };
   }, [menuOpen, anchored]);
 
@@ -437,6 +430,8 @@ export function SearchSuggest({
         {!loading && visibleItems.length === 0 && <p className="suggest-empty" role="status">{failure || copy.empty}</p>}
       </div>
 
+      {!contained && !mobileExpanded && !loading && !visibleItems.length &&
+        <SearchActions compact locale={locale} query={query} kind={cinemaSearch ? effectiveKind : "music"} onNavigate={closeSearch} />}
       {visibleItems.length > 0 && (
         <Link prefetch={false} className="suggest-view-all" href={exactArtist?.href || (onlyMusicMatches ? `/music?q=${encodeURIComponent(query.trim())}` : `${viewAllHref(query.trim())}${cinemaSearch && effectiveKind !== "all" ? `&type=${effectiveKind}` : ""}`)} onClick={() => { rememberSearch(query); closeSearch(); onNavigate?.(); }}>
           <span>{exactArtist ? (locale==='fa'?'همهٔ آثار این خواننده':'All tracks by this artist') : onlyMusicMatches ? (locale === "fa" ? "همهٔ نتایج موسیقی" : "All music results") : copy.viewAll}</span>
@@ -520,6 +515,7 @@ export function SearchSuggest({
           {field}
           {!searchable&&<SearchStart fa={fa} music={!cinemaSearch} onSelect={value=>{updateQuery(value);inputRef.current?.focus();}}/>}
         </form>
+        <SearchActions compact locale={locale} query={query} kind={cinemaSearch ? effectiveKind : "music"} onNavigate={closeSearch} />
       </div>
     </ResponsiveDialog>
   </>;

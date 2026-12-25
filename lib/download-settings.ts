@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { VodItem, VodLink } from "./types";
 import { applySourceLinkBasesToItem } from "./source-link-settings";
-import { DONYAYE_DELIVERY_HOST_RE } from './donyaye-link-updates.mjs';
+import { DONYAYE_DELIVERY_HOST_RE, DONYAYE_ARCHIVE_URL, donyayeArchiveUrl } from './donyaye-link-updates.mjs';
 
 export type DownloadSettings = {
   baseUrl: string;
@@ -11,7 +11,7 @@ export type DownloadSettings = {
 };
 
 const DEFAULT_BASE_URL = "https://dls3.aparatchi-dlcenter.top/DonyayeSerial/";
-export const DEFAULT_ARCHIVE_URL = "https://dls2.aparatchi-dlcenter.top/DonyayeSerial/donyaye_serial_all_archive.html";
+export const DEFAULT_ARCHIVE_URL = DONYAYE_ARCHIVE_URL;
 const SETTINGS_FILE = path.join(process.cwd(), "data", "vod-settings.json");
 const DONYAYE_SERIAL_RE = /\/DonyayeSerial\/(.+)$/i;
 const SETTINGS_CACHE_MS = 5_000;
@@ -24,7 +24,7 @@ export async function loadDownloadSettings(): Promise<DownloadSettings> {
     const settings = JSON.parse(await readFile(SETTINGS_FILE, "utf8")) as Partial<DownloadSettings>;
     settingsCache = {
       baseUrl: normalizeDownloadBaseUrl(settings.baseUrl ?? DEFAULT_BASE_URL),
-      archiveUrl: settings.archiveUrl ?? DEFAULT_ARCHIVE_URL,
+      archiveUrl: donyayeArchiveUrl(settings.archiveUrl),
       updatedAt: settings.updatedAt ?? null,
     };
   } catch {
@@ -41,7 +41,7 @@ export async function loadDownloadSettings(): Promise<DownloadSettings> {
 export async function saveDownloadBaseUrl(baseUrl: string, archiveUrl?: string): Promise<DownloadSettings> {
   const settings = {
     baseUrl: normalizeDownloadBaseUrl(baseUrl),
-    archiveUrl: archiveUrl?.trim() || DEFAULT_ARCHIVE_URL,
+    archiveUrl: donyayeArchiveUrl(archiveUrl?.trim()),
     updatedAt: new Date().toISOString(),
   };
   await mkdir(path.dirname(SETTINGS_FILE), { recursive: true });

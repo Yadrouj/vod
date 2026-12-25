@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import Link from "next/link";
 import { AccessNotice } from "@/components/access-notice";
 import { ACCESS_NOTICE_COOKIE, offerAccessNotice, temporaryAccessEnabled } from "@/lib/temporary-access";
 import { APP_WEB_ORIGIN } from "@/lib/app-origin";
-import { AiSearchPanel } from "@/components/ai-search-panel";
+import { CinemaLoader } from "@/components/cinema-loader";
 import { CountryDiscovery } from "@/components/country-discovery";
 import { FilmLandingHero } from "@/components/cinema-landing-hero";
 import { FocusRail } from "@/components/focus-rail";
@@ -49,7 +50,8 @@ type HomeRailSection = VodHomeSection & {
 
 const HOME_DATA_TTL_MS = 30_000;
 type HomePageData = Awaited<ReturnType<typeof computeHomePageData>>;
-const homePageDataCache = new Map<Locale, { expiresAt: number; promise: Promise<HomePageData> }>();
+type HomeSnapshot = { expiresAt: number; value?: HomePageData; refreshing?: Promise<HomePageData> };
+const homePageDataCache = new Map<Locale, HomeSnapshot>();
 
 export const revalidate = 300;
 
@@ -67,12 +69,13 @@ export default async function HomePage() {
   return <main className={`shell film-spotify-page ${landingStyles.landing}`} data-media-theme="cinema">
     {showNotice && <AccessNotice locale={locale} origin={APP_WEB_ORIGIN} cookieName={ACCESS_NOTICE_COOKIE} />}
     <LandingEntry locale={locale}/>
-    <Suspense fallback={<div className={landingStyles.placeholder} aria-busy="true" aria-label={locale === "fa" ? "در حال دریافت پیشنهادها" : "Loading recommendations"}/> }><HomeShelves locale={locale}/></Suspense>
+    <Suspense fallback={<div className={landingStyles.placeholder} aria-busy="true">
+      <CinemaLoader label={locale === "fa" ? "در حال دریافت پیشنهادها" : "Loading recommendations"} />
+    </div>}><HomeShelves locale={locale}/></Suspense>
   </main>;
 }
 
 async function HomeShelves({locale}:{locale:Locale}) {
-  const t = getDictionary(locale);
   const {
     index,
     updates,
@@ -80,7 +83,6 @@ async function HomeShelves({locale}:{locale:Locale}) {
     newEpisodes,
     heroBanners,
     midBanners,
-    initialAiResults,
     landingRails,
     megaSections,
     wideItems,
@@ -89,7 +91,6 @@ async function HomeShelves({locale}:{locale:Locale}) {
     updatedTitles,
   } = await buildHomePageData(locale);
 
-  const aiPrompt = t.home.aiPrompt;
   // The first rails are intentional anchors, not part of the daily rotation:
   // a visitor sees releases, their own activity, then the core film and
   // series shelves. Everything after that can keep a fresh daily rhythm.
@@ -103,7 +104,6 @@ async function HomeShelves({locale}:{locale:Locale}) {
 
   return (
     <>
-      <h1 className="sr-only">{locale === 'fa' ? 'سرونما؛ موتور جستجوی فیلم، سریال و موسیقی' : 'SarvNema — film, series and music search'}</h1>
       <StructuredData data={landingJsonLd(FILM_LANDING_SEO, "/")} />
       <section className="film-landing-shell">
         <GradientMenu
@@ -133,7 +133,6 @@ async function HomeShelves({locale}:{locale:Locale}) {
         <WideRailComponent items={wideItems} locale={locale} />
         <Suspense fallback={null}><OptionalShelf kind="music" locale={locale}/></Suspense>
         <PublicPartyRooms mode="watch" locale={locale} />
-        <AiSearchPanel locale={locale} initialQuery={aiPrompt} initialResults={initialAiResults} />
         {remainingLandingRails.map((section) => (
           <HomeRail key={section.id} section={localizeSection(section, locale)} locale={locale} />
         ))}
@@ -161,17 +160,29 @@ async function OptionalShelf({kind,locale}:{kind:"music"|"news"|"people";locale:
 
 async function buildHomePageData(locale: Locale) {
   const now = Date.now();
-  const cached = homePageDataCache.get(locale);
-  if (cached && cached.expiresAt > now) return cached.promise;
+  const cached: HomeSnapshot = homePageDataCache.get(locale) ?? { expiresAt: 0 };
+  homePageDataCache.set(locale, cached);
+  const refresh = () => cached.refreshing ??= computeHomePageData(locale)
+    .then(value => {
+      cached.value = value;
+      cached.expiresAt = Date.now() + HOME_DATA_TTL_MS;
+      return value;
+    })
+    .finally(() => { cached.refreshing = undefined; });
 
-  const promise = computeHomePageData(locale);
-  homePageDataCache.set(locale, { expiresAt: now + HOME_DATA_TTL_MS, promise });
-  try {
-    return await promise;
-  } catch (error) {
-    if (homePageDataCache.get(locale)?.promise === promise) homePageDataCache.delete(locale);
-    throw error;
+  // Only the shared editorial shelves can be stale. The request, session,
+  // locale choice and access notice are always handled by HomePage itself.
+  if (cached.value && now < cached.expiresAt + 120_000) {
+    if (now >= cached.expiresAt && !cached.refreshing) {
+      after(async () => {
+        if (Date.now() < cached.expiresAt) return;
+        try { await refresh(); }
+        catch (error) { console.error("Could not refresh home shelves", error); }
+      });
+    }
+    return cached.value;
   }
+  return refresh();
 }
 
 async function computeHomePageData(locale: Locale) {
@@ -210,24 +221,6 @@ async function computeHomePageData(locale: Locale) {
     ...(index.sections.find((section) => section.id === "top-imdb")?.items ?? []).slice(5, 11),
     ...(index.sections.find((section) => section.id === "animation")?.items ?? []).slice(0, 4),
   ], seen, 10);
-  const aiPrompt = t.home.aiPrompt;
-  const initialAiResults = aiSearch(index.items, aiPrompt, 30)
-    .filter(({ item }) => isLandingReady(item))
-    .filter(({ item }) => !seen.has(item.imdbCode))
-    .slice(0, 10)
-    .map(({ item, score, reasons }) => {
-      seen.add(item.imdbCode);
-      return {
-        item: {
-          title: item.title,
-          imdbCode: item.imdbCode,
-          backdropUrl: item.backdropUrl,
-          posterUrl: item.posterUrl,
-        },
-        score,
-        reasons,
-      };
-    });
   const { sections: megaSections } = buildGenreMenu(
     catalog.items,
     locale,
@@ -312,7 +305,6 @@ async function computeHomePageData(locale: Locale) {
     newEpisodes,
     heroBanners,
     midBanners,
-    initialAiResults,
     landingRails,
     megaSections,
     wideItems,

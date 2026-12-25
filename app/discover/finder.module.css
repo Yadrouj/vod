@@ -1,0 +1,65 @@
+.page {
+  min-height: 100svh; padding: 0 clamp(14px,4vw,56px) calc(118px + env(safe-area-inset-bottom));
+  color:#f7f8f3; background: radial-gradient(ellipse 70% 460px at 50% -40px, #164738,transparent),#070f10;
+  --gold:#ffdda0; --mint:#9deace;
+}
+.page > header { display:flex; align-items:center; max-width:1280px; margin:auto; gap:18px; padding:19px 0; }
+.page > header > a:first-child { margin-inline-end:auto; }
+.page > header > a:last-child,.fallback a,.retry { display:inline-flex; align-items:center; justify-content:center; gap:7px; border:0; color:var(--mint); background:none; min-height:44px; cursor:pointer; text-decoration:none; font-size:14px; }
+.page :is(a,button):focus-visible {outline:2px solid var(--gold); outline-offset:3px;}
+.inner { max-width:1080px; margin:clamp(14px,5vh,74px) auto 0; text-align:center; }
+.tag,.search button,.copy small { display:inline-flex; align-items:center; gap:8px; }
+.tag { color:var(--gold); font-weight:650; font-size:14px; }
+.inner h1 { margin:16px auto 10px; font-size:clamp(32px,4vw,55px); letter-spacing:-.03em; line-height:1.3; }
+.inner p { margin:0; color:#bbcec9; font-size:15px; line-height:1.9; }
+.search { display:flex; max-width:735px; margin:27px auto 16px; gap:4px; padding:6px; background:#142726; border:1px solid #d7eddd49; border-radius:21px!important; box-shadow:0 15px 48px #0004; }
+.search:focus-within { border-color:var(--gold); }
+.search input { flex:1; min-width:0; border:0; outline:0; background:none; color:white; font:inherit; font-size:17px; padding:0 14px; }
+.search input::placeholder {color:#abc2bf;}
+.search button { border:0; border-radius:15px!important; color:#161f18; background:var(--gold); min-height:52px; padding:0 21px; font-weight:750; cursor:pointer; }
+.tabs,.fallback { display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; margin:12px auto 32px; }
+.tabs a { display:grid; place-items:center; min-height:42px; padding-inline:18px; font-size:14px; color:#c4dbd4; border:1px solid #ffffff1f; border-radius:30px!important; text-decoration:none; }
+.tabs a[aria-current] {color:#dcfff2; border-color:#89d8bf80; background:#183a32;}
+.grid,.examples { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:18px; }
+.grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.examples a,.card { display:flex; gap:15px; align-items:center; padding:18px; border-radius:20px!important; background:linear-gradient(135deg,#192d2b,#0c1b19); border:1px solid #ffffff1f; text-decoration:none; color:#f5f6ee; text-align:start; }
+.examples a { min-height:98px; font-size:15px; line-height:1.7; }
+.examples a:nth-child(2) { background:linear-gradient(130deg,#2f2633,#18151f); }
+.examples a:nth-child(3) { background:linear-gradient(130deg,#332c20,#221c13); }
+.examples svg { color:var(--gold); flex:none; }
+.examples a svg:last-child { margin-inline-start:auto; }
+.card { padding:12px; }
+.art { position:relative; display:grid; place-items:center; width:100px; aspect-ratio:2/3; border-radius:12px!important; overflow:hidden; color:#568e7d; background:#071313; flex:none; }
+.art[data-kind=music] { aspect-ratio:1; }
+.art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.copy { min-width:0; overflow-wrap:anywhere; display:grid; gap:5px; }
+.copy small { font-size:12px; color:var(--gold); }
+.copy strong { font-size:18px; line-height:1.5; }
+.copy span,.copy p { font-size:13px; line-height:1.65; color:#c0ceca; }
+.copy p { color:var(--mint); }
+.fallback { margin-top:28px; gap:22px; }
+.fallback a:first-child:not(:last-child) {color:#ccd6d4;}
+@media(hover:hover){
+ .tabs a:hover,.examples a:hover,.card:hover { border-color:var(--mint); }
+ .fallback a:hover,.retry:hover { text-decoration:underline; }
+}
+@media(max-width:760px){
+ .page > header {gap:10px;padding-block:12px;}
+ .page > header > a:last-child,.fallback a {font-size:12px;gap:4px;}
+ .examples,.grid {grid-template-columns:1fr;gap:10px;}
+ .examples a {min-height:70px;padding:14px;}
+ .inner p {font-size:14px;}
+ .search {margin-top:18px;}
+ .search input {font-size:16px;padding-inline:6px;}
+ .search button {min-height:46px;padding:0 13px;}
+ .tabs {margin-bottom:22px;gap:6px;}
+ .tabs a {font-size:13px;padding-inline:13px;}
+ .art {width:79px;}
+ .copy strong {font-size:16px;}
+ .copy p {font-size:12px;}
+ .fallback {gap:12px;}
+}
+@media(max-width:360px) {
+ .page > header > a:last-child svg {display:none;}
+ .tabs a {padding-inline:10px;}
+}

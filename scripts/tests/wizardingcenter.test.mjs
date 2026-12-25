@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseWizardingEpisodes, refreshWizardingCenter, SOURCE } from "../refresh-wizardingcenter.mjs";
+import { applyAlternativeSourceUpdates } from "../../lib/alternative-source-links.mjs";
 
 const token = "https://wizardingcenter.com/?wc_dl_media=sample_xyz-1";
 const media = "https://downloads.wizardingcenter.com/Harry.Potter.and.the.Philosophers.Stone.S01E01.720p.HEVC.x265-MeGusta.mkv";
@@ -85,4 +86,72 @@ test("redirects are validated before a second HEAD and bad range responses leave
     await assert.rejects(refreshWizardingCenter({ output, fetchImpl: publisher(media, { ...headers, ...invalid }) }), /range check/);
   }
   assert.equal(await readFile(output, "utf8"), before);
+});
+
+test("independent releases at the same resolution survive updated episode headings", () => {
+  const sub = card.replace("wc-hp-raw", "wc-hp-live").replace(token, token + "_sub")
+    .replace("wc-hp-ep-title", "wc-hp-ep-title extra").replace("قسمت ۱", "<b>قسمت ۱</b>");
+  const parsed = parseWizardingEpisodes(card + sub + card);
+  assert.deepEqual(parsed.map(link => link.group), ["Original", "SoftSub"]);
+});
+
+test("the direct series mirror requires a matching path, resolution and episode and supports ranged GET", async t => {
+  const root = "https://dl5.sermoviedown.pw/Series/2026/Harry.Potter/S1/";
+  const high = root + "1080HD/Harry.Potter.S01E01.1080p.AMZN.WEB-DL.DDP5.1.H.264.Sermovie.mkv";
+  const low = root + "720x265/Harry.Potter.and.the.Philosophers.Stone.S01E02.720p.HEVC.x265-MeGusta.Sermovie.mkv";
+  const primary = card.replace(token, high).replace("720p", "1080p");
+  const article = primary + card.replace(token, low).replace("۱", "۲");
+  assert.deepEqual(parseWizardingEpisodes(article).map(v => [v.episode, v.quality]), [[1, "1080p"], [2, "720p"]]);
+  for (const address of [high.replace("dl5.", "bad."), high.replace(".pw/", ".pw.invalid/"), high + "?token=x",
+    high.replace("S01E01", "S01E02"), high.replace("1080HD", "720x265"), high.replace("/S1/", "/S2/"),
+    high.replace("AMZN", "trailer"), high.replace("1080p", "720p"), high.replace("https:", "http:")]) {
+    assert.deepEqual(parseWizardingEpisodes(primary.replace(high, address)), []);
+  }
+  const output = await fixture(t);
+  const calls = [];
+  const report = await refreshWizardingCenter({ output, fetchImpl: async (url, options) => {
+    if (url === SOURCE) return new Response(article, { headers: { "content-type": "text/html" } });
+    calls.push([url, options.method]);
+    assert.equal(options.redirect, "manual");
+    assert.equal(options.headers.Range, "bytes=524288-524291");
+    if (options.method === "HEAD" && url === high) return new Response(null, { status: 200 });
+    return new Response(null, { status: 206, headers });
+  } });
+  assert.deepEqual(calls, [[high, "HEAD"], [high, "GET"], [low, "HEAD"]]);
+  assert.equal(report.verified, 2);
+  const saved = JSON.parse(await readFile(output, "utf8")).items.tt13918446.links;
+  assert.deepEqual(saved.slice(1).map(link => link.fileName), [high.split("/").at(-1), low.split("/").at(-1)]);
+});
+
+test("only repeated missing responses suppress an exact old file and a later healthy probe restores it", async t => {
+  const output = await fixture(t);
+  await refreshWizardingCenter({ output, fetchImpl: publisher(media) });
+  const id = "tt13918446";
+  const initial = JSON.parse(await readFile(output, "utf8")).items[id].links[1];
+  const other = { ...initial, url: media.replace("HEVC.x265", "SoftSub.x264"), group: "SoftSub" };
+  const item = { id, links: [initial, other] };
+  const current = async () => applyAlternativeSourceUpdates(item, JSON.parse(await readFile(output, "utf8"))).links.map(link => link.url);
+  const requests = [];
+  let getStatus = 503;
+  const probe = async (url, options) => {
+    if (url === SOURCE) return new Response(null, { status: 502 });
+    assert.equal(url, media);
+    assert.equal(options.redirect, "manual");
+    assert.equal(options.headers.Range, "bytes=524288-524291");
+    requests.push(options.method);
+    const status = options.method === "HEAD" ? 404 : getStatus;
+    return new Response(null, { status, headers: status === 206 ? headers : undefined });
+  };
+  await assert.rejects(refreshWizardingCenter({ output, fetchImpl: probe }), /range check/);
+  assert.deepEqual(requests, ["HEAD", "GET"]);
+  assert.deepEqual(await current(), [media, other.url]);
+  getStatus = 404;
+  const report = await refreshWizardingCenter({ output, fetchImpl: probe });
+  assert.equal(report.articleAvailable, false);
+  assert.equal(report.unavailable, 1);
+  assert.deepEqual(await current(), [other.url]);
+  getStatus = 206;
+  const restored = await refreshWizardingCenter({ output, fetchImpl: probe });
+  assert.equal(restored.verified, 1);
+  assert.deepEqual(await current(), [media, other.url]);
 });

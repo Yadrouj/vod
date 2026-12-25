@@ -28,7 +28,11 @@ test('landing features only three or four films, with sharp desktop art and work
    const play=hero.locator('[data-hero-actions] a').first();
    const href=await play.getAttribute('href');assert.match(href,/^\/watch\//);ids.add(href);
    assert.ok((await hero.locator('h2').textContent()).trim());
-   assert.match(await hero.textContent(),/آخرین ترند ثبت‌شده|ترند روز|Latest recorded IMDb trend|Trending today/);
+   // When the chart is stale the carousel deliberately uses editorial picks.
+   const chart = await hero.locator('a[href*="imdb.com/chart/"]').count();
+   assert.match(await hero.textContent(), chart
+     ? /آخرین ترند ثبت‌شده|ترند روز|Latest recorded IMDb trend|Trending today/
+     : /برای تماشای بعدی شما|Your next great watch/);
    if(width>600){
     await page.waitForFunction(()=>[...document.querySelectorAll('[data-cinema-hero] img')].some(img=>img.complete&&img.naturalWidth>=1920));
    }

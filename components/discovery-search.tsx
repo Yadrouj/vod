@@ -4,6 +4,7 @@ import { Film, Grid2X2, Music2, Search, Tv } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ResponsiveDialog } from "./responsive-dialog";
+import { SearchActions } from "./search-actions";
 import { SearchSuggest } from "./search-suggest";
 import {SearchStart} from './search-start';
 import type { Locale } from "@/lib/i18n";
@@ -20,7 +21,7 @@ export function LandingSearchLauncher({ locale, className, text }: { locale: Loc
       if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox]')) return;
       if (!trigger.current?.getClientRects().length || document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
       event.preventDefault();
-      trigger.current.focus();
+      trigger.current.focus({ preventScroll: true });
       setOpen(true);
     }
     document.addEventListener("keydown", shortcut);
@@ -46,6 +47,7 @@ export function DiscoverySearchDialog({ locale, onClose, initialCategory = "all"
         <SearchSuggest key={`${category}:${exampleVersion}`} filters={categories} defaultValue={query} onQueryChange={setQuery} onNavigate={onClose} onExactArtist={setExactArtist} contained locale={locale} fixedKind={category === "movie" || category === "series" ? category : "all"} includeMusic={category === "all"} endpoint={music ? "/api/music/search" : "/api/suggest"} placeholder={fa ? (music ? "نام آهنگ، خواننده یا آلبوم…" : "نام فیلم، سریال یا خواننده…") : music ? "Song, artist or album…" : "Film, series or artist…"} hrefForItem={music ? item => `/music/${item.imdbCode}` : undefined} viewAllHref={music ? q => `/music?q=${encodeURIComponent(q)}` : undefined} maxItems={16} />
         {query.trim().length < 2 && <SearchStart fa={fa} music={music} onSelect={value=>{setQuery(value);setExampleVersion(version=>version+1);}}/>}
       </form>
+      <SearchActions compact locale={locale} kind={category} query={query} onNavigate={onClose} />
     </div>
   </ResponsiveDialog>;
 }
