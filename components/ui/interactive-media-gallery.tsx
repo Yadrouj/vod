@@ -2,11 +2,12 @@
 
 import { X } from "lucide-react";
 import { useState } from "react";
+import type { Locale } from "@/lib/i18n";
 import { mirroredImageUrl, sizedImageUrl } from "@/lib/image-url";
 
 export type GalleryMedia = { id: string; type: "image" | "video"; title: string; desc?: string; url: string; poster?: string };
 
-export function InteractiveMediaGallery({ items, locale = "en" }: { items: GalleryMedia[]; locale?: "fa" | "en" }) {
+export function InteractiveMediaGallery({ items, locale = "en" }: { items: GalleryMedia[]; locale?: Locale }) {
   const [filter, setFilter] = useState<"all" | "pictures" | "trailers">("all");
   const [selected, setSelected] = useState<GalleryMedia | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -14,10 +15,10 @@ export function InteractiveMediaGallery({ items, locale = "en" }: { items: Galle
 
   return (
     <div className="interactive-media-gallery">
-      <div className="media-gallery-filter" role="group" aria-label={locale === "fa" ? "نوع رسانه" : "Media type"}>
+      <div className="media-gallery-filter" role="group" aria-label={locale === "fa" ? "نوع رسانه" : locale === "hi" ? "मीडिया का प्रकार" : "Media type"}>
         {(["all", "pictures", "trailers"] as const).map((value) => (
           <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? "active" : ""} onClick={() => { setFilter(value); setExpanded(false); }}>
-            {locale === "fa" ? value === "all" ? "همه" : value === "pictures" ? "تصاویر" : "تریلرها" : value === "all" ? "All" : value === "pictures" ? "Pictures" : "Trailers"}
+            {locale === "fa" ? value === "all" ? "همه" : value === "pictures" ? "تصاویر" : "تریلرها" : locale === "hi" ? value === "all" ? "सभी" : value === "pictures" ? "तस्वीरें" : "ट्रेलर" : value === "all" ? "All" : value === "pictures" ? "Pictures" : "Trailers"}
           </button>
         ))}
       </div>
@@ -34,10 +35,10 @@ export function InteractiveMediaGallery({ items, locale = "en" }: { items: Galle
           </button>
         ))}
       </div>
-      {visible.length > 6 && <button type="button" className="media-gallery-more" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{locale === "fa" ? expanded ? "نمایش کمتر" : `نمایش همهٔ ${visible.length.toLocaleString("fa-IR")} رسانه` : expanded ? "Show less" : `View all ${visible.length} media`}</button>}
+      {visible.length > 6 && <button type="button" className="media-gallery-more" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{locale === "fa" ? expanded ? "نمایش کمتر" : `نمایش همهٔ ${visible.length.toLocaleString("fa-IR")} رسانه` : locale === "hi" ? expanded ? "कम दिखाएँ" : "सभी " + visible.length + " देखें" : expanded ? "Show less" : `View all ${visible.length} media`}</button>}
       {selected && (
         <div className="interactive-media-modal" onClick={() => setSelected(null)}>
-          <button type="button" className="interactive-media-close" onClick={() => setSelected(null)} aria-label="Close"><X size={18} /></button>
+          <button type="button" className="interactive-media-close" onClick={() => setSelected(null)} aria-label={locale === "hi" ? "बंद करें" : locale === "fa" ? "بستن" : "Close"}><X size={18} /></button>
           <div className="interactive-media-lightbox" onClick={(event) => event.stopPropagation()}>
             {selected.type === "video" ? (
               <video src={selected.url} poster={mirroredImageUrl(selected.poster)} controls autoPlay playsInline preload="metadata" />

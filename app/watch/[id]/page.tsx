@@ -74,8 +74,8 @@ export default async function WatchPage({ params, searchParams }: Props) {
     typeof query?.episode === "string" ? Number(query.episode) : undefined,
   );
   const oldFilmMedia = getOldIranianFilmMedia(item.id) ?? getOldIranianFilmMedia(item.imdbCode);
-  const youtubeSource = !links.length ? oldFilmMedia?.youtubeVideos[0] ?? getOldIranianYouTubeVideos(item.id)?.[0] ?? getOldIranianYouTubeVideos(item.imdbCode)?.[0] ?? item.youtubeVideos?.[0] ?? null : null;
-  const publisher = !links.length && !youtubeSource ? validPublisherPlayer(item.publisherPlayer) : null;
+  const publisher = !links.length ? validPublisherPlayer(item.publisherPlayer) : null;
+  const youtubeSource = !links.length && !publisher ? oldFilmMedia?.youtubeVideos[0] ?? getOldIranianYouTubeVideos(item.id)?.[0] ?? getOldIranianYouTubeVideos(item.imdbCode)?.[0] ?? item.youtubeVideos?.[0] ?? null : null;
   const partySources = links.map((link, index) => ({
     url: link.url,
     label: playbackSourceLabel(link, index, isSeries),
@@ -112,7 +112,7 @@ export default async function WatchPage({ params, searchParams }: Props) {
             <h2>{locale === 'fa' ? 'نسخهٔ کامل برای پخش موجود نیست' : 'No full-length playback source available'}</h2>
             <p>{locale === 'fa' ? 'ممکن است صفحهٔ ناشر فقط تریلر داشته باشد. تریلر را به‌جای فیلم کامل پخش نمی‌کنیم.' : 'The publisher may only have a trailer. Previews are not presented as full releases.'}</p>
             <Link href={`/${item.imdbCode}`}>{locale === 'fa' ? 'بازگشت به اطلاعات اثر و منابع ناشر' : 'Back to title details and publisher sources'}</Link>
-          </div> : publisher ? <PublisherFilmPlayer source={publisher} title={displayTitle} poster={mirroredImageUrl(heroImage)} /> : youtubeSource ? <YouTubePlayer source={youtubeSource} title={displayTitle} /> : <VodPlayer itemId={item.imdbCode} initialSource={initialSource} resumeFromHistory={query?.history === "1"} autoPlay={query?.play==='1'} title={item.title} posterUrl={heroImage} links={links} isSeries={isSeries} locale={locale} />}
+          </div> : publisher ? <PublisherFilmPlayer locale={locale} source={publisher} title={displayTitle} poster={mirroredImageUrl(heroImage)} /> : youtubeSource ? <YouTubePlayer source={youtubeSource} title={displayTitle} /> : <VodPlayer itemId={item.imdbCode} initialSource={initialSource} resumeFromHistory={query?.history === "1"} autoPlay={query?.play==='1'} title={item.title} posterUrl={heroImage} links={links} isSeries={isSeries} locale={locale} />}
           <div className={styles.titleRow}>
             <ContentShare kind="video" id={item.imdbCode} title={displayTitle} season={requested?.season} episode={requested?.episode}/>
             <div><h1>{displayTitle}</h1><p>{item.year} · {isSeries ? t.common.series : t.common.films}{item.imdbRating ? ` · IMDb ${item.imdbRating.toFixed(1)}` : ""}</p></div>

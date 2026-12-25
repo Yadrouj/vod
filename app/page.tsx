@@ -8,6 +8,8 @@ import { APP_WEB_ORIGIN } from "@/lib/app-origin";
 import { CinemaLoader } from "@/components/cinema-loader";
 import { CountryDiscovery } from "@/components/country-discovery";
 import { FilmLandingHero } from "@/components/cinema-landing-hero";
+import { IndianFilmShelves } from "@/components/indian-shelves";
+import { indianFilmShelves } from "@/lib/indian-films";
 import { FocusRail } from "@/components/focus-rail";
 import { GradientMenu, type MegaMenuItem } from "@/components/gradient-menu";
 import { LandingSeoContent } from "@/components/landing-seo-content";
@@ -70,7 +72,7 @@ export default async function HomePage() {
     {showNotice && <AccessNotice locale={locale} origin={APP_WEB_ORIGIN} cookieName={ACCESS_NOTICE_COOKIE} />}
     <LandingEntry locale={locale}/>
     <Suspense fallback={<div className={landingStyles.placeholder} aria-busy="true">
-      <CinemaLoader label={locale === "fa" ? "در حال دریافت پیشنهادها" : "Loading recommendations"} />
+      <CinemaLoader label={locale === "fa" ? "در حال دریافت پیشنهادها" : locale === "hi" ? "सुझाव लोड हो रहे हैं" : "Loading recommendations"} />
     </div>}><HomeShelves locale={locale}/></Suspense>
   </main>;
 }
@@ -89,7 +91,11 @@ async function HomeShelves({locale}:{locale:Locale}) {
     weeklyTitles, viewedTitles, freshRailOrder,
     weeklyBasis,
     updatedTitles,
+    indianFilms,
   } = await buildHomePageData(locale);
+  const india = <IndianFilmShelves shelves={indianFilms} locale={locale} />;
+  const hi = locale === "hi";
+  const fa = locale === "fa";
 
   // The first rails are intentional anchors, not part of the daily rotation:
   // a visitor sees releases, their own activity, then the core film and
@@ -119,9 +125,25 @@ async function HomeShelves({locale}:{locale:Locale}) {
       </section>
 
       <section className="home-stack wrap film-landing-content">
-        {viewedTitles.length>0 && <HomeRail section={makeSection("viewed-here",locale==="fa"?"پربازدیدهای این هفته در سرونما":"Most viewed on SarvNema",locale==="fa"?"براساس بازدید صفحهٔ آثار در هفت روز اخیر.":"Based on title page views over the last seven days.",viewedTitles,"/browse")} locale={locale}/>}
-        {weeklyTitles.length > 0 && <section id="popular-imdb" data-weekly-basis={weeklyBasis}><HomeRail section={makeSection("imdb-weekly", locale === "fa" ? (weeklyBasis === "imdb" ? "محبوب‌های امروز IMDb در سرونما" : weeklyBasis === "catalog-week" ? "پیشنهادهای این هفته" : "پیشنهادهایی برای دیدن") : "This week's watchlist", locale === "fa" ? (weeklyBasis === "imdb" ? "از تازه‌ترین جدول محبوبیت IMDb؛ با لینک صفحهٔ خود اثر در سرونما." : "انتخاب از آرشیو به‌روزشده، با توجه به امتیاز و تعداد رأی IMDb؛ نه جدول زندهٔ محبوبیت.") : "Available catalogue picks using IMDb ratings and vote counts. Not a live chart unless indicated.", weeklyTitles, "/browse?minScore=7")} locale={locale} /></section>}
-        {updatedTitles.length > 0 && <HomeRail section={makeSection("recently-updated", locale === "fa" ? "تازه به‌روزشده در آرشیو" : "Recently updated", locale === "fa" ? "به ترتیب آخرین تغییر ثبت‌شدهٔ منابع؛ تاریخ به‌روزرسانی با سال انتشار اثر متفاوت است." : "Ordered by actual source/catalog update time, not release year.", updatedTitles, "/updates")} locale={locale} />}
+        {hi && india}
+        {viewedTitles.length > 0 && <HomeRail locale={locale} section={makeSection("viewed-here",
+          fa ? "پربازدیدهای این هفته در سرونما" : hi ? "इस हफ़्ते SarvNema पर सबसे ज़्यादा देखे गए" : "Most viewed on SarvNema",
+          fa ? "براساس بازدید صفحهٔ آثار در هفت روز اخیر." : hi ? "पिछले सात दिनों में फ़िल्मों और सीरीज़ के पेज पर हुई विज़िट के आधार पर।" : "Based on title page views over the last seven days.",
+          viewedTitles, "/browse")} />}
+        {weeklyTitles.length > 0 && <section id="popular-imdb" data-weekly-basis={weeklyBasis}>
+          <HomeRail locale={locale} section={makeSection("imdb-weekly",
+            fa ? (weeklyBasis === "imdb" ? "محبوب‌های امروز IMDb در سرونما" : weeklyBasis === "catalog-week" ? "پیشنهادهای این هفته" : "پیشنهادهایی برای دیدن")
+              : hi ? (weeklyBasis === "imdb" ? "आज IMDb पर लोकप्रिय" : "इस हफ़्ते की पसंद") : "This week's watchlist",
+            fa ? (weeklyBasis === "imdb" ? "از تازه‌ترین جدول محبوبیت IMDb؛ با لینک صفحهٔ خود اثر در سرونما." : "انتخاب از آرشیو به‌روزشده، با توجه به امتیاز و تعداد رأی IMDb؛ نه جدول زندهٔ محبوبیت.")
+              : hi ? (weeklyBasis === "imdb" ? "IMDb की ताज़ा लोकप्रियता सूची से।" : "IMDb रेटिंग और वोटों के आधार पर चुनी गई फ़िल्में और सीरीज़।")
+                : "Available catalogue picks using IMDb ratings and vote counts. Not a live chart unless indicated.",
+            weeklyTitles, "/browse?minScore=7")} />
+        </section>}
+        {!hi && india}
+        {updatedTitles.length > 0 && <HomeRail locale={locale} section={makeSection("recently-updated",
+          fa ? "تازه به‌روزشده در آرشیو" : hi ? "हाल ही में अपडेट हुए" : "Recently updated",
+          fa ? "به ترتیب آخرین تغییر ثبت‌شدهٔ منابع؛ تاریخ به‌روزرسانی با سال انتشار اثر متفاوت است." : hi ? "कैटलॉग और स्रोतों में हुए हालिया बदलावों के क्रम में।" : "Ordered by actual source/catalog update time, not release year.",
+          updatedTitles, "/updates")} />}
         {freshLandingRails.map((section) => <HomeRail key={section.id} section={localizeSection(section, locale)} locale={locale} />)}
         <ReleaseUpdatesRail items={newEpisodes} variant="episodes" locale={locale} generatedAt={updates.generatedAt} asOf={updates.asOf} />
         <ReleaseUpdatesRail items={updates.items} locale={locale} generatedAt={updates.generatedAt} asOf={updates.asOf} />
@@ -216,6 +238,9 @@ async function computeHomePageData(locale: Locale) {
     ...catalog.items,
   ]), artwork);
   heroBanners.forEach((item) => seen.add(item.imdbCode));
+  const indianFilms = indianFilmShelves(catalog.items, rawUpdates.items, Date.now(),
+    new Set([...seen, ...firstRows, ...updatedTitles.map(item => item.imdbCode)]));
+  for (const film of [...indianFilms.top, ...indianFilms.latest]) seen.add(film.imdbCode);
   const midBanners = takeFreshVisual([
     ...(index.sections.find((section) => section.id === "latest-animation")?.items ?? []).slice(0, 5),
     ...(index.sections.find((section) => section.id === "top-imdb")?.items ?? []).slice(5, 11),
@@ -231,13 +256,13 @@ async function computeHomePageData(locale: Locale) {
   const wideItems = takeFreshCards(wideCandidates, seen, 10);
   const currentYear = new Date().getUTCFullYear();
   const generatedSections: HomeRailSection[] = [
-    makeSection("audience-picks", locale === "fa" ? "پیشنهادهای امروز برای شما" : "What to watch next",
-      locale === "fa" ? "بر پایهٔ امتیاز و رأی IMDb، محبوبیت تازه و نظر مخاطبان سرونما" : "IMDb ratings, recent popularity and SarvNema audience feedback.",
+    makeSection("audience-picks", locale === "fa" ? "پیشنهادهای امروز برای شما" : locale === "hi" ? "आगे क्या देखें" : "What to watch next",
+      locale === "fa" ? "بر پایهٔ امتیاز و رأی IMDb، محبوبیت تازه و نظر مخاطبان سرونما" : locale === "hi" ? "IMDb रेटिंग, हालिया लोकप्रियता और SarvNema दर्शकों की राय के आधार पर।" : "IMDb ratings, recent popularity and SarvNema audience feedback.",
       discovery.slice(0, 18), "/browse"),
     makeSection(
       "films-2026",
-      locale === "fa" ? `فیلم‌های ${currentYear}` : `${currentYear} Movies`,
-      locale === "fa" ? "فیلم‌های تازه و به‌روزشده در آرشیو سرونما" : "Fresh movies and recently updated files in the SarvNema archive.",
+      locale === "fa" ? `فیلم‌های ${currentYear}` : locale === "hi" ? `${currentYear} की फ़िल्में` : `${currentYear} Movies`,
+      locale === "fa" ? "فیلم‌های تازه و به‌روزشده در آرشیو سرونما" : locale === "hi" ? "SarvNema पर नई और हाल ही में अपडेट की गई फ़िल्में।" : "Fresh movies and recently updated files in the SarvNema archive.",
       uniqueCards(
         catalog.items
           .filter((item) => item.type === "movie" && item.year === currentYear && isLandingReady(item))
@@ -289,6 +314,7 @@ async function computeHomePageData(locale: Locale) {
   const weight=(id:string)=>priorityRails.find(r=>r.id===id)?.items.slice(0,15).reduce((sum,i)=>sum+(views.get(i.imdbCode)??0),0)??0;
   freshRailOrder.sort((a,b)=>weight(b)-weight(a));
   const displayedTitles = new Set([...firstRows,...updatedTitles.map(i=>i.imdbCode)]);
+  for (const film of [...indianFilms.top, ...indianFilms.latest]) displayedTitles.add(film.imdbCode);
   const landingRails = [...priorityRails, ...remainingRails]
     .map((section) => {
       const candidates = uniqueCards(section.items).filter(isLandingReady);
@@ -311,6 +337,7 @@ async function computeHomePageData(locale: Locale) {
     weeklyTitles,
     weeklyBasis: weekly.basis, viewedTitles, freshRailOrder,
     updatedTitles,
+    indianFilms,
   };
 }
 
@@ -423,7 +450,7 @@ function buildGenreMenu(items: VodCard[], locale: Locale) {
   const oldIranianMenuSection = oldIranianItems.length
     ? [{
         id: "old-iranian-films",
-        title: locale === "fa" ? "فیلم‌های قدیمی ایرانی" : "Old Iranian Films",
+        title: locale === "fa" ? "فیلم‌های قدیمی ایرانی" : locale === "hi" ? "पुरानी ईरानी फ़िल्में" : "Old Iranian Films",
         href: "/browse?section=old-iranian-films",
         items: oldIranianItems.map(toMegaMenuItem),
         artUrl: oldIranianItems[0]?.backdropUrl ?? oldIranianItems[0]?.posterUrl ?? null,
@@ -433,7 +460,7 @@ function buildGenreMenu(items: VodCard[], locale: Locale) {
   const persianTitles = uniqueCards(selectVodSection(items, "persian-movies"));
   const persianSections = persianTitles.length ? [{
     id: "persian-movies",
-    title: locale === "fa" ? "فیلم‌های ایرانی" : "Iranian films",
+    title: locale === "fa" ? "فیلم‌های ایرانی" : locale === "hi" ? "ईरानी फ़िल्में" : "Iranian films",
     href: "/browse?section=persian-movies",
     items: persianTitles.slice(0, 6).map(toMegaMenuItem),
     total: persianTitles.length,
@@ -461,11 +488,11 @@ function yearSort(a: VodCard, b: VodCard) {
 function localizeSection(section: HomeRailSection, locale: Locale): HomeRailSection {
   const t = getDictionary(locale);
   const localized = t.home.sections[section.id as keyof typeof t.home.sections];
-  if (locale === "fa" && section.id === "latest-animation") {
+  if (locale !== "en" && section.id === "latest-animation") {
     return {
       ...section,
-      title: "انیمیشن‌های تازه",
-      subtitle: "انیمیشن‌های جدید و مجموعه‌های کامل‌تر از آرشیو.",
+      title: locale === "hi" ? "नया ऐनिमेशन" : "انیمیشن‌های تازه",
+      subtitle: locale === "hi" ? "नई ऐनिमेटेड फ़िल्में और सीरीज़।" : "انیمیشن‌های جدید و مجموعه‌های کامل‌تر از آرشیو.",
     };
   }
   if (!localized) return section;

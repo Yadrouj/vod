@@ -17,9 +17,9 @@ export function openActivity(mode: "watch" | "download" | "music") {
 export function LandingActivity({ locale }: { locale: Locale }) {
   const fa = locale === "fa";
   const music=usePathname().startsWith('/music');
-  const recent=music?(fa?'آهنگ‌های اخیر':'Recent music'):(fa?'آخرین نمایش‌ها':'Recently watched');
-  return <nav className={styles.activity} aria-label={fa ? "دسترسی سریع" : "Quick access"}>
-    <button type="button" onClick={() => openActivity("download")} aria-haspopup="dialog" aria-label={fa ? "دانلودها" : "Downloads"} title={fa ? "دانلودها" : "Downloads"}><Download size={19} /></button>
+  const recent=music?(fa?'آهنگ‌های اخیر':locale === "hi" ? "हाल में सुना" : 'Recent music'):(fa?'آخرین نمایش‌ها':locale === "hi" ? "हाल में देखा" : 'Recently watched');
+  return <nav className={styles.activity} aria-label={fa ? "دسترسی سریع" : locale === "hi" ? "शॉर्टकट" : "Quick access"}>
+    <button type="button" onClick={() => openActivity("download")} aria-haspopup="dialog" aria-label={fa ? "دانلودها" : locale === "hi" ? "डाउनलोड" : "Downloads"} title={fa ? "دانلودها" : locale === "hi" ? "डाउनलोड" : "Downloads"}><Download size={19} /></button>
     <button type="button" onClick={() => openActivity(music?"music":"watch")} aria-haspopup="dialog" aria-label={recent} title={recent}><History size={19} /></button>
   </nav>;
 }
@@ -48,16 +48,16 @@ export function ActivityDialog({ locale }: { locale: Locale }) {
     return () => { window.removeEventListener("storage", read); window.removeEventListener(event, read); };
   }, [mode]);
   const close = () => { dialog.current?.close(); setMode(null); };
-  const downloads = fa ? "دانلودها" : "Downloads";
-  const watched = fa ? "آخرین نمایش‌ها" : "Recently watched";
+  const downloads = fa ? "دانلودها" : locale === "hi" ? "डाउनलोड" : "Downloads";
+  const watched = fa ? "آخرین نمایش‌ها" : locale === "hi" ? "हाल में देखा" : "Recently watched";
   const musicMode=mode==='music-played'||mode==='music-viewed';
   return <>
     <dialog ref={dialog} className={styles.historyDialog} dir={fa ? "rtl" : "ltr"} aria-labelledby="activity-title" onClose={() => setMode(null)} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
-      <header><h2 id="activity-title">{musicMode?(fa?'موسیقی اخیر':'Recent music'):mode === "watch" ? watched : downloads}</h2><button autoFocus type="button" onClick={close} aria-label={fa ? "بستن" : "Close"}><X size={22} /></button></header>
-      <div className="activity-mode-tabs" role="group" aria-label={fa ? "نوع سابقه" : "Activity type"}><button type="button" aria-pressed={mode === "watch"} onClick={() => setMode("watch")}>{watched}</button><button type="button" aria-pressed={musicMode} onClick={()=>setMode('music-played')}>{fa?'موسیقی':'Music'}</button><button type="button" aria-pressed={mode === "download"} onClick={() => setMode("download")}>{downloads}</button></div>
-      {musicMode&&<><div className="activity-mode-tabs" role="group" aria-label={fa?'سابقهٔ موسیقی':'Music activity'}><button type="button" aria-pressed={mode==='music-played'} onClick={()=>setMode('music-played')}>{fa?'شنیده‌ها':'Played'}</button><button type="button" aria-pressed={mode==='music-viewed'} onClick={()=>setMode('music-viewed')}>{fa?'دیده‌ها':'Viewed'}</button></div><MusicHistoryList kind={mode==='music-played'?'played':'viewed'} fa={fa}/></>}
-      {(mode==='watch'||mode==='download') && (items.length ? <Suspense fallback={<p role="status">{fa ? "در حال بارگذاری…" : "Loading…"}</p>}><HistoryRail items={items} mode={mode} /></Suspense> : <p className={styles.empty}>{fa ? "هنوز سابقه‌ای در این مرورگر ثبت نشده است." : "No activity saved in this browser yet."}</p>)}
-      <p className={styles.privacy}>{fa ? "این فهرست فقط سابقهٔ همین مرورگر است." : "This list belongs to this browser only."}</p>
+      <header><h2 id="activity-title">{musicMode?(fa?'موسیقی اخیر':locale === "hi" ? "हाल में सुना" : 'Recent music'):mode === "watch" ? watched : downloads}</h2><button autoFocus type="button" onClick={close} aria-label={fa ? "بستن" : locale === "hi" ? "बंद करें" : "Close"}><X size={22} /></button></header>
+      <div className="activity-mode-tabs" role="group" aria-label={fa ? "نوع سابقه" : locale === "hi" ? "गतिविधि का प्रकार" : "Activity type"}><button type="button" aria-pressed={mode === "watch"} onClick={() => setMode("watch")}>{watched}</button><button type="button" aria-pressed={musicMode} onClick={()=>setMode('music-played')}>{fa?'موسیقی':locale === "hi" ? "संगीत" : 'Music'}</button><button type="button" aria-pressed={mode === "download"} onClick={() => setMode("download")}>{downloads}</button></div>
+      {musicMode&&<><div className="activity-mode-tabs" role="group" aria-label={fa?'سابقهٔ موسیقی':locale === "hi" ? "संगीत गतिविधि" : 'Music activity'}><button type="button" aria-pressed={mode==='music-played'} onClick={()=>setMode('music-played')}>{fa?'شنیده‌ها':locale === "hi" ? "सुना" : 'Played'}</button><button type="button" aria-pressed={mode==='music-viewed'} onClick={()=>setMode('music-viewed')}>{fa?'دیده‌ها':locale === "hi" ? "देखा" : 'Viewed'}</button></div><MusicHistoryList kind={mode==='music-played'?'played':'viewed'} fa={fa}/></>}
+      {(mode==='watch'||mode==='download') && (items.length ? <Suspense fallback={<p role="status">{fa ? "در حال بارگذاری…" : locale === "hi" ? "लोड हो रहा है…" : "Loading…"}</p>}><HistoryRail items={items} mode={mode} /></Suspense> : <p className={styles.empty}>{fa ? "هنوز سابقه‌ای در این مرورگر ثبت نشده است." : locale === "hi" ? "इस ब्राउज़र में अभी कोई गतिविधि सेव नहीं है।" : "No activity saved in this browser yet."}</p>)}
+      <p className={styles.privacy}>{fa ? "این فهرست فقط سابقهٔ همین مرورگر است." : locale === "hi" ? "यह सूची सिर्फ़ इसी ब्राउज़र में है।" : "This list belongs to this browser only."}</p>
     </dialog>
   </>;
 }

@@ -1,0 +1,13 @@
+.page{max-width:1220px;margin:auto;padding:16px clamp(14px,4vw,46px) 144px}
+.page header,.page h2{display:flex;align-items:center;gap:14px}
+.page header{justify-content:space-between}
+.page h1{font-size:clamp(28px,4vw,46px);margin:42px 0 4px}
+.page p,.page small{color:#acccbf}.page p a,.page h2 small{color:#ffe0a7}
+.page h2{font-size:21px;margin:36px 0 16px}
+.grid{display:grid;gap:24px 16px;grid-template-columns:repeat(auto-fill,minmax(min(150px,43%),1fr))}
+.grid strong,.grid small{display:block;overflow-wrap:anywhere}
+.art{display:grid;place-items:center;position:relative;aspect-ratio:2/3;background:linear-gradient(145deg,#254139,#14201e);border-radius:17px;margin-bottom:10px;overflow:hidden}
+.art img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.art span{position:absolute;bottom:10px;inset-inline-end:10px;display:grid;place-items:center;border-radius:50%;height:44px;width:44px;background:#ffdda1;color:#16231e;box-shadow:0 4px 16px #0006}
+.art:is(:focus-visible,:hover) span{background:#b3ffdc}
+@media(max-width:550px){.grid{grid-template-columns:1fr 1fr;gap:16px 12px}}

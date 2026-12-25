@@ -13,15 +13,15 @@ export function NewsRail({ items, daily, locale = DEFAULT_LOCALE }: { items: Vod
         <div>
           <p className="label">{t.common.featured}</p>
           <h2>{t.home.newsTitle}</h2>
-          <p className="muted">{locale === "fa" ? "تازه‌های سینمای ایران، گیشه و اکران؛ با تاریخ و لینک منبع" : "Iranian cinema, box office and releases — dated and sourced"}</p>
-          {daily && <small className="muted">{locale === "fa" ? `انتخاب روزانه: ${daily.count.toLocaleString('fa-IR')} از ۱۰ خبر · آخرین بررسی ${formatDate(daily.checkedAt, locale)}` : `Daily selection: ${daily.count}/10 · Last checked ${formatDate(daily.checkedAt, locale)}`}</small>}
+          <p className="muted">{locale === "fa" ? "تازه‌های سینمای ایران، گیشه و اکران؛ با تاریخ و لینک منبع" : locale === "hi" ? "ईरानी सिनेमा, बॉक्स ऑफ़िस और नई रिलीज़ की ख़बरें" : "Iranian cinema, box office and releases — dated and sourced"}</p>
+          {daily && <small className="muted">{locale === "fa" ? `انتخاب روزانه: ${daily.count.toLocaleString('fa-IR')} از ۱۰ خبر · آخرین بررسی ${formatDate(daily.checkedAt, locale)}` : locale === "hi" ? `आज की पसंद · ${daily.count}/10 · आखिरी जाँच ${formatDate(daily.checkedAt, locale)}` : `Daily selection: ${daily.count}/10 · Last checked ${formatDate(daily.checkedAt, locale)}`}</small>}
         </div>
         <Link className="view-all" href="/mag#daily-news">
           {t.common.viewAll}
         </Link>
       </div>
 
-      <Link className="view-all" href="/mag#iran-box-office">{locale === "fa" ? "جدول گیشه، تغییر فروش روزانه و قیمت بلیت در مجله ←" : "Box office, daily changes and ticket prices in the magazine →"}</Link>
+      <Link className="view-all" href="/mag#iran-box-office">{locale === "fa" ? "جدول گیشه، تغییر فروش روزانه و قیمت بلیت در مجله ←" : locale === "hi" ? "बॉक्स ऑफ़िस, रोज़ के आँकड़े और टिकट के दाम पत्रिका में देखें →" : "Box office, daily changes and ticket prices in the magazine →"}</Link>
       <div className="news-rail">
         {items.slice(0, 10).map((item, index) => {
           const content = <>
@@ -58,6 +58,7 @@ export function NewsRail({ items, daily, locale = DEFAULT_LOCALE }: { items: Vod
 }
 
 function labelForCategory(category: VodNewsItem["category"], locale: Locale) {
+  if (locale === "hi") return ({ episodes: "सीरीज़", animation: "ऐनिमेशन", festival: "फ़िल्म समारोह", industry: "सिनेमा और बॉक्स ऑफ़िस", imdb: "IMDb", release: "रिलीज़" })[category];
   if (locale === "fa") return ({ episodes: "سریال", animation: "انیمیشن", festival: "جشنواره", industry: "گیشه و سینما", imdb: "IMDb", release: "اکران و انتشار" })[category];
   if (category === "episodes") return "Episodes";
   if (category === "animation") return "Animation";
@@ -70,7 +71,7 @@ function labelForCategory(category: VodNewsItem["category"], locale: Locale) {
 function formatDate(value: string, locale: Locale) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", {
+  return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : locale === "hi" ? "hi-IN" : "en-US", {
     month: "short",
     day: "numeric",
     timeZone: "Asia/Tehran",

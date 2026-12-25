@@ -72,7 +72,7 @@ export default async function DetailPage({ params }: Props) {
   const genres = fa && item.persianGenres?.length ? item.persianGenres : item.genres ?? [];
   const isOldIranianArchive = item.source === "old-iranian-archive";
   const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.persianTitle || item.title} ${item.year ?? ""} فیلم کامل`)}`;
-  const playHint = publisher ? (fa ? "پخش در پلیر رسمی ناشر" : "Official publisher player") : fa ? isSeries ? "انتخاب فصل، قسمت و کیفیت" : "انتخاب کیفیت و شروع تماشا" : isSeries ? "Choose season, episode & quality" : "Choose quality & start watching";
+  const playHint = publisher?.provider === "aparat" ? (fa ? "پخش در همین صفحه با آپارات" : "Watch with Aparat") : !playable.length && youtube && !publisher ? (fa ? "پخش با YouTube · ممکن است ورود لازم باشد" : "YouTube · sign-in may be required") : publisher ? (fa ? "پخش در پلیر رسمی ناشر" : "Official publisher player") : fa ? isSeries ? "انتخاب فصل، قسمت و کیفیت" : "انتخاب کیفیت و شروع تماشا" : isSeries ? "Choose season, episode & quality" : "Choose quality & start watching";
 
   return (
     <RestrictedTitleActions restricted={Boolean(contentRestriction(item))} locale={locale}>
@@ -143,6 +143,7 @@ export default async function DetailPage({ params }: Props) {
               )}
               <div className={styles.externalLinks}>
                 <ContentShare kind="video" id={item.imdbCode} title={title}/>
+                <Link prefetch={false} href={"/torrents?" + new URLSearchParams({ q:item.title.slice(0,120), type:"movies" })}>{fa ? "جستجوی تورنت" : "Search torrents"}<ArrowUpLeft size={14} aria-hidden /></Link>
                 <a href={subzoneSearchUrl(item.title, item.year)} target="_blank" rel="noreferrer">{t.title.subzoneSubtitles}<ArrowUpLeft size={14} aria-hidden="true" /></a>
                 {item.sourcePageUrl && <a href={item.sourcePageUrl} target="_blank" rel="noreferrer">{fa ? "صفحه منبع" : "Source page"}<ArrowUpLeft size={14} aria-hidden="true" /></a>}
                 {item.publisherSourceUrl && <a href={item.publisherSourceUrl} target="_blank" rel="noreferrer">{fa ? `صفحه ناشر · ${item.publisherName ?? "MovieLandz"}` : `Publisher page · ${item.publisherName ?? "MovieLandz"}`}<ArrowUpLeft size={14} aria-hidden="true" /></a>}

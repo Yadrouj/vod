@@ -80,8 +80,8 @@ export type VodItem = {
     thumbnail_url?: string | null;
     playback_urls?: { url: string; quality?: string | null; mime_type?: string | null }[];
   }[];
-  /** A public YouTube reference verified for legacy source-only titles. */
-  publisherPlayer?: { provider: "nfb"; embedUrl: string; sourceUrl: string; checkedAt: string; playbackStatus: "not-tested" };
+  /** Reviewed publisher page and its matching embedded player. */
+  publisherPlayer?: { provider: "nfb" | "aparat"; embedUrl: string; sourceUrl: string; checkedAt: string; playbackStatus: "not-tested" };
   /** A public YouTube reference; playback availability can vary by territory. */
   youtubeVideos?: {
     videoId: string;

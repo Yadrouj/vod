@@ -1,3 +1,4 @@
+import { hindiDiscoveryQuery } from "@/lib/hindi-discovery";
 import { discover } from "@/lib/catalog-discovery";
 import { checkRateLimit, clientIp, rateLimitedResponse, TtlLruCache } from "@/lib/runtime-cache";
 
@@ -11,13 +12,13 @@ export async function GET(request: Request) {
   const query = (params.get("q") ?? "").trim();
   const kind = params.get("kind") ?? "all";
   const locale = params.get("locale") ?? "fa";
-  if (query.length > 160 || (locale !== "fa" && locale !== "en") ||
+  if (query.length > 160 || (locale !== "fa" && locale !== "en" && locale !== "hi") ||
       (kind !== "all" && kind !== "film" && kind !== "series" && kind !== "music")) {
     return Response.json({ items: [] }, { status: 400 });
   }
   if (query.length < 2) return Response.json({ items: [] });
   const key = JSON.stringify([query, kind, locale]);
-  const pending = queries.get(key) ?? queries.set(key, discover(query, kind, locale));
+  const pending = queries.get(key) ?? queries.set(key, discover(locale === "hi" ? hindiDiscoveryQuery(query) : query, kind, locale));
   try {
     return Response.json({ items: await pending }, { headers: { "Cache-Control": "private, max-age=30" } });
   } catch {

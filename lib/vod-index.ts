@@ -1,5 +1,6 @@
 import { readFileSnapshot, type FileSnapshot } from "./file-snapshot";
 import path from "node:path";
+import { classicSource } from "./classic-sources";
 import { enrichOldIranianCard } from "./old-iranian-media";
 import type { VodCard, VodCatalogIndex } from "./types";
 import { compareSearchRank, type SearchRankingSignals } from "./vod-search-order";
@@ -134,7 +135,11 @@ function enrichLegacyCards(index: VodCatalogIndex, includeNew: boolean, registry
 }
 
 function normalizeCardTitle(item: VodCard): VodCard {
-  const enriched = enrichOldIranianCard(item);
+  const classic = classicSource(item.imdbCode) ?? classicSource(item.id);
+  const enriched = enrichOldIranianCard(classic ? {
+    ...item, linksCount:Math.max(item.linksCount,classic.files.length),
+    fullLengthLinksCount:Math.max(item.fullLengthLinksCount ?? 0, classic.files.length, 1),
+  } : item);
   return normalizeCardFacets({ ...enriched, persianTitle: persianTitleOrFallback(enriched) });
 }
 

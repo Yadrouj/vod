@@ -88,7 +88,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Suspense fallback={null}>
           <NavigationFeedback />
         </Suspense>
-        <AudienceBoundary measurementId={googleAnalyticsId} adultChrome={<>
+        <AudienceBoundary locale={locale} measurementId={googleAnalyticsId} adultChrome={<>
           <SiteSectionLinks locale={locale} />
           <MobileAppShell locale={locale} />
           <WatchTogetherLauncher locale={locale} />

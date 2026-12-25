@@ -1,4 +1,5 @@
 'use client';
+import type { Locale } from '@/lib/i18n';
 import {useSyncExternalStore} from 'react';
 import {History, X} from 'lucide-react';
 import {addSearchHistory, historyQuery, readSearchHistory, SEARCH_HISTORY_KEY} from '@/lib/search-history';
@@ -18,15 +19,16 @@ function write(rows: string[]) {
   window.dispatchEvent(new Event(change));
 }
 export function rememberSearch(query: string) { write(addSearchHistory(readSearchHistory(snapshot()), query)); }
-export function SearchHistory({fa, onSelect}: {fa: boolean; onSelect: (q: string) => void}) {
+export function SearchHistory({locale, onSelect}: {locale: Locale; onSelect: (q: string) => void}) {
+  const fa = locale === "fa";
   const rows = readSearchHistory(useSyncExternalStore(subscribe, snapshot, () => '[]'));
   if (!rows.length) return null;
-  return <section className={styles.history} aria-label={fa ? 'جستجوهای اخیر' : 'Recent searches'} data-search-history>
-    <header><strong>{fa ? 'جستجوهای اخیر' : 'Recent searches'}</strong><button type="button" onClick={() => write([])}>{fa ? 'پاک کردن همه' : 'Clear history'}</button></header>
+  return <section className={styles.history} aria-label={fa ? 'جستجوهای اخیر' : locale === "hi" ? "हाल की खोजें" : 'Recent searches'} data-search-history>
+    <header><strong>{fa ? 'جستجوهای اخیر' : locale === "hi" ? "हाल की खोजें" : 'Recent searches'}</strong><button type="button" onClick={() => write([])}>{fa ? 'پاک کردن همه' : locale === "hi" ? "इतिहास मिटाएँ" : 'Clear history'}</button></header>
     <ul>{rows.map(q => <li key={q.toLocaleLowerCase()}>
       <button type="button" className={styles.repeat} onClick={() => onSelect(q)}><History size={17} aria-hidden/><bdi>{q}</bdi></button>
-      <button type="button" className={styles.remove} aria-label={fa ? `حذف ${q} از سابقه` : `Remove ${q} from history`} onClick={() => write(readSearchHistory(snapshot()).filter(row => historyQuery(row).toLocaleLowerCase() !== q.toLocaleLowerCase()))}><X size={17} aria-hidden/></button>
+      <button type="button" className={styles.remove} aria-label={fa ? `حذف ${q} از سابقه` : locale === "hi" ? `इतिहास से ${q} हटाएँ` : `Remove ${q} from history`} onClick={() => write(readSearchHistory(snapshot()).filter(row => historyQuery(row).toLocaleLowerCase() !== q.toLocaleLowerCase()))}><X size={17} aria-hidden/></button>
     </li>)}</ul>
-    <small>{fa ? 'فقط روی همین دستگاه ذخیره می‌شود.' : 'Saved only on this device.'}</small>
+    <small>{fa ? 'فقط روی همین دستگاه ذخیره می‌شود.' : locale === "hi" ? "सिर्फ़ इसी डिवाइस पर सेव होता है।" : 'Saved only on this device.'}</small>
   </section>;
 }

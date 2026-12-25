@@ -144,6 +144,8 @@ export default async function BrowsePage({ searchParams }: Props) {
       <section className="section wrap">
         {(params.q?.trim() || !result.total) && <SearchActions locale={locale} query={params.q} kind={params.type} />}
         <SearchCorrections corrections={result.corrections} matchedQuery={result.matchedQuery} locale={locale} hrefForQuery={q => `/browse${queryString({ ...params, q, page: 1, batch: undefined })}`} />
+        {result.section === "old-iranian-films" &&
+          <Link href="/classics" prefetch={false} className={styles.classics}>{locale === "fa" ? "پخش فیلم‌های قدیمی بدون یوتیوب" : "Watch classics without YouTube"} <span aria-hidden>↗</span></Link>}
         {result.section === "old-iranian-films" && (
           <details className="old-iranian-youtube-collections" dir="rtl" aria-labelledby="old-iranian-youtube-title">
             <summary>{locale === "fa" ? "مجموعه‌های یوتیوب فیلم‌های قدیمی" : "Classic film YouTube collections"}</summary>

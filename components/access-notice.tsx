@@ -47,26 +47,26 @@ export function AccessNotice({ locale, origin, cookieName }: { locale: Locale; o
   }, [open, paused, remaining, origin]);
 
   return <>
-    <noscript><a href={origin + "/"}>{fa ? "ورود به نشانی جدید سرونما" : "Open the new SarvNema address"}</a></noscript>
+    <noscript><a href={origin + "/"}>{fa ? "ورود به نشانی جدید سرونما" : locale === "hi" ? "SarvNema का नया पता खोलें" : "Open the new SarvNema address"}</a></noscript>
     <ResponsiveDialog open={hydrated && open} className={styles.notice} dir={fa ? "rtl" : "ltr"}
-      title={fa ? "نشانی جدید سرونما" : "New SarvNema address"}
-      closeLabel={fa ? "بستن و ماندن در این صفحه" : "Close and stay on this page"}
+      title={fa ? "نشانی جدید سرونما" : locale === "hi" ? "SarvNema का नया पता" : "New SarvNema address"}
+      closeLabel={fa ? "بستن و ماندن در این صفحه" : locale === "hi" ? "बंद करें और इसी पेज पर रहें" : "Close and stay on this page"}
       onClose={() => setOpen(false)}>
       <div className={styles.body}>
-        <p>{fa ? "برای دسترسی بدون فیلتر، این نشانی را ذخیره کن." : "Save this address for direct access to SarvNema."}</p>
+        <p>{fa ? "برای دسترسی بدون فیلتر، این نشانی را ذخیره کن." : locale === "hi" ? "SarvNema को सीधे खोलने के लिए यह पता सेव करें।" : "Save this address for direct access to SarvNema."}</p>
         <bdi dir="ltr">{new URL(origin).hostname}</bdi>
         <button type="button" className={styles.go} onClick={() => continueToSite(origin)}>
-          {fa ? "ورود به نشانی جدید" : "Go to the new site"} <Arrow size={19} aria-hidden />
+          {fa ? "ورود به نشانی جدید" : locale === "hi" ? "नई साइट पर जाएँ" : "Go to the new site"} <Arrow size={19} aria-hidden />
         </button>
         <div className={styles.timer}>
-          <span role="timer">{paused ? (fa ? "انتقال متوقف شد" : "Redirect paused") :
-            (fa ? `انتقال خودکار تا ${remaining.toLocaleString("fa-IR")} ثانیهٔ دیگر` : `Redirecting in ${remaining}s`)}</span>
+          <span role="timer">{paused ? (fa ? "انتقال متوقف شد" : locale === "hi" ? "अपने आप आगे जाना रोका गया" : "Redirect paused") :
+            (fa ? `انتقال خودکار تا ${remaining.toLocaleString("fa-IR")} ثانیهٔ دیگر` : locale === "hi" ? `${remaining} सेकंड में नया पेज खुलेगा` : `Redirecting in ${remaining}s`)}</span>
           <button type="button" onClick={() => setPaused(!paused)}>
             {paused ? <Play size={14} aria-hidden /> : <Pause size={14} aria-hidden />}
-            {paused ? (fa ? "ادامه" : "Resume") : (fa ? "توقف" : "Pause")}
+            {paused ? (fa ? "ادامه" : locale === "hi" ? "जारी रखें" : "Resume") : (fa ? "توقف" : locale === "hi" ? "रोकें" : "Pause")}
           </button>
         </div>
-        <h3>{fa ? "نصب اپلیکیشن سرونما" : "Get the SarvNema app"}</h3>
+        <h3>{fa ? "نصب اپلیکیشن سرونما" : locale === "hi" ? "SarvNema ऐप पाएँ" : "Get the SarvNema app"}</h3>
         <div className={styles.devices} onFocus={() => setPaused(true)} onPointerDown={() => setPaused(true)}>
           {platforms.map(({ anchor, label, Icon }) =>
             <a key={anchor} href={origin + "/apps#" + anchor} rel="noreferrer">

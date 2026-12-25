@@ -122,6 +122,15 @@ export function SearchSuggest({
         hint: "نام فیلم، سریال یا کد IMDb را بنویس",
         viewAll: includeMusic ? "همهٔ نتایج فیلم و سریال" : "دیدن همه نتیجه‌ها",
       }
+    : locale === "hi" ? {
+        close: "खोज बंद करें",
+        clear: "साफ़ करें",
+        heading: "सबसे सटीक नतीजे",
+        order: cinemaSearch ? "नाम · IMDb · रिलीज़ का साल" : "कलाकार और गाने · सबसे सटीक नतीजे",
+        empty: "नाम का कोई और हिस्सा, अंग्रेज़ी में नाम या IMDb आईडी आज़माएँ।",
+        hint: "फ़िल्म, सीरीज़ या IMDb आईडी से खोजें",
+        viewAll: includeMusic ? "फ़िल्मों और सीरीज़ के सभी नतीजे" : "सभी नतीजे देखें",
+      }
     : {
         close: "Close search",
         clear: "Clear",
@@ -173,8 +182,8 @@ export function SearchSuggest({
       const fail = (error: unknown) => {
           if (controller.signal.aborted) return;
           setFailure(error instanceof Error && /429|503/.test(error.message)
-            ? (locale === "fa" ? "درخواست‌ها زیاد است؛ چند لحظه دیگر جستجو کنید." : "Search is busy. Please try again shortly.")
-            : (locale === "fa" ? "جستجو دریافت نشد؛ اتصال را بررسی و دوباره تلاش کنید." : "Search unavailable. Check your connection and try again."));
+            ? (locale === "fa" ? "درخواست‌ها زیاد است؛ چند لحظه دیگر جستجو کنید." : locale === "hi" ? "अभी बहुत सी खोजें हो रही हैं। थोड़ी देर में फिर कोशिश करें।" : "Search is busy. Please try again shortly.")
+            : (locale === "fa" ? "جستجو دریافت نشد؛ اتصال را بررسی و دوباره تلاش کنید." : locale === "hi" ? "खोज उपलब्ध नहीं है। इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।" : "Search unavailable. Check your connection and try again."));
           setItems([]);
           setCorrections([]); setMatchedQuery("");
           setLoading(false);
@@ -381,7 +390,7 @@ export function SearchSuggest({
         {!loading && <span className="suggest-menu-count">{visibleItems.length}</span>}
       </div>
 
-      {cinemaSearch && fixedKind === undefined && !mobileExpanded && <div className="suggest-type-filters" role="group" aria-label={locale === "fa" ? "نوع نتیجه" : "Result type"}>
+      {cinemaSearch && fixedKind === undefined && !mobileExpanded && <div className="suggest-type-filters" role="group" aria-label={locale === "fa" ? "نوع نتیجه" : locale === "hi" ? "नतीजों का प्रकार" : "Result type"}>
         {(["all", "movie", "series"] as const).map((value) => <button key={value} type="button" aria-pressed={kind === value} onClick={() => {
           if (value === kind) return;
           setKind(value); setItems([]); setActiveIndex(-1); setLoading(true); inputRef.current?.focus();
@@ -389,10 +398,10 @@ export function SearchSuggest({
       </div>}
       {!loading && <SearchCorrections corrections={corrections} matchedQuery={matchedQuery} locale={locale} onSelect={value => { updateQuery(value); inputRef.current?.focus(); }} />}
       <div id={listId} className="suggest-results" role="listbox" aria-label={copy.heading} aria-busy={loading}>
-        {loading && visibleItems.length === 0 && <p className="suggest-empty" role="status">{locale === "fa" ? "داریم نزدیک‌ترین اسم‌ها رو پیدا می‌کنیم…" : "Finding the closest titles…"}</p>}
+        {loading && visibleItems.length === 0 && <p className="suggest-empty" role="status">{locale === "fa" ? "داریم نزدیک‌ترین اسم‌ها رو پیدا می‌کنیم…" : locale === "hi" ? "मिलते-जुलते नाम खोज रहे हैं…" : "Finding the closest titles…"}</p>}
         {visibleItems.map((item, index) => (
           <Fragment key={item.imdbCode}>
-          {!cinemaSearch && (index === 0 || (visibleItems[index - 1].type === "artist") !== (item.type === "artist")) && <div className="suggest-type-heading" role="presentation">{item.type === "artist" ? (locale === "fa" ? "خواننده‌ها" : "Artists") : (locale === "fa" ? "آثار" : "Tracks")}</div>}
+          {!cinemaSearch && (index === 0 || (visibleItems[index - 1].type === "artist") !== (item.type === "artist")) && <div className="suggest-type-heading" role="presentation">{item.type === "artist" ? (locale === "fa" ? "خواننده‌ها" : locale === "hi" ? "कलाकार" : "Artists") : (locale === "fa" ? "آثار" : locale === "hi" ? "गाने" : "Tracks")}</div>}
           <Link
             prefetch={false}
             id={`${listId}-${index}`}
@@ -418,7 +427,7 @@ export function SearchSuggest({
               <strong><bdi>{locale === "fa" && item.persianTitle || item.title}</bdi></strong>
               <small>
                 {item.year && <bdi>{item.year}</bdi>}
-                {item.trackCount != null ? <span>{item.trackCount.toLocaleString(locale)} {locale === "fa" ? "اثر" : "tracks"}</span> : item.type !== "artist" && <span>{typeLabel(item.type, locale)}</span>}
+                {item.trackCount != null ? <span>{item.trackCount.toLocaleString(locale)} {locale === "fa" ? "اثر" : locale === "hi" ? "गाने" : "tracks"}</span> : item.type !== "artist" && <span>{typeLabel(item.type, locale)}</span>}
                 {item.artists?.[0] && <bdi>{item.artists[0]}</bdi>}
                 {locale === "fa" && item.persianTitle && item.persianTitle !== item.title && <bdi className={styles.originalTitle}>{item.title}</bdi>}
               </small>
@@ -434,7 +443,7 @@ export function SearchSuggest({
         <SearchActions compact locale={locale} query={query} kind={cinemaSearch ? effectiveKind : "music"} onNavigate={closeSearch} />}
       {visibleItems.length > 0 && (
         <Link prefetch={false} className="suggest-view-all" href={exactArtist?.href || (onlyMusicMatches ? `/music?q=${encodeURIComponent(query.trim())}` : `${viewAllHref(query.trim())}${cinemaSearch && effectiveKind !== "all" ? `&type=${effectiveKind}` : ""}`)} onClick={() => { rememberSearch(query); closeSearch(); onNavigate?.(); }}>
-          <span>{exactArtist ? (locale==='fa'?'همهٔ آثار این خواننده':'All tracks by this artist') : onlyMusicMatches ? (locale === "fa" ? "همهٔ نتایج موسیقی" : "All music results") : copy.viewAll}</span>
+          <span>{exactArtist ? (locale==='fa'?'همهٔ آثار این خواننده':locale === "hi" ? "इस कलाकार के सभी गाने" : 'All tracks by this artist') : onlyMusicMatches ? (locale === "fa" ? "همهٔ نتایج موسیقی" : locale === "hi" ? "संगीत के सभी नतीजे" : "All music results") : copy.viewAll}</span>
           <ArrowUpRight size={17} aria-hidden="true" />
         </Link>
       )}
@@ -490,8 +499,8 @@ export function SearchSuggest({
       </div>
 
       {filters}
-      {open&&!searchable&&!contained&&!mobileExpanded&&<SearchHistory fa={locale==='fa'} onSelect={value=>{updateQuery(value);inputRef.current?.focus();}}/>}
-      {mobileExpanded&&cinemaSearch&&fixedKind===undefined&&<div className="suggest-type-filters" role="group" aria-label={locale==='fa'?'نوع نتیجه':'Result type'}>
+      {open&&!searchable&&!contained&&!mobileExpanded&&<SearchHistory locale={locale} onSelect={value=>{updateQuery(value);inputRef.current?.focus();}}/>}
+      {mobileExpanded&&cinemaSearch&&fixedKind===undefined&&<div className="suggest-type-filters" role="group" aria-label={locale==='fa'?'نوع نتیجه':locale === "hi" ? "नतीजों का प्रकार" : 'Result type'}>
         {(['all','movie','series'] as const).map(value=><button key={value} type="button" aria-pressed={kind===value} onClick={()=>{setKind(value);setActiveIndex(-1);setItems([]);setLoading(searchable);inputRef.current?.focus();}}>{value==='all'?t.common.all:typeLabel(value,locale)}</button>)}
       </div>}
       {!anchored && menu}
@@ -502,7 +511,7 @@ export function SearchSuggest({
   const fa=locale==='fa';
   return <>
     <div className="suggest-box"><input type="hidden" name={name} value={query}/><button type="button" className={styles.mobileReturn} onClick={()=>setMobileExpanded(true)}><Search size={19}/>{query||placeholder}</button></div>
-    <ResponsiveDialog className={surface.dialog} open onClose={closeSearch} initialFocus="input[role=combobox]" title={fa?(cinemaSearch?'جست‌وجوی فیلم و سریال':'جست‌وجوی موسیقی'):'Search'} closeLabel={copy.close} dir={fa?'rtl':'ltr'} theme={cinemaSearch?'cinema':'music'}>
+    <ResponsiveDialog className={surface.dialog} open onClose={closeSearch} initialFocus="input[role=combobox]" title={fa?(cinemaSearch?'جست‌وجوی فیلم و سریال':'جست‌وجوی موسیقی'):locale === "hi" ? (cinemaSearch ? "फ़िल्में और सीरीज़ खोजें" : "संगीत खोजें") : 'Search'} closeLabel={copy.close} dir={fa?'rtl':'ltr'} theme={cinemaSearch?'cinema':'music'}>
       <div className={surface.search} data-mobile-search data-searching={searchable}>
         <form role="search" onSubmit={event=>{
           event.preventDefault();event.stopPropagation();
@@ -513,7 +522,7 @@ export function SearchSuggest({
           router.push(href);onNavigate?.();closeSearch();
         }}>
           {field}
-          {!searchable&&<SearchStart fa={fa} music={!cinemaSearch} onSelect={value=>{updateQuery(value);inputRef.current?.focus();}}/>}
+          {!searchable&&<SearchStart locale={locale} music={!cinemaSearch} onSelect={value=>{updateQuery(value);inputRef.current?.focus();}}/>}
         </form>
         <SearchActions compact locale={locale} query={query} kind={cinemaSearch ? effectiveKind : "music"} onNavigate={closeSearch} />
       </div>

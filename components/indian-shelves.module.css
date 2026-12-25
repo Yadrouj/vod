@@ -1,0 +1,78 @@
+.india {
+  --highlight: var(--landing-gold, #ebce72);
+  display: grid;
+  gap: clamp(20px, 3vw, 34px);
+  min-width: 0;
+  scroll-margin-top: 84px;
+}
+.india > section { min-width: 0; }
+.head, .meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.head { margin-bottom: 10px; }
+.head h2 { font-size: clamp(21px, 2vw, 29px); line-height: 1.35; margin: 0; }
+.head p { margin: 4px 0 0; font-size: .8rem; color: #bebdc4; }
+.head a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--highlight);
+  font-size: .88rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rail { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; }
+.card { min-width: 0; display: block; text-decoration: none; color: inherit; scroll-snap-align: start; }
+.art {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 14px !important;
+  background: #ffffff09;
+}
+.art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.art b {
+  position: absolute;
+  inset-inline-start: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  min-width: 29px;
+  height: 29px;
+  background: #0b0b0ce8;
+  color: var(--highlight);
+  font-variant-numeric: tabular-nums;
+  border-radius: 8px !important;
+}
+.card strong {
+  display: block;
+  font-size: .92rem;
+  line-height: 1.65;
+  margin-block: 8px 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.meta { font-size: .76rem; color: #c9c9d2; font-variant-numeric: tabular-nums; }
+.meta span[dir] { color: var(--highlight); white-space: nowrap; }
+.card:hover strong, .card:focus-visible strong { color: var(--highlight); }
+.india a:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+@media (max-width: 1120px) {
+  .rail {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(127px, 28vw, 155px);
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: #ffffff36 transparent;
+    padding: 4px 4px 10px;
+    margin-inline: -4px;
+  }
+}
+@media (max-width: 600px) {
+  .head h2 { font-size: 1.16rem; }
+  .head p { font-size: .75rem; line-height: 1.65; }
+  .head a { font-size: .78rem; }
+  .rail { gap: 10px; }
+}

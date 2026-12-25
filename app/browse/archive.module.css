@@ -109,3 +109,5 @@
 @media(max-width: 365px) { .page :global(.topbar .brand-copy) { display: none; } }
 .comingSoon{position:absolute;inset-inline-end:8px;bottom:8px;padding:5px 9px;border-radius:8px;background:#e9cb76;color:#211b0b;font-size:12px;font-weight:700;z-index:2}
 @media(prefers-reduced-motion: reduce) { .card, .skeleton, .page .open[data-pending="true"] { animation: none; } .art img, .open { transition: none; } }
+
+.classics{display:inline-flex;align-items:center;gap:12px;background:#b4eed1;color:#0a231b;padding:10px 18px;border-radius:19px;min-height:46px;font-weight:800;margin-bottom:18px}

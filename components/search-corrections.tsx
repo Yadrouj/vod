@@ -8,9 +8,9 @@ export function SearchCorrections({ corrections, matchedQuery, locale, onSelect,
 }) {
   if (!corrections.length) return null;
   return <div className={styles.corrections} data-search-corrections dir={locale === "fa" ? "rtl" : "ltr"}>
-    <p role="status">{locale === "fa" ? "نتیجه‌های نزدیک به" : "Related results for"} <strong dir="auto">{matchedQuery}</strong></p>
-    <div role="group" aria-label={locale === "fa" ? "پیشنهادهای جستجو" : "Search suggestions"}>
-      <span>{locale === "fa" ? "شاید دنبال این‌ها هستی:" : "You might mean:"}</span>
+    <p role="status">{locale === "fa" ? "نتیجه‌های نزدیک به" : locale === "hi" ? "इससे मिलते-जुलते नतीजे" : "Related results for"} <strong dir="auto">{matchedQuery}</strong></p>
+    <div role="group" aria-label={locale === "fa" ? "پیشنهادهای جستجو" : locale === "hi" ? "खोज के सुझाव" : "Search suggestions"}>
+      <span>{locale === "fa" ? "شاید دنبال این‌ها هستی:" : locale === "hi" ? "क्या आप यह खोज रहे थे?" : "You might mean:"}</span>
       {corrections.map(query => onSelect
         ? <button key={query} type="button" onClick={() => onSelect(query)} dir="auto">{query}</button>
         : <Link key={query} href={hrefForQuery?.(query) ?? `/browse?q=${encodeURIComponent(query)}`} dir="auto">{query}</Link>)}

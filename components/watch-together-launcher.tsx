@@ -40,6 +40,40 @@ type Placement = "floating" | "inline" | "player" | "dock";
 type Experience = "watch" | "listen";
 
 const copyByLocale = {
+  hi: {
+    button: "साथ देखें",
+    buttonHint: "रूम बनाएँ",
+    eyebrow: "साथ देखें",
+    title: "साथ देखने के लिए रूम बनाएँ",
+    description: "फ़िल्म या सीरीज़ चुनें और दोस्तों को निजी लिंक भेजें। साथ देखते हुए चैट करें और प्रतिक्रियाएँ दें।",
+    searchLabel: "फ़िल्म या सीरीज़ चुनें",
+    searchPlaceholder: "अंग्रेज़ी में नाम या IMDb आईडी खोजें…",
+    selected: "रूम के लिए चुना गया",
+    change: "चयन बदलें",
+    profile: "रूम प्रोफ़ाइल",
+    editProfile: "बदलें",
+    namePlaceholder: "दिखने वाला नाम",
+    avatarPlaceholder: "प्रोफ़ाइल फ़ोटो का URL (वैकल्पिक)",
+    sync: "सबके लिए एक साथ",
+    host: "होस्ट का नियंत्रण",
+    social: "चैट और प्रतिक्रियाएँ",
+    create: "रूम बनाएँ और बुलाएँ",
+    creating: "रूम बन रहा है…",
+    cancel: "रद्द करें",
+    ready: "आपका रूम तैयार है",
+    readyText: "निजी लिंक शेयर करें, फिर रूम में जाएँ। लिंक वाला कोई भी व्यक्ति शामिल हो सकता है।",
+    copyLink: "निमंत्रण लिंक कॉपी करें",
+    copied: "लिंक कॉपी हो गया",
+    share: "रूम शेयर करें",
+    enter: "रूम में जाएँ",
+    chooseError: "पहले फ़िल्म या सीरीज़ चुनें।",
+    profileError: "रूम बनाने के लिए अपना नाम लिखें।",
+    mediaError: "अभी इस शीर्षक का कोई लिंक उपलब्ध नहीं है।",
+    createError: "रूम नहीं बन सका। फिर कोशिश करें।",
+    titleStep: "चयन",
+    profileStep: "प्रोफ़ाइल",
+    inviteStep: "निमंत्रण",
+  },
   en: {
     button: "Watch together",
     buttonHint: "Create a room",
@@ -149,7 +183,7 @@ export function WatchTogetherLauncher({
   const [inviteUrl, setInviteUrl] = useState("");
   const [copied, setCopied] = useState(false);
   const [visibility, setVisibility] = useState<PartyRoomVisibility>("private");
-  const baseText = copyByLocale[locale === "fa" ? "fa" : "en"];
+  const baseText = copyByLocale[locale];
   const text = effectiveExperience === "listen"
     ? {
       ...baseText,
@@ -170,7 +204,26 @@ export function WatchTogetherLauncher({
       mediaError: "This track does not have a playable source right now.",
       titleStep: "Track",
       searchPlaceholder: "Search for a track or artist…",
-      ...(locale === "fa" ? {
+      ...(locale === "hi" ? {
+        button: "साथ सुनें",
+        buttonHint: "संगीत रूम बनाएँ",
+        eyebrow: "साथ सुनें",
+        title: "साथ सुनने के लिए रूम बनाएँ",
+        description: "गाना चुनें, रूम बनाएँ और दोस्तों को लिंक भेजें। साथ सुनते हुए बातें करें।",
+        searchLabel: "गाना चुनें",
+        searchPlaceholder: "गाना या कलाकार खोजें…",
+        selected: "रूम के लिए चुना गाना",
+        change: "गाना बदलें",
+        sync: "सबके लिए एक साथ",
+        host: "संगीत का नियंत्रण होस्ट के पास",
+        social: "आवाज़, चैट और प्रतिक्रियाएँ",
+        create: "संगीत रूम बनाएँ और बुलाएँ",
+        creating: "संगीत रूम बन रहा है…",
+        readyText: "निजी लिंक शेयर करें और रूम में जाएँ। सब मिलकर एक ही गाना सुन सकेंगे।",
+        chooseError: "पहले गाना चुनें।",
+        mediaError: "अभी इस गाने का कोई लिंक उपलब्ध नहीं है।",
+        titleStep: "गाना",
+      } : locale === "fa" ? {
         button: "شنیدن همزمان",
         buttonHint: "ساخت اتاق موسیقی",
         eyebrow: "شنیدن همزمان",
@@ -233,7 +286,7 @@ export function WatchTogetherLauncher({
 
   function openLauncher() {
     if (contentRestriction(media ?? preset)) {
-      showAppMessage({ title: locale === 'fa' ? 'دانلود و پخش غیرفعال است' : 'Downloads and playback disabled', message: restrictionMessage(locale), tone: 'warning', duration: 10000 });
+      showAppMessage({ title: locale === 'fa' ? 'دانلود و پخش غیرفعال است' : locale === "hi" ? "डाउनलोड और प्लेबैक बंद हैं" : 'Downloads and playback disabled', message: restrictionMessage(locale), tone: 'warning', duration: 10000 });
       return;
     }
     const profile = readPartyProfile();
@@ -379,10 +432,10 @@ export function WatchTogetherLauncher({
         </span>
       </button>
 
-      {open && <ResponsiveDialog open={open} onClose={closeLauncher} title={inviteUrl ? text.ready : text.title} theme={effectiveExperience === "listen" ? "music" : "cinema"} dir={locale === "fa" ? "rtl" : "ltr"} closeLabel={locale === "fa" ? "بستن ساخت اتاق" : "Close room setup"}
+      {open && <ResponsiveDialog open={open} onClose={closeLauncher} title={inviteUrl ? text.ready : text.title} theme={effectiveExperience === "listen" ? "music" : "cinema"} dir={locale === "fa" ? "rtl" : "ltr"} closeLabel={locale === "fa" ? "بستن ساخت اتاق" : locale === "hi" ? "रूम सेटअप बंद करें" : "Close room setup"}
         footer={!inviteUrl && selected ? <button type="button" disabled={busy} onClick={createRoom}><UsersRound size={18} /> {busy ? text.creating : text.create}</button> : undefined}>
           <section ref={builderRef} className={`watch-builder watch-builder-step-${builderStep}`} data-media-theme={effectiveExperience === "listen" ? "music" : "cinema"}>
-            <div className="watch-builder-progress" aria-label="Room setup progress">
+            <div className="watch-builder-progress" aria-label={locale === "hi" ? "रूम बनाने के चरण" : "Room setup progress"}>
               {[
                 { step: 1, label: text.titleStep },
                 { step: 2, label: text.profileStep },
@@ -499,10 +552,10 @@ export function WatchTogetherLauncher({
                 </div>
 
                 <div className="watch-builder-section watch-builder-access watch-builder-access-section">
-                  <div className="watch-builder-section-title"><span>{locale === "fa" ? "دسترسی به اتاق" : "Room access"}</span></div>
-                  <div className="watch-builder-access-options" role="radiogroup" aria-label={locale === "fa" ? "نوع دسترسی اتاق" : "Room visibility"}>
-                    <button className={visibility === "private" ? "is-active" : ""} type="button" role="radio" aria-checked={visibility === "private"} onClick={() => setVisibility("private")}><LockKeyhole size={16} /><span><strong>{locale === "fa" ? "خصوصی" : "Private"}</strong><small>{locale === "fa" ? "فقط کسانی که لینک دعوت دارند وارد می‌شوند." : "Only people with the invite link can enter."}</small></span></button>
-                    <button className={visibility === "public" ? "is-active" : ""} type="button" role="radio" aria-checked={visibility === "public"} onClick={() => setVisibility("public")}><Globe2 size={16} /><span><strong>{effectiveExperience === "listen" ? (locale === "fa" ? "اتاق شنیدن عمومی" : "Public listening room") : (locale === "fa" ? "اتاق تماشای عمومی" : "Public watch room")}</strong><small>{locale === "fa" ? "در فهرست اتاق‌های زنده نمایش داده می‌شود و هرکس می‌تواند وارد شود." : "Shows in the live directory so anyone can join."}</small></span></button>
+                  <div className="watch-builder-section-title"><span>{locale === "fa" ? "دسترسی به اتاق" : locale === "hi" ? "रूम में प्रवेश" : "Room access"}</span></div>
+                  <div className="watch-builder-access-options" role="radiogroup" aria-label={locale === "fa" ? "نوع دسترسی اتاق" : locale === "hi" ? "रूम किसे दिखेगा" : "Room visibility"}>
+                    <button className={visibility === "private" ? "is-active" : ""} type="button" role="radio" aria-checked={visibility === "private"} onClick={() => setVisibility("private")}><LockKeyhole size={16} /><span><strong>{locale === "fa" ? "خصوصی" : locale === "hi" ? "निजी" : "Private"}</strong><small>{locale === "fa" ? "فقط کسانی که لینک دعوت دارند وارد می‌شوند." : locale === "hi" ? "सिर्फ़ निमंत्रण लिंक वाले लोग शामिल हो सकते हैं।" : "Only people with the invite link can enter."}</small></span></button>
+                    <button className={visibility === "public" ? "is-active" : ""} type="button" role="radio" aria-checked={visibility === "public"} onClick={() => setVisibility("public")}><Globe2 size={16} /><span><strong>{effectiveExperience === "listen" ? (locale === "fa" ? "اتاق شنیدن عمومی" : locale === "hi" ? "सार्वजनिक संगीत रूम" : "Public listening room") : (locale === "fa" ? "اتاق تماشای عمومی" : locale === "hi" ? "सार्वजनिक वॉच रूम" : "Public watch room")}</strong><small>{locale === "fa" ? "در فهرست اتاق‌های زنده نمایش داده می‌شود و هرکس می‌تواند وارد شود." : locale === "hi" ? "यह रूम लाइव सूची में दिखेगा और कोई भी शामिल हो सकेगा।" : "Shows in the live directory so anyone can join."}</small></span></button>
                   </div>
                 </div>
 

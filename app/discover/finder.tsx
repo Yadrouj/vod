@@ -16,7 +16,8 @@ const symbols = { film: Clapperboard, series: Tv, music: Music2 };
 export function Finder({ locale, query, kind }: { locale: Locale; query: string; kind: DiscoverKind }) {
   const fa = locale === "fa";
   const Arrow = fa ? ArrowLeft : ArrowRight;
-  const labels = fa ? { all: "همه", film: "فیلم", series: "سریال", music: "موسیقی" }
+  const hi = locale === "hi";
+  const labels = hi ? { all: "सभी", film: "फ़िल्में", series: "सीरीज़", music: "संगीत" } : fa ? { all: "همه", film: "فیلم", series: "سریال", music: "موسیقی" }
     : { all: "All", film: "Films", series: "Series", music: "Music" };
   const [input, setInput] = useState(query);
   const [results, setResults] = useState<Item[] | null>(null);
@@ -45,26 +46,26 @@ export function Finder({ locale, query, kind }: { locale: Locale; query: string;
   const regularParams = new URLSearchParams({ q:query });
   if (kind === "series" || kind === "film") regularParams.set("type", kind === "film" ? "movie" : kind);
   return <section className={styles.inner}>
-    <span className={styles.tag}><Sparkles size={18} aria-hidden/>{fa ? "جستجوی توصیفی" : "Search by description"}</span>
-    <h1>{fa ? "چی یادت مونده؟" : "What do you remember?"}</h1>
-    <p>{fa ? "یک صحنه، بخشی از داستان یا حال‌وهوای آهنگ را به فارسی یا انگلیسی بنویس." : "Describe a scene, a plot or a song’s mood in English or Persian."}</p>
+    <span className={styles.tag}><Sparkles size={18} aria-hidden/>{fa ? "جستجوی توصیفی" : hi ? "कहानी से खोजें" : "Search by description"}</span>
+    <h1>{fa ? "چی یادت مونده؟" : hi ? "आपको क्या याद है?" : "What do you remember?"}</h1>
+    <p>{fa ? "یک صحنه، بخشی از داستان یا حال‌وهوای آهنگ را به فارسی یا انگلیسی بنویس." : hi ? "कोई दृश्य, कहानी या गाने का मिज़ाज बताइए।" : "Describe a scene, a plot or a song’s mood in English or Persian."}</p>
     <Form role="search" data-search-surface="" action="/discover" prefetch={false} className={styles.search}>
       <input name="q" type="search" dir="auto" maxLength={160} minLength={2} required value={input} enterKeyHint="search"
-        onChange={e => setInput(e.target.value)} aria-label={fa ? "توضیح اثر" : "Describe a title"}
+        onChange={e => setInput(e.target.value)} aria-label={fa ? "توضیح اثر" : hi ? "कहानी या दृश्य बताएँ" : "Describe a title"}
         placeholder={example.hint[locale]} />
       {kind !== "all" && <input type="hidden" name="kind" value={kind} />}
-      <button><Search size={19} aria-hidden />{fa ? "بگرد" : "Find"}</button>
+      <button><Search size={19} aria-hidden />{fa ? "بگرد" : hi ? "खोजें" : "Find"}</button>
     </Form>
-    <nav className={styles.tabs} aria-label={fa ? "نوع اثر" : "Media type"}>
+    <nav className={styles.tabs} aria-label={fa ? "نوع اثر" : hi ? "श्रेणी" : "Media type"}>
       {discoverKinds.map(value => <Link key={value} href={searchActionHref("/discover",input,value)}
         aria-current={kind === value ? "page" : undefined} prefetch={false}>{labels[value]}</Link>)}
     </nav>
     <div role="status" aria-live="polite">
-      {error ? <p>{fa ? "جستجو انجام نشد." : "Search was interrupted."} <button className={styles.retry}
-        onClick={()=>{setError(false);setAttempt(n=>n+1);}}>{fa ? "تلاش دوباره" : "Retry"}</button></p>
-        : query.length >= 2 && (results === null ? <CinemaLoader label={fa ? "در حال جستجو" : "Searching"} />
-        : <p>{results.length ? (fa ? "نزدیک‌ترین نتیجه‌ها از آرشیو سرونما" : "Closest matches in SarvNema")
-        : (fa ? "نتیجهٔ نزدیکی پیدا نشد. با یک سرنخ کوتاه‌تر، مثل این نمونه‌ها، امتحان کن." : "No close matches. Try a shorter clue like one of these.")}</p>)}
+      {error ? <p>{fa ? "جستجو انجام نشد." : hi ? "खोज पूरी नहीं हुई।" : "Search was interrupted."} <button className={styles.retry}
+        onClick={()=>{setError(false);setAttempt(n=>n+1);}}>{fa ? "تلاش دوباره" : hi ? "फिर कोशिश करें" : "Retry"}</button></p>
+        : query.length >= 2 && (results === null ? <CinemaLoader label={fa ? "در حال جستجو" : hi ? "खोज जारी है" : "Searching"} />
+        : <p>{results.length ? (fa ? "نزدیک‌ترین نتیجه‌ها از آرشیو سرونما" : hi ? "मिलते-जुलते नतीजे" : "Closest matches in SarvNema")
+        : (fa ? "نتیجهٔ نزدیکی پیدا نشد. با یک سرنخ کوتاه‌تر، مثل این نمونه‌ها، امتحان کن." : hi ? "कोई नतीजा नहीं मिला। छोटे वाक्य से कोशिश करें।" : "No close matches. Try a shorter clue like one of these.")}</p>)}
     </div>
     {showExamples && <div className={styles.examples}>
       {discoveryPrompts.map(example => {
@@ -93,9 +94,9 @@ export function Finder({ locale, query, kind }: { locale: Locale; query: string;
       })}
     </div>}
     <div className={styles.fallback}>
-      {query && <Link href={regular + "?" + regularParams} prefetch={false}><Search size={16} aria-hidden/>{fa ? "جستجو با نام" : "Search by name"}</Link>}
+      {query && <Link href={regular + "?" + regularParams} prefetch={false}><Search size={16} aria-hidden/>{fa ? "جستجو با نام" : hi ? "नाम से खोजें" : "Search by name"}</Link>}
       <Link href={searchActionHref("/request",input,kind)} prefetch={false}>
-        <CirclePlus size={17} aria-hidden/>{fa ? "درخواست افزودن به آرشیو" : "Request an addition"}
+        <CirclePlus size={17} aria-hidden/>{fa ? "درخواست افزودن به آرشیو" : hi ? "अपनी पसंद का अनुरोध करें" : "Request an addition"}
       </Link>
     </div>
   </section>;

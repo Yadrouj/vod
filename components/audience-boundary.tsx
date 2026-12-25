@@ -4,9 +4,10 @@ import { usePathname } from "next/navigation";
 import { useLayoutEffect, type ReactNode } from "react";
 import { MusicPlaybackProvider } from "./music-playback-provider";
 import { TelegramMiniAppBridge } from "./telegram-mini-app-bridge";
+import type { Locale } from "@/lib/i18n";
 import { ProductAnalytics } from './product-analytics';
 
-export function AudienceBoundary({ children, adultChrome, measurementId }: { children: ReactNode; adultChrome: ReactNode; measurementId: string }) {
+export function AudienceBoundary({ children, adultChrome, measurementId, locale }: { locale: Locale; children: ReactNode; adultChrome: ReactNode; measurementId: string }) {
   const pathname = usePathname();
   const kids = pathname === "/kids" || pathname.startsWith("/kids/");
   const tv = pathname === "/tv" || pathname.startsWith("/tv/");
@@ -17,6 +18,6 @@ export function AudienceBoundary({ children, adultChrome, measurementId }: { chi
   }, [kids, admin, measurementId]);
   // TV owns its navigation/player; omit floating website chrome.
   if (kids || admin) return <>{children}</>;
-  if(tv)return <><ProductAnalytics />{children}</>;
-  return <MusicPlaybackProvider><ProductAnalytics /><TelegramMiniAppBridge />{children}{adultChrome}</MusicPlaybackProvider>;
+  if(tv)return <><ProductAnalytics locale={locale} />{children}</>;
+  return <MusicPlaybackProvider><ProductAnalytics locale={locale} /><TelegramMiniAppBridge />{children}{adultChrome}</MusicPlaybackProvider>;
 }

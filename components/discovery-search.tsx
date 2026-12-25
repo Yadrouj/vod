@@ -28,7 +28,7 @@ export function LandingSearchLauncher({ locale, className, text }: { locale: Loc
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
   }, []);
-  const label = locale === "fa" ? "جستجو" : "Search";
+  const label = locale === "fa" ? "جستجو" : locale === "hi" ? "खोजें" : "Search";
   return <><button ref={trigger} className={[styles.trigger, className].filter(Boolean).join(" ")} type="button" aria-label={label} title={label} aria-keyshortcuts="/" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Search size={22} aria-hidden="true" />{text}</button>{open && <DiscoverySearchDialog locale={locale} onClose={() => setOpen(false)} />}</>;
 }
 
@@ -39,10 +39,10 @@ export function DiscoverySearchDialog({ locale, onClose, initialCategory = "all"
   const [exactArtist,setExactArtist] = useState<string|null>(null);
   const router = useRouter();
   const fa = locale === "fa", music = category === "music";
-  const options = [{ id: "all", label: fa ? "همه" : "All", icon: Grid2X2 }, { id: "movie", label: fa ? "فیلم" : "Films", icon: Film }, { id: "series", label: fa ? "سریال" : "Series", icon: Tv }, { id: "music", label: fa ? "موسیقی" : "Music", icon: Music2 }] as const;
+  const options = [{ id: "all", label: fa ? "همه" : locale === "hi" ? "सभी" : "All", icon: Grid2X2 }, { id: "movie", label: fa ? "فیلم" : locale === "hi" ? "फ़िल्में" : "Films", icon: Film }, { id: "series", label: fa ? "سریال" : locale === "hi" ? "सीरीज़" : "Series", icon: Tv }, { id: "music", label: fa ? "موسیقی" : locale === "hi" ? "संगीत" : "Music", icon: Music2 }] as const;
   const browseHref = exactArtist && (music || category==='all') ? exactArtist : `${music ? "/music" : "/browse"}?q=${encodeURIComponent(query.trim())}${category === "movie" || category === "series" ? `&type=${category}` : ""}`;
-  const categories = <div className={styles.categories} role="group" aria-label={fa ? "نوع محتوا" : "Content type"}>{options.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={category === id} onClick={() => {setCategory(id);setExactArtist(null);}}><Icon size={20} /><span>{label}</span></button>)}</div>;
-  return <ResponsiveDialog className={styles.dialog} open onClose={onClose} initialFocus="input[role=combobox]" title={fa ? "جست‌وجوی سرونما" : "Search SarvNema"} description={fa ? "اسمش یادت نیست؟ یک صحنه یا حال‌وهوای آهنگ را توصیف کن." : "Forgot the title? Describe a scene or a song’s mood."} dir={fa ? "rtl" : "ltr"} closeLabel={fa ? "بستن جستجو" : "Close search"} theme={music ? "music" : "cinema"}>
+  const categories = <div className={styles.categories} role="group" aria-label={fa ? "نوع محتوا" : locale === "hi" ? "किस तरह की सामग्री" : "Content type"}>{options.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={category === id} onClick={() => {setCategory(id);setExactArtist(null);}}><Icon size={20} /><span>{label}</span></button>)}</div>;
+  return <ResponsiveDialog className={styles.dialog} open onClose={onClose} initialFocus="input[role=combobox]" title={fa ? "جست‌وجوی سرونما" : locale === "hi" ? "SarvNema पर खोजें" : "Search SarvNema"} description={fa ? "اسمش یادت نیست؟ یک صحنه یا حال‌وهوای آهنگ را توصیف کن." : locale === "hi" ? "नाम याद नहीं? किसी सीन या गाने के मूड के बारे में लिखें।" : "Forgot the title? Describe a scene or a song’s mood."} dir={fa ? "rtl" : "ltr"} closeLabel={fa ? "بستن جستجو" : locale === "hi" ? "खोज बंद करें" : "Close search"} theme={music ? "music" : "cinema"}>
     <div className={styles.search} data-discovery-search data-searching={query.trim().length >= 2}>
       <form role="search" action={music ? "/music" : "/browse"} onSubmit={event => {
         event.preventDefault();
@@ -50,8 +50,8 @@ export function DiscoverySearchDialog({ locale, onClose, initialCategory = "all"
         router.push(describe ? searchActionHref("/discover", query, category) : browseHref);
         onClose();
       }}>
-        <SearchSuggest key={`${category}:${exampleVersion}`} filters={categories} defaultValue={query} onQueryChange={setQuery} onNavigate={onClose} onExactArtist={setExactArtist} contained locale={locale} fixedKind={category === "movie" || category === "series" ? category : "all"} includeMusic={category === "all"} endpoint={music ? "/api/music/search" : "/api/suggest"} placeholder={fa ? (music ? "نام آهنگ، خواننده یا آلبوم…" : "نام فیلم، سریال یا خواننده…") : music ? "Song, artist or album…" : "Film, series or artist…"} hrefForItem={music ? item => `/music/${item.imdbCode}` : undefined} viewAllHref={music ? q => `/music?q=${encodeURIComponent(q)}` : undefined} maxItems={16} />
-        {query.trim().length < 2 && <SearchStart fa={fa} music={music} onSelect={value=>{setQuery(value);setExampleVersion(version=>version+1);}}/>}
+        <SearchSuggest key={`${category}:${exampleVersion}`} filters={categories} defaultValue={query} onQueryChange={setQuery} onNavigate={onClose} onExactArtist={setExactArtist} contained locale={locale} fixedKind={category === "movie" || category === "series" ? category : "all"} includeMusic={category === "all"} endpoint={music ? "/api/music/search" : "/api/suggest"} placeholder={fa ? (music ? "نام آهنگ، خواننده یا آلبوم…" : "نام فیلم، سریال یا خواننده…") : locale === "hi" ? (music ? "गाना, कलाकार या एल्बम…" : "फ़िल्म, सीरीज़ या कलाकार…") : music ? "Song, artist or album…" : "Film, series or artist…"} hrefForItem={music ? item => `/music/${item.imdbCode}` : undefined} viewAllHref={music ? q => `/music?q=${encodeURIComponent(q)}` : undefined} maxItems={16} />
+        {query.trim().length < 2 && <SearchStart locale={locale} music={music} onSelect={value=>{setQuery(value);setExampleVersion(version=>version+1);}}/>}
       </form>
       <SearchActions compact locale={locale} kind={category} query={query} onNavigate={onClose} />
     </div>

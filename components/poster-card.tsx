@@ -44,7 +44,7 @@ export function PosterCard({ item, locale = DEFAULT_LOCALE, priority = false }: 
         )}
         <span className="poster-skeleton-layer" aria-hidden="true" />
         <span className="rating">{item.imdbRating ? `IMDb ${item.imdbRating.toFixed(1)}` : item.source === "mihandownload" ? t.common.persianMovies : item.year ?? typeLabel(item.type, locale)}</span>
-        {comingSoon ? <span className="poster-fresh poster-coming-soon" title={locale === 'fa' ? 'لینک نسخهٔ کامل هنوز در سرونما موجود نیست' : 'Full-release links are not available in SarvNema yet'}>{locale === 'fa' ? 'به‌زودی' : 'Coming soon'}</span> : isFresh && <span className="poster-fresh">{locale === "fa" ? `تازه ${item.year}` : `NEW ${item.year}`}</span>}
+        {comingSoon ? <span className="poster-fresh poster-coming-soon" title={locale === 'fa' ? 'لینک نسخهٔ کامل هنوز در سرونما موجود نیست' : locale === "hi" ? "पूरी फ़िल्म के लिंक अभी SarvNema पर उपलब्ध नहीं हैं" : 'Full-release links are not available in SarvNema yet'}>{locale === 'fa' ? 'به‌زودی' : locale === "hi" ? "जल्द आ रहा है" : 'Coming soon'}</span> : isFresh && <span className="poster-fresh">{locale === "fa" ? `تازه ${item.year}` : `NEW ${item.year}`}</span>}
         <span className="poster-copy">
           <strong className="poster-title">{displayTitle}</strong>
           <span>{item.year ?? "-"} / {typeLabel(item.type, locale)}</span>

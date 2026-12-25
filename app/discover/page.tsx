@@ -25,7 +25,7 @@ export default async function DiscoverPage({ searchParams }: {
       <BrandLogo compact locale={locale} />
       <LanguageToggle locale={locale} />
       <Link href={searchActionHref("/request", query, kind)} prefetch={false}>
-        <CirclePlus aria-hidden size={17} />{fa ? "درخواست اثر" : "Request a title"}
+        <CirclePlus aria-hidden size={17} />{fa ? "درخواست اثر" : locale === "hi" ? "अनुरोध भेजें" : "Request a title"}
       </Link>
     </header>
     <Finder key={JSON.stringify([locale,kind,query])} query={query} kind={kind} locale={locale} />

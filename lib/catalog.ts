@@ -1,3 +1,4 @@
+import { applyClassicSource } from "./classic-sources";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { cache } from "react";
@@ -60,7 +61,7 @@ export const findVodItem = cache(async (id: string): Promise<VodItem | null> => 
     publisherName: publisherMatch ? "MovieLandz" : enriched.publisherName,
     publisherSourceUrl: publisherMatch?.movieLandzPage ?? enriched.publisherSourceUrl,
   });
-  const withSources = await refreshFamilyMovieRelease(await applyVerifiedAlternativeSources(await applyVerifiedDonyayeLinks(mapped)));
+  const withSources = applyClassicSource(await refreshFamilyMovieRelease(await applyVerifiedAlternativeSources(await applyVerifiedDonyayeLinks(mapped))));
   const publisherLink = withSources.links.find(link => link.sourceProvider === "moviezland" && link.verifiedAt);
   return restrictCatalogItem(publisherLink ? { ...withSources, publisherName: "MovieLandz", publisherSourceUrl: publisherLink.sourceUrl || withSources.publisherSourceUrl } : withSources);
 });

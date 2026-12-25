@@ -1,0 +1,67 @@
+import Image from "next/image";
+import Link from "next/link";
+import type { Locale } from "@/lib/i18n";
+import { sizedImageUrl } from "@/lib/image-url";
+import { localizedTitle } from "@/lib/title-display";
+import type { IndianShelves } from "@/lib/indian-films";
+import { IndianAnchor } from "./indian-anchor";
+import styles from "./indian-shelves.module.css";
+
+const copy = {
+  fa: {
+    india: "سینمای هند", top: "برترین فیلم‌های هندی", latest: "تازه‌ترین فیلم‌های هندی",
+    votes: "براساس امتیاز IMDb با دست‌کم ۱۰ هزار رأی", year: "به ترتیب سال انتشار", all: "مشاهدهٔ همه",
+  },
+  en: {
+    india: "Indian cinema", top: "Top Indian films", latest: "New Indian films",
+    votes: "By IMDb rating with at least 10,000 votes", year: "By release year", all: "View all",
+  },
+  hi: {
+    india: "भारतीय सिनेमा", top: "सबसे ज़्यादा रेटिंग वाली भारतीय फ़िल्में", latest: "नई भारतीय फ़िल्में",
+    votes: "कम से कम 10,000 वोटों के साथ IMDb रेटिंग के आधार पर", year: "रिलीज़ के साल के अनुसार", all: "सभी देखें",
+  },
+};
+
+export function IndianFilmShelves({ shelves, locale }: { shelves: IndianShelves; locale: Locale }) {
+  const labels = copy[locale];
+  if (!shelves.top.length && !shelves.latest.length) return null;
+  return <section id="india" className={styles.india} aria-label={labels.india}>
+    <IndianAnchor />
+    {(["top", "latest"] as const).map(kind => {
+      const top = kind === "top";
+      const id = top ? "india-top" : "india-new";
+      const section = top ? "best-movies" : "recent-films";
+      return shelves[kind].length > 0 && <section key={id} data-section={id} aria-labelledby={id + "-title"}>
+        <header className={styles.head}>
+          <div>
+            <h2 id={id + "-title"}>{labels[kind]}</h2>
+            <p>{top ? labels.votes : labels.year}</p>
+          </div>
+          <Link href={`/browse?country=India&type=movie&section=${section}`} prefetch={false} aria-label={labels.all + " · " + labels[kind]}>
+            {labels.all}
+          </Link>
+        </header>
+        <div className={styles.rail}>
+          {shelves[kind].map((item, index) => {
+            const key = item.imdbCode || item.id;
+            const title = localizedTitle(item, locale);
+            const poster = sizedImageUrl(item.posterUrl, 320);
+            return <Link href={"/" + encodeURIComponent(key)} key={key} className={styles.card}
+              title={title} prefetch={false} data-indian-film={key}>
+              <span className={styles.art}>
+                {poster && <Image unoptimized src={poster} alt="" width={320} height={480}
+                  loading="lazy" fetchPriority="low" decoding="async" />}
+                {top && <b aria-hidden="true">{index + 1}</b>}
+              </span>
+              <strong dir="auto">{title}</strong>
+              <span className={styles.meta}>
+                <span>{item.year}</span>
+                {!!item.imdbRating && <span dir="ltr">IMDb {item.imdbRating.toFixed(1)}</span>}
+              </span>
+            </Link>;
+          })}
+        </div>
+      </section>;
+    })}
+  </section>;
+}

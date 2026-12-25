@@ -1,10 +1,13 @@
+import { hindi } from "./i18n-hi";
+
 export const LOCALE_COOKIE = "vod_locale";
 export const DEFAULT_LOCALE = "fa";
-export const SUPPORTED_LOCALES = ["en", "fa"] as const;
+export const SUPPORTED_LOCALES = ["en", "fa", "hi"] as const;
 
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
 export const dictionaries = {
+  hi: hindi,
   en: {
     localeName: "English",
     common: {
@@ -447,8 +450,12 @@ export const dictionaries = {
 
 export type UiDictionary = (typeof dictionaries)[Locale];
 
+export function isLocale(value: unknown): value is Locale {
+  return SUPPORTED_LOCALES.some(locale => locale === value);
+}
+
 export function normalizeLocale(value: string | null | undefined): Locale {
-  return value === "en" || value === "fa" ? value : DEFAULT_LOCALE;
+  return isLocale(value) ? value : DEFAULT_LOCALE;
 }
 
 export function getDictionary(locale: Locale): UiDictionary {
@@ -460,7 +467,7 @@ export function isRtl(locale: Locale) {
 }
 
 export function numberFormatLocale(locale: Locale) {
-  return locale === "fa" ? "fa-IR" : "en-US";
+  return locale === "fa" ? "fa-IR" : locale === "hi" ? "hi-IN" : "en-US";
 }
 
 export function formatNumber(value: number, locale: Locale) {
@@ -472,6 +479,9 @@ export function typeLabel(value: string, locale: Locale) {
   const t = getDictionary(locale).common;
   if (normalized === "series" || normalized === "tv") return t.series;
   if (normalized === "movie" || normalized === "film") return t.movie;
+  if (locale === "hi" && normalized === "album") return "ऐल्बम";
+  if (locale === "hi" && normalized === "track") return "गाना";
+  if (locale === "hi" && normalized === "music video") return "म्यूज़िक वीडियो";
   if (locale === "fa" && normalized === "album") return "آلبوم";
   if (locale === "fa" && normalized === "track") return "آهنگ";
   if (locale === "fa" && normalized === "music video") return "موزیک‌ویدیو";

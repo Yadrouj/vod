@@ -9,12 +9,12 @@ export function SearchActions({ locale, query, kind, onNavigate, compact = false
 }) {
   const fa = locale === "fa";
   return <div className={styles.actions} data-compact={compact} dir={fa ? "rtl" : "ltr"}>
-    {!compact && query?.trim() && <span>{fa ? "پیدایش نکردی؟" : "Can't find it?"}</span>}
+    {!compact && query?.trim() && <span>{fa ? "پیدایش نکردی؟" : locale === "hi" ? "नहीं मिला?" : "Can't find it?"}</span>}
     <Link prefetch={false} href={searchActionHref("/discover", query, kind)} onClick={onNavigate}>
-      <Sparkles size={16} aria-hidden />{fa ? "جستجوی توصیفی" : "Describe it"}
+      <Sparkles size={16} aria-hidden />{fa ? "جستجوی توصیفی" : locale === "hi" ? "विवरण से खोजें" : "Describe it"}
     </Link>
     <Link prefetch={false} href={searchActionHref("/request", query, kind)} onClick={onNavigate}>
-      <CirclePlus size={16} aria-hidden />{fa ? "درخواست اثر" : "Request a title"}
+      <CirclePlus size={16} aria-hidden />{fa ? "درخواست اثر" : locale === "hi" ? "फ़रमाइश करें" : "Request a title"}
     </Link>
   </div>;
 }

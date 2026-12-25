@@ -19,7 +19,7 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const isFa = locale === "fa";
   const label = isFa ? BRAND_NAME_FA : BRAND_NAME;
-  const slogan = isFa ? BRAND_SLOGAN_FA : BRAND_SLOGAN;
+  const slogan = isFa ? BRAND_SLOGAN_FA : locale === "hi" ? "फ़िल्में, सीरीज़ और संगीत" : BRAND_SLOGAN;
 
   return (
     <Link

@@ -45,8 +45,8 @@ export function WinterCollectionGrid({ cards, locale }: { cards: Card[]; locale:
       const Icon = video ? Clapperboard : Music2;
       const pending = card.id === loading;
       const failedToStart = card.id === failed;
-      const count = card.count.toLocaleString(fa ? "fa-IR" : "en");
-      const unit = video ? (fa ? "ویدیو" : "videos") : (fa ? "آهنگ" : "tracks");
+      const count = card.count.toLocaleString(locale === "hi" ? "hi-IN" : fa ? "fa-IR" : "en");
+      const unit = video ? (fa ? "ویدیو" : locale === "hi" ? "वीडियो" : "videos") : (fa ? "آهنگ" : locale === "hi" ? "गाने" : "tracks");
       return <article className={styles.card} key={card.id} data-collection={card.id}>
         <div className={styles.art}>
           <Disc3 className={styles.record} size={56} aria-hidden />
@@ -55,12 +55,12 @@ export function WinterCollectionGrid({ cards, locale }: { cards: Card[]; locale:
         </div>
         <h3><Link href={"/music/collections/" + encodeURIComponent(card.id)} prefetch={false}>{card.title}</Link></h3>
         <button className={styles.start} type="button" aria-busy={pending} disabled={pending}
-          aria-label={(pending ? (fa ? "در حال آماده‌سازی " : "Loading ") : (fa ? "پخش " : "Play ")) + card.title}
+          aria-label={locale === "hi" ? card.title + (pending ? " लोड हो रही है" : " चलाएँ") : (pending ? (fa ? "در حال آماده‌سازی " : "Loading ") : (fa ? "پخش " : "Play ")) + card.title}
           onClick={() => start(card.id)}>
           {pending ? <LoaderCircle size={21} aria-hidden /> : <Play size={19} fill="currentColor" aria-hidden />}
         </button>
         {failedToStart
-          ? <p className={styles.error} role="status">{fa ? "پخش شروع نشد. روی نام پلی‌لیست بزنید." : "Couldn’t start. Open the playlist by title."}</p>
+          ? <p className={styles.error} role="status">{fa ? "پخش شروع نشد. روی نام پلی‌لیست بزنید." : locale === "hi" ? "प्लेबैक शुरू नहीं हुआ। नाम पर टैप करके प्लेलिस्ट खोलें।" : "Couldn’t start. Open the playlist by title."}</p>
           : <p>{card.caption}</p>}
       </article>;
     })}
