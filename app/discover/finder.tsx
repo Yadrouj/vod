@@ -40,17 +40,18 @@ export function Finder({ locale, query, kind }: { locale: Locale; query: string;
   }, [query, kind, locale, attempt]);
 
   const showExamples = query.length < 2 || !results?.length && (error || results !== null);
+  const example = discoveryPrompts.find(item => item.kind === kind) ?? discoveryPrompts[0];
   const regular = kind === "music" ? "/music" : "/browse";
   const regularParams = new URLSearchParams({ q:query });
   if (kind === "series" || kind === "film") regularParams.set("type", kind === "film" ? "movie" : kind);
   return <section className={styles.inner}>
     <span className={styles.tag}><Sparkles size={18} aria-hidden/>{fa ? "جستجوی توصیفی" : "Search by description"}</span>
-    <h1>{fa ? "اسمش یادت نیست؟" : "Forgot the title?"}</h1>
-    <p>{fa ? "داستان فیلم، فضای سریال یا حال‌وهوای آهنگ را بنویس." : "Describe a plot, a scene, or the mood of a song."}</p>
+    <h1>{fa ? "چی یادت مونده؟" : "What do you remember?"}</h1>
+    <p>{fa ? "یک صحنه، بخشی از داستان یا حال‌وهوای آهنگ را به فارسی یا انگلیسی بنویس." : "Describe a scene, a plot or a song’s mood in English or Persian."}</p>
     <Form role="search" data-search-surface="" action="/discover" prefetch={false} className={styles.search}>
-      <input name="q" type="search" dir="auto" maxLength={160} minLength={2} required value={input}
+      <input name="q" type="search" dir="auto" maxLength={160} minLength={2} required value={input} enterKeyHint="search"
         onChange={e => setInput(e.target.value)} aria-label={fa ? "توضیح اثر" : "Describe a title"}
-        placeholder={fa ? "مثلاً فیلمی درباره سفر در زمان" : "Try a film about time travel"} />
+        placeholder={example.hint[locale]} />
       {kind !== "all" && <input type="hidden" name="kind" value={kind} />}
       <button><Search size={19} aria-hidden />{fa ? "بگرد" : "Find"}</button>
     </Form>
@@ -63,7 +64,7 @@ export function Finder({ locale, query, kind }: { locale: Locale; query: string;
         onClick={()=>{setError(false);setAttempt(n=>n+1);}}>{fa ? "تلاش دوباره" : "Retry"}</button></p>
         : query.length >= 2 && (results === null ? <CinemaLoader label={fa ? "در حال جستجو" : "Searching"} />
         : <p>{results.length ? (fa ? "نزدیک‌ترین نتیجه‌ها از آرشیو سرونما" : "Closest matches in SarvNema")
-        : (fa ? "نتیجهٔ نزدیکی پیدا نشد. یک سرنخ دیگر امتحان کن." : "No close matches. Try another clue.")}</p>)}
+        : (fa ? "نتیجهٔ نزدیکی پیدا نشد. با یک سرنخ کوتاه‌تر، مثل این نمونه‌ها، امتحان کن." : "No close matches. Try a shorter clue like one of these.")}</p>)}
     </div>
     {showExamples && <div className={styles.examples}>
       {discoveryPrompts.map(example => {

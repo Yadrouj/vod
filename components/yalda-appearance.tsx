@@ -1,16 +1,20 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
-import { siteSeason, nextSeasonTransition } from "@/lib/site-season";
+import { useEffect, useRef } from "react";
+import { siteSeason, nextSeasonTransition, seasonClock } from "@/lib/site-season";
 
-export function YaldaAppearance({ mode }: { mode: string }) {
+export function YaldaAppearance({ mode, serverTime }: { mode: string; serverTime: number }) {
   const pathname = usePathname();
+  const clock = useRef<ReturnType<typeof seasonClock> | null>(null);
   useEffect(() => {
+    // The root layout persists on navigation. Keep the same time anchor.
+    if (clock.current?.serverTime !== serverTime) clock.current = seasonClock(serverTime);
+    const current = clock.current;
     let timer: ReturnType<typeof setTimeout>;
     const sync = () => {
       clearTimeout(timer);
-      const now = Date.now();
+      const now = current.now();
       const excluded = /^\/(?:admin|kids|tv)(?:\/|$)/.test(pathname);
       const season = siteSeason(now, mode);
       if (!excluded && season) document.documentElement.dataset.season = season;
@@ -26,6 +30,6 @@ export function YaldaAppearance({ mode }: { mode: string }) {
       window.removeEventListener("pageshow", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [mode, pathname]);
+  }, [mode, pathname, serverTime]);
   return null;
 }

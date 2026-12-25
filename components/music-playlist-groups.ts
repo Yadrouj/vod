@@ -1,6 +1,14 @@
 import type { MoodPlaylist } from "@/lib/mood-playlists";
 
+type PlaylistGroupKey = Pick<MoodPlaylist, "id" | "selection" | "scope" | "mood">;
+
+/** The catalogue filters never need recordings or source metadata. */
+export function playlistSummary({ id, title, scope, mood, selection, artistCount, covers, trackIds }: MoodPlaylist) {
+  return { id, title, scope, mood, selection, artistCount, covers: covers.slice(0, 4), trackCount: trackIds.length };
+}
+
 export const playlistKinds = {
+  winter: "منتخب سرونما",
   room: "اتاق شنیدن",
   regional: "آواهای محلی و انتخاب‌های ویژه",
   moods: "گلچین‌های حال‌وهوا",
@@ -10,7 +18,8 @@ export const playlistKinds = {
   sources: "مجموعه‌های دیگر",
 };
 
-export function musicPlaylistKind(playlist: MoodPlaylist): keyof typeof playlistKinds {
+export function musicPlaylistKind(playlist: PlaylistGroupKey): keyof typeof playlistKinds {
+  if (playlist.selection === "winter-2026") return "winter";
   if (playlist.selection === "listening-room") return "room";
   if (playlist.selection === "regional-publisher") return "regional";
   if (playlist.selection === "curated-mood" || playlist.selection === "editorial-tags") return "moods";
@@ -20,7 +29,7 @@ export function musicPlaylistKind(playlist: MoodPlaylist): keyof typeof playlist
   return "sources";
 }
 
-export function musicPlaylistGroups(playlists: MoodPlaylist[]) {
+export function musicPlaylistGroups<T extends PlaylistGroupKey>(playlists: T[]) {
   const moods = playlists.filter(playlist => playlist.selection === "curated-mood");
   return [
     {

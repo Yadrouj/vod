@@ -3,6 +3,12 @@
   color:#f7f8f3; background: radial-gradient(ellipse 70% 460px at 50% -40px, #164738,transparent),#070f10;
   --gold:#ffdda0; --mint:#9deace;
 }
+:global(html[data-season="christmas"]) .page {
+  background:radial-gradient(ellipse 55% 430px at 12% 0%,#5165a441,transparent),
+    radial-gradient(ellipse 75% 460px at 78% -60px,#135143,transparent),#070f10;
+}
+:global(html[data-season="christmas"]) .tag { text-shadow:0 0 15px #ffd6815c; }
+:global(html[data-season="christmas"]) .search button { background:linear-gradient(130deg,#fff1c4,#ffd78d); }
 .page > header { display:flex; align-items:center; max-width:1280px; margin:auto; gap:18px; padding:19px 0; }
 .page > header > a:first-child { margin-inline-end:auto; }
 .page > header > a:last-child,.fallback a,.retry { display:inline-flex; align-items:center; justify-content:center; gap:7px; border:0; color:var(--mint); background:none; min-height:44px; cursor:pointer; text-decoration:none; font-size:14px; }
@@ -15,7 +21,7 @@
 .search { display:flex; max-width:735px; margin:27px auto 16px; gap:4px; padding:6px; background:#142726; border:1px solid #d7eddd49; border-radius:21px!important; box-shadow:0 15px 48px #0004; }
 .search:focus-within { border-color:var(--gold); }
 .search input { flex:1; min-width:0; border:0; outline:0; background:none; color:white; font:inherit; font-size:17px; padding:0 14px; }
-.search input::placeholder {color:#abc2bf;}
+.search input::placeholder {color:#abc2bf; text-overflow:ellipsis;}
 .search button { border:0; border-radius:15px!important; color:#161f18; background:var(--gold); min-height:52px; padding:0 21px; font-weight:750; cursor:pointer; }
 .tabs,.fallback { display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; margin:12px auto 32px; }
 .tabs a { display:grid; place-items:center; min-height:42px; padding-inline:18px; font-size:14px; color:#c4dbd4; border:1px solid #ffffff1f; border-radius:30px!important; text-decoration:none; }
@@ -51,6 +57,7 @@
  .inner p {font-size:14px;}
  .search {margin-top:18px;}
  .search input {font-size:16px;padding-inline:6px;}
+ .search input::placeholder {font-size:13px;}
  .search button {min-height:46px;padding:0 13px;}
  .tabs {margin-bottom:22px;gap:6px;}
  .tabs a {font-size:13px;padding-inline:13px;}

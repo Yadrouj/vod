@@ -1,30 +1,84 @@
-/* Shared colors are scoped to the catalogue, never the controls over video. */
-html[data-season="christmas"] { --feature-accent: #ffdf9d; }
-html[data-season="christmas"] :is(header.topbar, .film-landing-shell header.gradient-menu) {
-  background: #091916;
+/* The illustration lives in the header background. The controls and all movie
+   artwork remain independent, including when motion or images are disabled. */
+html[data-season="christmas"] {
+  --feature-accent: #ffdf9d;
+  --winter-sky: url("/brand/winter-village.svg");
+  --winter-height: clamp(98px, 9.5vw, 144px);
+}
+html[data-season="christmas"] section[aria-labelledby="sarvnema-intro"] {
+  position: relative;
+  isolation: isolate;
+  padding-block-start: calc(var(--winter-height) * .61);
+  background: var(--winter-sky) center top / auto var(--winter-height) repeat-x, #0a2022;
+  border-color: #aad9d821;
+}
+html[data-season="christmas"] section[aria-labelledby="sarvnema-intro"]::before,
+html[data-season="christmas"] section[aria-labelledby="sarvnema-intro"]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 0 auto;
+  height: calc(var(--winter-height) * .6);
+  background: radial-gradient(ellipse 47% 72% at 20% 0%, #6e6fff88, transparent),
+              radial-gradient(ellipse 33% 84% at 75% 24%, #51fbc84f, transparent);
+}
+html[data-season="christmas"] section[aria-labelledby="sarvnema-intro"]::after {
+  background:
+    radial-gradient(circle at 25px 12px, #fff 1px, #ffe7a75c 2px, transparent 6px) center top / 211px 88px,
+    radial-gradient(circle at 66px 29px, #fff4cf 1.5px, #ffe2a75c 2px, transparent 7px) center top / 153px 88px,
+    radial-gradient(circle at 8px 18px, #fff8e8 1px, transparent 1.8px) center top / 93px 32px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-season="christmas"] section[aria-labelledby="sarvnema-intro"]::before {
+    animation: winter-lustre 7s ease-in-out infinite alternate;
+  }
+  html[data-season="christmas"] section[aria-labelledby="sarvnema-intro"]::after {
+    animation: winter-lustre 2.7s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes winter-lustre { from { opacity: .16; } to { opacity: 1; } }
+}
+html[data-season="christmas"] :is(header.topbar, [data-seasonal-header], main > header:has(> .brand-logo)) {
+  background: linear-gradient(#0313199c, #071d21d1), var(--winter-sky) center 35% / auto 145% repeat-x, #091916;
+  border-block-end-color: #a4dacf26;
   --header-accent: #ffdf9d;
+}
+html[data-season="christmas"] .film-landing-shell header.gradient-menu {
+  background: linear-gradient(#0a2022,#091916);
+  --header-accent: #ffdf9d;
+  box-shadow: none;
+}
+html[data-season="christmas"] [data-site-footer] {
+  background: linear-gradient(#061616 2%,transparent 48px) center bottom / 100% 103px no-repeat,
+    var(--winter-sky) center bottom / auto 102px repeat-x, #061616;
+  color: #b6cfcf;
+}
+html[data-season="christmas"] .app-mobile-nav { background: linear-gradient(135deg,#153733fa,#0b181bf7); }
+@media (max-width: 760px), (max-height: 620px) {
+  html[data-season="christmas"] { --winter-height: 88px; }
 }
 html[data-season="christmas"] .brand-logo .brand-mark { position: relative; color: #92e1c1; overflow: visible; }
 html[data-season="christmas"] .brand-logo .brand-mark::before {
-  content: ""; position: absolute; left: 50%; top: -16%; width: 78%; height: 58%;
-  transform: translateX(-59%) rotate(-13deg); z-index: 1; pointer-events: none;
+  content: ""; position: absolute; left: 50%; top: -14%; width: 60%; height: 45%;
+  transform: translateX(-65%) rotate(-15deg); z-index: 1; pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Cpath fill='%23df3649' d='M7 20Q7 0 20 2q11 0 17 13l-13-5 7 12z'/%3E%3Cpath stroke='%23fff9eb' stroke-width='7' d='M7 22q12-2 23 1' stroke-linecap='round'/%3E%3Ccircle cx='35' cy='15' r='4' fill='%23fff9eb'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 html[data-season="christmas"] :is([data-cinema-hero], [data-music-hero]:not([data-search-mode]))::before {
-  content: ""; position: absolute; display: block; inset: 0 auto auto 1%;
-  width: clamp(135px, 17vw, 255px); height: auto; aspect-ratio: 256 / 106;
-  z-index: 2; background: url("/brand/winter-lights.svg") top left / 100% auto no-repeat;
+  content: ""; position: absolute; display: block; top: 0; inset-inline-end: 0;
+  width: clamp(160px, 24vw, 358px); height: auto; aspect-ratio: 324 / 104;
+  z-index: 2; background: url("/brand/winter-garland.svg") top left / 100% auto no-repeat;
   pointer-events: none;
 }
+html[data-season="christmas"][dir="ltr"] :is([data-cinema-hero], [data-music-hero]:not([data-search-mode]))::before { transform: scaleX(-1); }
 html[data-season="christmas"] [data-music-hero]:not([data-search-mode])::before {
-  left: 35%; width: clamp(120px,13vw,200px);
+  inset-inline-end: 33%; width: clamp(120px,13vw,200px);
 }
 html[data-season="christmas"] [data-music-experience] {
   --music-ink:#fcf8ee; --music-muted:#b2c9c3; --music-accent:#ffdf9d; --music-line:#edfef421; --music-surface:#122421;
   background:#091514;
 }
-html[data-season="christmas"] [data-music-experience] :is(.music-section-tabs,main.shell,.music-landing-shell,.music-landing-topbar) { background:#091514; }
+html[data-season="christmas"] [data-music-experience] :is(.music-section-tabs,main.shell,.music-landing-shell) { background:#091514; }
 html[data-season="christmas"] [data-music-experience] .music-section-tabs a[aria-current=page] { color:#ffdf9d; background:#234036; }
 html[data-season="christmas"] [data-music-experience] :is(a.music-card,.music-artist-hero,.collection-intro,.music-catalog-mast) { background:#11201e; }
 html[data-season="christmas"] [data-music-experience] .music-landing-shell::before { background:none; }
@@ -37,7 +91,11 @@ html .film-landing-content .section-head h2 { font-size:clamp(19px,1.8vw,28px); 
 html .film-landing-content .poster { border-radius:16px !important; overflow:hidden; }
 html .film-landing-content .section-head { margin-block:0 14px; }
 @media(max-width:760px) {
-  html[data-season="christmas"] [data-music-hero]:not([data-search-mode])::before { left: 6px; width: 108px; }
+  html[data-season="christmas"] [data-music-hero]:not([data-search-mode])::before { inset-inline-end: 6px; width: 104px; }
+  /* The older overlay menu forces a 20px gap onto just one side. */
+  html[data-season="christmas"] .film-landing-shell header.gradient-menu.wrap {
+    width: 100% !important; padding-inline: 10px !important;
+  }
   html .film-landing-shell header.gradient-menu { width:100%; margin-inline:0; padding-inline:14px; }
 }
 
@@ -45,16 +103,13 @@ html .film-landing-content .section-head { margin-block:0 14px; }
 html .brand-logo .brand-mark { position:relative; width:43px; height:43px; flex-shrink:0; }
 html .brand-logo .brand-word { font-weight:900; letter-spacing:-.035em; }
 html .brand-logo.brand-logo-compact .brand-mark { width:37px; height:37px; }
-html[data-season="christmas"] .brand-logo .brand-mark::before { width:60%; height:45%; top:-14%; transform:translateX(-65%) rotate(-15deg); }
 @media(max-width:760px) {
   html .brand-logo .brand-mark { width:35px; height:35px; }
 }
 
 html[data-season="christmas"] .film-spotify-page { background:linear-gradient(#091916,#071714 770px,#081010 1300px); }
-html[data-season="christmas"] .film-landing-shell {background:transparent;}
-html[data-season="christmas"] [data-cinema-hero]::before {
-  width:clamp(154px,22vw,342px); top:0; left:0;
-}
+html[data-season="christmas"] .film-landing-shell::before { background:radial-gradient(ellipse at 60% 0%,#2256515c,transparent 72%); }
+html[data-season="christmas"] .film-landing-content > .section { background:linear-gradient(145deg,#112524,#091517); }
 html[data-season="christmas"] .film-landing-content .section-head h2::before {
   content:""; display:inline-block; height:.58em; width:.58em; vertical-align:middle;
   margin-inline-end:.55em; border-radius:50%; box-shadow:0 3px 12px #db233955;
@@ -63,7 +118,6 @@ html[data-season="christmas"] .film-landing-content .section-head h2::before {
 html[data-season="christmas"] .film-landing-content .section:nth-child(even) h2::before {
   background:radial-gradient(circle at 32% 26%,#fff9e9,#ffdb86 30%,#da934b 65%,#703920);
 }
-html[data-season="christmas"] .film-landing-shell header.gradient-menu { box-shadow:none; }
 html .film-landing-content .poster { box-shadow:0 9px 22px #0003; }
 @media (prefers-reduced-motion:no-preference) and (hover:hover) {
   html .film-landing-content .poster { transition:transform .24s ease-out; }

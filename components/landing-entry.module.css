@@ -7,7 +7,9 @@
 .links {display:flex;}
 .entry .request,.find,.find button { display:flex; align-items:center; justify-content:center; gap:8px; }
 .entry .request { color:#e6f6ed; font-weight:650; font-size:14px; min-height:46px; border:1px solid #ffffff2e; background:#ffffff09; border-radius:14px!important; padding:0 16px; }
-.find { padding:5px; padding-inline-start:16px; border-radius:18px!important; background:#061716bb; border:0; color:#ffde9f; min-width:0; box-shadow:0 6px 18px #00161344; }
+.find { padding:5px; border-radius:18px!important; background:#061716ed; border:0; color:#ffde9f; min-width:0; box-shadow:0 6px 18px #00161344; }
+.spark { display:grid; place-items:center; color:inherit; min-width:36px; min-height:40px; border-radius:12px!important; }
+.spark:hover,.spark:focus-visible { background:#ffde9f1c; color:#fff0c3; }
 .find input { text-align:inherit; min-width:0; flex:1; width:100%; height:40px; padding:0 4px; border:0; font:inherit; font-size:15px; color:#fff; background:none; outline:none; }
 .find input::placeholder { color:#bfccc9; opacity:1; }
 .find button { min-height:40px; border:0; color:#201b0f; background:#ffdda0; font-size:14px; font-weight:750; padding:0 14px; gap:4px; cursor:pointer; border-radius:13px!important; }
@@ -15,11 +17,9 @@
 .entry :is(a,button):focus-visible { outline:2px solid #ffda96; outline-offset:3px; }
 .find button:hover {background:#fff3d6;}
 .links a:hover,.premiere:hover { text-decoration:underline; text-underline-offset:4px; }
-:global(html[data-season="christmas"]) .band {
-  background:radial-gradient(circle at 22px 12px,#ffe6aa66 1px,transparent 2px) 0 0/147px 69px,
-    radial-gradient(circle at 40px 44px,#dffaff42 1px,transparent 2px) 0 0/99px 91px,
-    linear-gradient(115deg,#4d1824,#14362d 40%,#0e3029);
-}
+:global(html[data-season="christmas"]) .find { background:linear-gradient(105deg,#061919fa,#0d2828fa); color:#ffe6a9; }
+:global(html[data-season="christmas"]) .find button { background:linear-gradient(130deg,#fff1c4,#ffd78d); }
+:global(html[data-season="christmas"]) .find button:hover { background:#fff0cc; }
 :global(html[data-season="christmas"]) .premiere { display:flex; gap:6px; color:#ffdf9d; }
 :global(html[data-season="christmas"]) .links { display:none; }
 :global(html[data-season="christmas"]) .request { background:#70243888; border-color:#ffbfc44d; }
@@ -30,7 +30,7 @@
 }
 @media(max-width:810px){
   .entry { grid-template-columns:1fr auto; gap:9px 8px; padding:10px 14px 12px; }
-  .find {grid-row:2;grid-column:1/-1;gap:4px;padding:4px;padding-inline-start:12px;}
+  .find {grid-row:2;grid-column:1/-1;gap:4px;padding:4px;}
   .find input {font-size:16px;}
   .find input::placeholder {font-size:13px;}
   .find button {min-height:40px;padding-inline:10px;}

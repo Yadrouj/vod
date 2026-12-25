@@ -26,6 +26,7 @@ import { MoodCollectionsPreview } from "@/components/mood-collections-preview";
 import { loadMoodPlaylists } from "@/lib/mood-playlists";
 import { MusicCategoryNav } from "@/components/music-category-nav";
 import { ListeningRoom } from "@/components/listening-room";
+import { WinterCollections } from "@/components/winter-collections";
 import { EditionFeature } from "@/components/edition-feature";
 import { compareLibraryArrivals, selectLibraryArrivals } from "@/lib/music-library-merge";
 import { mirroredImageUrl } from "@/lib/image-url";
@@ -152,6 +153,7 @@ function MusicLanding({ index, locale }: { index: LandingIndex; locale: Awaited<
 
       <section className="wrap music-content music-landing-content">
         <YaldaMusicFeature locale={locale} />
+        <WinterCollections locale={locale} />
         <Suspense fallback={null}><EditionFeature/></Suspense>
         <ListeningRoom/>
         <MusicShelf eyebrow="منتخب تازه‌های آرشیو" title="تازه‌های موسیقی" tracks={recentTracks} viewAll="/music?kind=track" />

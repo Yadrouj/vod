@@ -8,6 +8,7 @@ import { startCryptoPaymentMonitor } from './lib/mcp/payments';
 import { Server } from "socket.io";
 import { loadVodHomeIndex, loadVodIndex } from "./lib/vod-index";
 import { warmVodSearch } from './lib/search-service';
+import { warmDiscovery } from './lib/catalog-discovery';
 import type { PartyCapability, PartyChatMessage, PartyLiveCaption, PartyMedia, PartyParticipant, PartyPermissions, PartyPlayback, PartyProfile, PartyPublicRoom, PartyQueueItem, PartyRoomVisibility, PartySharedAudio, PartySnapshot } from "./lib/watch-party-types";
 import { DEFAULT_PARTY_PERMISSIONS } from "./lib/watch-party-types";
 import { contentRestriction, restrictionMessage } from './lib/content-restrictions.mjs';
@@ -831,6 +832,9 @@ await warmVodSearch({ spelling: !dev });
 ready = true;
 
 httpServer.listen({ port, host: hostname, backlog: 2048 }, () => {
+  // Normalize the existing video snapshot in small, yielding batches. A
+  // failed warmup leaves the endpoint free to retry on the next request.
+  if (!dev) void warmDiscovery().catch(() => console.warn("Description search warmup deferred"));
   console.log(`SarvNema with Watch Together ready on http://${hostname}:${port}`);
 });
 

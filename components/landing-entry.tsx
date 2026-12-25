@@ -26,10 +26,14 @@ export function LandingEntry({locale}:{locale:Locale}) {
         </nav>
       </div>
       <Form className={styles.find} data-search-surface="" role="search" action="/discover" prefetch={false}>
-        <Sparkles size={19} aria-hidden />
-        <input name="q" type="search" dir="auto" minLength={2} maxLength={160}
-          aria-label={fa ? "جستجوی توصیفی" : "Search by description"}
-          placeholder={fa ? "داستان فیلم یا حال‌وهوای آهنگ را بنویس…" : "Describe a story, a scene or a song…"} />
+        <Link className={styles.spark} prefetch={false} href="/discover"
+          title={fa ? "نمونه‌های جستجوی توصیفی" : "Try a search by description"}
+          aria-label={fa ? "نمونه‌های جستجوی توصیفی" : "Try a search by description"}>
+          <Sparkles size={20} aria-hidden />
+        </Link>
+        <input name="q" type="search" dir="auto" minLength={2} maxLength={160} enterKeyHint="search"
+          aria-label={fa ? "جستجو با اسم یا توضیح فیلم، سریال و موسیقی" : "Search films, series and music by name or description"}
+          placeholder={fa ? "اسم، داستان یا حال‌وهوای آهنگ…" : "A title, a scene or a mood…"} />
         <button type="submit">{fa ? "بگرد" : "Find"}<Arrow size={17} aria-hidden /></button>
       </Form>
       <Link className={styles.request} href="/request" prefetch={false}>

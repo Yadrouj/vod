@@ -9,6 +9,7 @@ import {selectedPublisherTracks,publisherMusicCollections} from './musicdel-sele
 import { regionalMusic } from './regional-music-collections';
 import { yaldaPlaylist, yaldaTracks } from './yalda-playlist';
 import { findMusicTrack, loadMusicIndex, normalizeMusicTrack } from "./music";
+import { winterTracks, winterCollections } from './winter-music';
 import room from './data/listening-room.json';
 import { readFile } from 'node:fs/promises';
 import { gunzip } from 'node:zlib';
@@ -33,7 +34,7 @@ export async function loadMoodTracks() {
     readFileSnapshot(path.join(process.cwd(), "public/data/music-mood-tracks.json"), tracksCache).catch(() => ({ tracks: [] as MusicTrack[] })), loadHostedMusic(), hostedPlaylists(),
   ]);
   const ids = new Set(collections.playlists.flatMap(p => p.trackIds));
-  return [...new Map([...(iranianEditorial.tracks as MusicTrack[]), ...selectedPublisherTracks, ...base.tracks, ...(hosted?.tracks ?? []).filter(t => ids.has(t.id)), ...sousanTracks, ...susanRoshanTracks, ...regionalMusic.tracks].map(track => [track.id, track])).values()];
+  return [...new Map([...(iranianEditorial.tracks as MusicTrack[]), ...selectedPublisherTracks, ...base.tracks, ...(hosted?.tracks ?? []).filter(t => ids.has(t.id)), ...sousanTracks, ...susanRoshanTracks, ...regionalMusic.tracks, ...winterTracks].map(track => [track.id, track])).values()];
 }
 
 export function hasPlayablePlaylistSource(track?: MusicTrack | null) {
@@ -46,6 +47,12 @@ export function hasPlayablePlaylistSource(track?: MusicTrack | null) {
 
 /** Prefer the current catalog only when the saved playlist copy cannot play. */
 export async function resolveMoodPlaylistTracks(playlist: MoodPlaylist, ids: string[]) {
+  if (playlist.selection === 'winter-2026') {
+    const selected = new Set(playlist.trackIds);
+    const byId = new Map(winterTracks.map(track => [track.id, track]));
+    return ids.filter(id => selected.has(id)).map(id => byId.get(id))
+      .filter((track): track is MusicTrack => hasPlayablePlaylistSource(track)).map(normalizeMusicTrack);
+  }
   if (playlist.id === yaldaPlaylist.id) {
     const snapshot = new Map(yaldaTracks.map(track => [track.id, track]));
     return ids.map(id => snapshot.get(id)).filter((track): track is MusicTrack => hasPlayablePlaylistSource(track));
@@ -81,7 +88,7 @@ export async function loadMoodPlaylists(): Promise<MoodPlaylistIndex> {
     readFileSnapshot(path.join(process.cwd(), "public/data/music-mood-playlists.json"), cache).catch(() => ({ version: 1, updatedAt: "", uniqueTracks: 0, playlists: [] } as MoodPlaylistIndex)), hostedPlaylists(),
   ]);
   const instagramTrack = sousanTracks.find(track => track.id === 'editorial-sousan-mikham-beram-az-in-diyar-remix');
-  const editorial: MoodPlaylist[] = [...room.playlists, ...regionalMusic.playlists, ...iranianEditorial.playlists, ...publisherMusicCollections, sousanCollection, ...susanRoshanCollections, yaldaPlaylist];
+  const editorial: MoodPlaylist[] = [...winterCollections, ...room.playlists, ...regionalMusic.playlists, ...iranianEditorial.playlists, ...publisherMusicCollections, sousanCollection, ...susanRoshanCollections, yaldaPlaylist];
   const editorialIds = new Set(editorial.map(playlist => playlist.id));
   const playlists = [...editorial, ...hosted.playlists.filter(playlist => !editorialIds.has(playlist.id)), ...base.playlists.filter(playlist => !editorialIds.has(playlist.id))].map(playlist => {
     if (playlist.id !== 'library-tag-instagram-trends' || !instagramTrack) return playlist;

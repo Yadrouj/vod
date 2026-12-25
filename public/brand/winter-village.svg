@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 136" fill="none">
+  <defs>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#090e2c"/><stop offset=".37" stop-color="#194461"/>
+      <stop offset=".62" stop-color="#84c3c1"/><stop offset="1" stop-color="#0a2022"/>
+    </linearGradient>
+    <linearGradient id="green" x2=".06" y2="1">
+      <stop stop-color="#416afc" stop-opacity="0"/><stop offset=".52" stop-color="#21c9ac" stop-opacity=".32"/>
+      <stop offset=".94" stop-color="#55f6bb" stop-opacity=".8"/><stop offset="1" stop-color="#70f8cc" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="violet" x2=".05" y2="1">
+      <stop stop-color="#9170fd" stop-opacity="0"/><stop offset=".76" stop-color="#ab91fc" stop-opacity=".53"/>
+      <stop offset="1" stop-color="#d8d0fe" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="moonlight">
+      <stop stop-color="#fffada"/><stop offset=".24" stop-color="#ffecbf" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#ffdfcc" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="firelight">
+      <stop stop-color="#fff0ad"/><stop offset=".26" stop-color="#ffb55d" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#ff8838" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#0a2022" stop-opacity="0"/><stop offset="1" stop-color="#0a2022"/>
+    </linearGradient>
+    <path id="star" fill="#ffefbe" d="M0-6Q.5-.5 5 0Q.5.5 0 6Q-.5.5-5 0Q-.5-.5 0-6"/>
+    <pattern id="stars" width="221" height="83" patternUnits="userSpaceOnUse">
+      <path stroke="white" stroke-linecap="round" stroke-width="1.8" d="M13 35h.1m36-16h.1m45 46h.1m21-49h.1m35 26h.1m43-34h.1m-2 51h.1"/>
+      <path stroke="#cbedff" stroke-linecap="round" d="M18 8h.1m10 36h.1m33-15h.1m43-20h.1m-38 40h.1m54-8h.1m34-26h.1m52 15h.1"/>
+    </pattern>
+    <g id="bulb">
+      <circle r="7" fill="url(#firelight)"/><circle r="1.9" fill="#fff7bd"/>
+    </g>
+    <g id="fir">
+      <path d="M0-87q-3 15-9 21l4-1q-3 9-9 13l5-1-9 12 6-1q-3 8-11 14l7-1-12 15 8-1-12 15 14-1-5 4H25l-5-5 11 1-13-16 8 2-10-14 6 1-11-16 6 2-9-14 5 1-9-14 4 1Z"/>
+    </g>
+    <g id="pine">
+      <use href="#fir" fill="#09272e"/>
+      <path fill="#256073" d="M0-86-5-69l5-2-11 15 9-4-13 16 13-4-18 16 16-5-19 19 16-5-19 18L0-14l-7 10L8-8l-7-8 10 2-9-15 6 1-7-11 5 1-6-16 4 2Z"/>
+      <path fill="#aad5db" d="M0-87q0 9 7 17l-7-4-9 8Zm-3 18-9 13 10-6 7 1-6-3ZM-8-54l-10 11 9-3 7-6-10 5Zm0 15-14 9 10-1 9-7Zm12 1 9 6-6-10Zm-17 13-14 10 17-4-4-1 7-6Zm-5 14-11 8 13-3 5-6Z"/>
+    </g>
+    <g id="ridge">
+      <use href="#fir" transform="translate(0 0) scale(.44)"/><use href="#fir" transform="translate(15 3) scale(.29)"/>
+      <use href="#fir" transform="translate(29 2) scale(.53)"/><use href="#fir" transform="translate(48 0) scale(.37)"/>
+      <use href="#fir" transform="translate(64 2) scale(.72)"/><use href="#fir" transform="translate(82 0) scale(.63)"/>
+      <use href="#fir" transform="translate(105 0) scale(.45)"/><use href="#fir" transform="translate(117 0) scale(.58)"/>
+      <use href="#fir" transform="translate(136 0) scale(.32)"/><use href="#fir" transform="translate(155 1) scale(.47)"/>
+    </g>
+    <g id="chalet">
+      <path d="M-24 0v-23l15-14 29 12V0Z" fill="#321f30"/>
+      <path d="M-9-36h27L31-19H4Z" fill="#76b4cb"/>
+      <path d="M-27-19-9-37h26l12 15M-9-37 5-19" stroke="#d1eef0" stroke-linejoin="round" stroke-width="3"/>
+      <path d="M6-31v-10h5v14" fill="#293549"/><path d="M5-41h7" stroke="#fff4d8" stroke-width="2"/>
+      <path d="M3-19h24V0H3Z" fill="#1b2737"/>
+      <path stroke="#ffc065" stroke-width="3.5" d="M-16-16v8m5-8v8m-1-17v4M9-15v7m5-7v7m6-7v7"/>
+      <ellipse cx="-12" cy="-13" rx="19" ry="17" fill="url(#firelight)" opacity=".8"/>
+      <ellipse cx="15" cy="-11" rx="18" ry="12" fill="url(#firelight)" opacity=".7"/>
+    </g>
+    <g id="town">
+      <use href="#chalet" transform="translate(-29 4) scale(.62)"/>
+      <use href="#chalet" transform="translate(32 2) scale(.85)"/>
+      <use href="#chalet" transform="translate(0 1)"/>
+      <use href="#pine" transform="translate(-34 2) scale(.39)"/>
+      <use href="#pine" transform="translate(60 0) scale(.57)"/>
+    </g>
+    <g id="tree">
+      <use href="#pine"/>
+      <path d="M-7-65Q-2-60 7-61M12-54Q6-47-16-46M-18-38Q-8-32 20-33M22-26Q7-16-24-16" stroke="#ffcf71" stroke-width="1.1"/>
+      <use href="#bulb" x="-6" y="-64"/><use href="#bulb" x="5" y="-61"/>
+      <use href="#bulb" x="9" y="-51"/><use href="#bulb" x="-1" y="-48"/><use href="#bulb" x="-12" y="-46"/>
+      <use href="#bulb" x="-15" y="-37"/><use href="#bulb" x="-6" y="-34"/><use href="#bulb" x="5" y="-33"/><use href="#bulb" x="17" y="-33"/>
+      <use href="#bulb" x="18" y="-24"/><use href="#bulb" x="7" y="-20"/><use href="#bulb" x="-6" y="-17"/><use href="#bulb" x="-20" y="-16"/>
+      <path stroke="#ff7061" stroke-linecap="round" stroke-width="4" d="M-5-55h.1M8-41h.1M-1-28h.1M-14-24h.1"/>
+      <circle cy="-87" r="19" fill="url(#firelight)"/>
+      <path d="M0-96 2-90 9-89 4-85 5-79 0-82-5-79-4-85-9-89-2-90Z" fill="#fff2a7"/>
+    </g>
+  </defs>
+  <path fill="url(#night)" d="M0 0h1440v136H0z"/>
+  <path fill="url(#violet)" d="M12-53H1422V1C1100 137 1075-54 771 32S460-18 295 31Q157 73 12 8Z"/>
+  <path fill="url(#green)" d="M-44-66H1494V4C1268 110 1191-42 992 33S670 0 546 24 473 77 330 41 116 108-44 12Z"/>
+  <path fill="url(#green)" opacity=".6" d="M51-52H1112V8C823 105 709-19 560 16S296 3 211 40Q127 80 51 8Z"/>
+  <path d="M62 47C202 7 270 40 359 48S486-3 663 23 873 69 998 30" stroke="#b3fddc" stroke-opacity=".45"/>
+  <path fill="url(#stars)" d="M0 0h1440v81H0z"/>
+  <use href="#star" x="150" y="19"/><use href="#star" x="321" y="37"/><use href="#star" x="444" y="11"/>
+  <use href="#star" x="591" y="23"/><use href="#star" x="768" y="17"/><use href="#star" x="915" y="31"/>
+  <use href="#star" x="1067" y="20"/><use href="#star" x="1261" y="34"/>
+  <circle cx="671" cy="29" r="82" fill="url(#moonlight)"/><circle cx="671" cy="29" r="19" fill="#fffbd9"/>
+  <path fill="#48758c" d="M0 86V69L83 40l49 16 87-26 100 36 74-16 61 15 59-25 55 22 72-24 39 19 81-18 44 23 96-15 76 13 119-31 68 31 56-13 36 11 51-15 134 26v17Z"/>
+  <path fill="#bedee3" opacity=".8" d="m158 48 61-18 54 20-46-12 6 7-16-9-29 12 10-8Zm311 11 44-19 28 11-29-5-18 10 7-7Zm109 0 62-21 39 19-39-12-21 10 7-8Zm105 0 77-20 28 15-29-9-14 9 4-6Zm317-5 95-25 58 26-55-18-18 13 7-12Z"/>
+  <path fill="#21455a" d="M0 72Q122 38 287 68T610 61 883 64 1121 63 1440 72V136H0Z"/>
+  <g fill="#183d4d">
+    <use href="#ridge" transform="translate(11 86) scale(1.2 .88)"/><use href="#ridge" transform="translate(209 82) scale(.95 .6)"/>
+    <use href="#ridge" transform="translate(356 84) scale(1.1 .98)"/><use href="#ridge" transform="translate(521 89) scale(.82 .69)"/>
+    <use href="#ridge" transform="translate(657 85) scale(.86 .46)"/><use href="#ridge" transform="translate(798 91) scale(1 .76)"/>
+    <use href="#ridge" transform="translate(956 89) scale(1.07 .85)"/><use href="#ridge" transform="translate(1130 85) scale(.96 .53)"/>
+    <use href="#ridge" transform="translate(1281 88) scale(1 .93)"/>
+  </g>
+  <path fill="#84b4c1" d="M0 91C440 56 501 105 651 79S1057 101 1220 80L1440 91V136H0Z"/>
+  <path d="M202 81V44H220V81Z" fill="#2e3044"/>
+  <path d="M198 44 211 16 224 44Z" fill="#24485a"/><path d="M198 44 211 16 207 38 218 43Z" fill="#e0eeee"/>
+  <circle cx="211" cy="52" r="5" fill="#ffc77a"/><path d="M211 48v4l3 1" stroke="#532f22"/>
+  <use href="#star" x="211" y="15"/>
+  <use href="#chalet" transform="translate(191 84) scale(.62)"/>
+  <use href="#chalet" transform="translate(241 84) scale(-.92 .92)"/>
+  <use href="#pine" transform="translate(280 84) scale(.52)"/>
+  <use href="#town" transform="translate(698 86) scale(.92)"/>
+  <use href="#town" transform="translate(1155 85) scale(.84)"/>
+  <path fill="#c8e5e7" d="M0 86Q75 79 232 84T478 91 696 83 936 92 1167 84 1440 86V136H0Z"/>
+  <path fill="#0a2022" d="M0 88Q108 79 257 90T433 85 650 89 793 86 1020 87 1251 90 1440 88V136H0Z"/>
+  <g fill="#0a2022">
+    <use href="#ridge" transform="translate(0 95) scale(.96 1.22)"/><use href="#ridge" transform="translate(288 95) scale(1.06 .98)"/>
+    <use href="#ridge" transform="translate(488 96) scale(.93 .74)"/><use href="#ridge" transform="translate(789 95) scale(1.14 .83)"/>
+    <use href="#ridge" transform="translate(985 94) scale(.77 .74)"/><use href="#ridge" transform="translate(1231 96) scale(1.28 1.24)"/>
+  </g>
+  <use href="#pine" transform="translate(75 97) scale(1.22)"/><use href="#tree" transform="translate(130 95) scale(.78)"/>
+  <use href="#pine" transform="translate(347 101) scale(.92)"/><use href="#pine" transform="translate(381 95) scale(.63)"/>
+  <use href="#pine" transform="translate(504 94) scale(.76)"/><use href="#tree" transform="translate(562 95) scale(.78)"/>
+  <use href="#tree" transform="translate(832 100) scale(1.01)"/><use href="#pine" transform="translate(886 99) scale(.74)"/>
+  <use href="#pine" transform="translate(1055 95) scale(.84)"/><use href="#tree" transform="translate(1278 96) scale(.83)"/>
+  <use href="#pine" transform="translate(1330 105) scale(1.22)"/><use href="#pine" transform="translate(1384 93) scale(.74)"/>
+  <path fill="url(#mist)" d="M0 56h1440v51H0z"/>
+  <path fill="#0a2022" d="M0 107h1440v29H0z"/>
+</svg>

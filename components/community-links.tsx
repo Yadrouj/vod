@@ -4,7 +4,6 @@ import { ArrowUpRight, Camera, Globe2, Send } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Locale } from "@/lib/i18n";
-import { isYaldaSeason } from "@/lib/yalda";
 import { ResponsiveDialog } from "./responsive-dialog";
 import styles from "./site-section-links.module.css";
 
@@ -19,8 +18,8 @@ function markInviteSeen() {
   try { localStorage.setItem(campaignKey, "seen"); } catch { /* Storage can be disabled. */ }
 }
 
-type Props = { locale: Locale; alternate: string; instagram: string | null; yaldaMode: string };
-export function CommunityLinks({ locale, alternate, instagram, yaldaMode }: Props) {
+type Props = { locale: Locale; alternate: string; instagram: string | null };
+export function CommunityLinks({ locale, alternate, instagram }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const fa = locale === "fa";
@@ -29,16 +28,16 @@ export function CommunityLinks({ locale, alternate, instagram, yaldaMode }: Prop
     "Follow us for new releases and picks. If the main site is unavailable, try the alternate address.";
 
   useEffect(() => {
-    if ((pathname !== "/" && pathname !== "/music") || hasSeenInvite() || !isYaldaSeason(Date.now(), yaldaMode)) return;
+    if ((pathname !== "/" && pathname !== "/music") || hasSeenInvite() || document.documentElement.dataset.season !== "yalda") return;
     const timer = window.setTimeout(() => {
-      if (hasSeenInvite() || !isYaldaSeason(Date.now(), yaldaMode) || document.hidden ||
+      if (hasSeenInvite() || document.documentElement.dataset.season !== "yalda" || document.hidden ||
         document.querySelector("dialog[open], [role='dialog'][aria-modal='true'], [data-media-dialog-open], input:focus, textarea:focus, [contenteditable='true']:focus") ||
         [...document.querySelectorAll("audio, video")].some(media => !(media as HTMLMediaElement).paused)) return;
       markInviteSeen();
       setOpen(true);
     }, 5500);
     return () => window.clearTimeout(timer);
-  }, [pathname, yaldaMode]);
+  }, [pathname]);
 
   const links = <>
     <a href="https://t.me/sarvnema" target="_blank" rel="noreferrer"><Send size={16} aria-hidden />{fa ? "کانال تلگرام" : "Telegram channel"}<ArrowUpRight size={13} aria-hidden /></a>

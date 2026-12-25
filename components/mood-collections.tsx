@@ -3,22 +3,25 @@
 import Link from "next/link";
 import { ArrowUpLeft, ListMusic } from "lucide-react";
 import { useState } from "react";
-import type { MoodPlaylist } from "@/lib/mood-playlists";
-import { musicPlaylistGroups, musicPlaylistKind, playlistKinds } from "./music-playlist-groups";
+import { musicPlaylistGroups, musicPlaylistKind, playlistKinds, type playlistSummary } from "./music-playlist-groups";
 import styles from "./mood-collections.module.css";
 import { mirroredImageUrl } from "@/lib/image-url";
 
 const scopes: Record<string, string> = { iranian: "ایرانی و محلی", tags: "تگ‌های آرشیو جدید", archive: "آرشیو", mix: "ترکیبی", persian: "ایرانی و فارسی", styles: "سبک‌ها", years: "سال انتشار", turkish: "ترکی", korean: "کره‌ای", international: "بین‌المللی", video: "ویدیو" };
 
-export function MoodCollections({ playlists, preview = false }: { playlists: MoodPlaylist[]; preview?: boolean }) {
+type Summary = ReturnType<typeof playlistSummary>;
+export function MoodCollections({ playlists, preview = false, featuredIds = [] }: { playlists: Summary[]; preview?: boolean; featuredIds?: string[] }) {
   const [scope, setScope] = useState("all");
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(24);
-  const matches = playlists.filter(playlist => (scope === "all" || playlist.scope === scope)
+  const needle = query.trim().toLocaleLowerCase();
+  const all = scope === "all" && kind === "all" && !needle;
+  const matches = playlists.filter(playlist => (!all || !featuredIds.includes(playlist.id))
+    && (scope === "all" || playlist.scope === scope)
     && (kind === "all" || musicPlaylistKind(playlist) === kind)
-    && `${playlist.title} ${playlist.mood}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  const groups = musicPlaylistGroups(playlists);
+    && (!needle || `${playlist.title} ${playlist.mood} ${playlist.id.replaceAll("-", " ")}`.toLocaleLowerCase().includes(needle)));
+  const groups = preview ? musicPlaylistGroups(playlists) : [];
 
   return <section className={styles.section} aria-label="پلی‌لیست‌های موسیقی">
     <header>
@@ -38,11 +41,11 @@ export function MoodCollections({ playlists, preview = false }: { playlists: Moo
       {!matches.length && <p role="status">هنوز پلی‌لیستی با این مشخصات نداریم.</p>}
       {matches.length > limit && <button className={styles.more} type="button" onClick={() => setLimit(value => value + 24)}>پلی‌لیست‌های بیشتر</button>}
     </>}
-    {preview && groups.length === 0 && <div className={styles.grid}>{playlists.filter(playlist => playlist.trackIds.length > 0).slice(0, 4).map(playlist => <PlaylistCard key={playlist.id} playlist={playlist} />)}</div>}
+    {preview && groups.length === 0 && <div className={styles.grid}>{playlists.filter(playlist => playlist.trackCount > 0).slice(0, 4).map(playlist => <PlaylistCard key={playlist.id} playlist={playlist} />)}</div>}
   </section>;
 }
 
-function PlaylistCard({ playlist }: { playlist: MoodPlaylist }) {
+function PlaylistCard({ playlist }: { playlist: Summary }) {
   const kind = musicPlaylistKind(playlist);
   return <Link href={`/music/collections/${encodeURIComponent(playlist.id)}`} prefetch={false} className={styles.card}>
     <div className={styles.covers}>
@@ -51,6 +54,6 @@ function PlaylistCard({ playlist }: { playlist: MoodPlaylist }) {
     </div>
     <span className={styles.badge}>{playlistKinds[kind]}</span>
     <strong>{playlist.title}</strong>
-    <small>{playlist.trackIds.length.toLocaleString("fa-IR")} آهنگ · {playlist.artistCount.toLocaleString("fa-IR")} هنرمند</small>
+    <small>{playlist.trackCount.toLocaleString("fa-IR")} {playlist.scope === "video" ? "ویدیو" : "آهنگ"} · {playlist.artistCount.toLocaleString("fa-IR")} هنرمند</small>
   </Link>;
 }
