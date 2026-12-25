@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { isYaldaSeason, nextYaldaTransition } from "@/lib/yalda";
+import { siteSeason, nextSeasonTransition } from "@/lib/site-season";
 
 export function YaldaAppearance({ mode }: { mode: string }) {
   const pathname = usePathname();
@@ -12,9 +12,10 @@ export function YaldaAppearance({ mode }: { mode: string }) {
       clearTimeout(timer);
       const now = Date.now();
       const excluded = /^\/(?:admin|kids|tv)(?:\/|$)/.test(pathname);
-      if (!excluded && isYaldaSeason(now, mode)) document.documentElement.dataset.season = "yalda";
+      const season = siteSeason(now, mode);
+      if (!excluded && season) document.documentElement.dataset.season = season;
       else delete document.documentElement.dataset.season;
-      const transition = nextYaldaTransition(now, mode);
+      const transition = nextSeasonTransition(now, mode);
       if (transition !== null) timer = setTimeout(sync, Math.min(transition - now, 2_147_483_647));
     };
     sync();

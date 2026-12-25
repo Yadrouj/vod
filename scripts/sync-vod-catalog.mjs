@@ -31,6 +31,10 @@ const MIN_SOURCE_COVERAGE = Math.max(
 );
 const FORCE = process.env.VOD_SYNC_FORCE === "1";
 const DRY_RUN = process.env.VOD_SYNC_DRY_RUN === "1";
+// On a scheduled stop the whole group receives SIGTERM. Allow the current
+// child to settle so finally can remove the run directory and sync lock.
+let interrupted = false;
+if (process.env.MAINTENANCE_DEADLINE) process.once("SIGTERM", () => { interrupted = true; });
 const SERIES_EXPAND_CHANGED_LIMIT = Math.max(
   0,
   Number(process.env.VOD_SERIES_EXPAND_CHANGED_LIMIT || 100),
@@ -47,9 +51,8 @@ async function main() {
 
   const runId = `${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}`;
   const runDir = path.join(WORK_DIR, runId);
-  await mkdir(runDir, { recursive: true });
-
   try {
+    await mkdir(runDir, { recursive: true });
     const previousStatus = await readJson(STATUS_FILE);
     const sourceFile = path.join(runDir, "source.json");
     const mergeReportFile = path.join(runDir, "merge-report.json");
@@ -95,6 +98,7 @@ async function main() {
       },
     );
     const seriesSource = await readJson(seriesSourceFile);
+    if (!Array.isArray(seriesSource?.items)) throw new Error("Series feed produced no valid snapshot.");
     let catalogWithFeedsFile = mergedFile;
     let seriesChanges = emptyChanges(movieChanges);
     if ((seriesSource?.items?.length ?? 0) > 0) {
@@ -229,23 +233,34 @@ async function main() {
       changes.updated > 0 ||
       expansion.changedItems > 0 ||
       metadataDue;
+    // Always describe the current check, including an unchanged catalog or
+    // a fallback to an old series snapshot after a network failure.
+    const review = {
+      ok: true,
+      error: null,
+      dryRun: DRY_RUN,
+      sourceUrl: source.sourceUrl,
+      sourceTitles: source.totalTitles,
+      sourceLinks: source.totalLinks,
+      seriesFeedTitles: seriesSource.totalTitles ?? 0,
+      seriesFeedLinks: seriesSource.totalLinks ?? 0,
+      seriesFeed: {
+        sourceUrl: seriesSource.sourceUrl ?? null,
+        checkedAt: seriesSource.feedCheckAt ?? seriesSource.scrapedAt ?? null,
+        sourceSnapshotAt: seriesSource.scrapedAt ?? null,
+        fallback: Boolean(seriesSource.feedFallback),
+        warning: seriesSource.feedWarning ?? null,
+      },
+      partial: Boolean(seriesSource?.feedWarning),
+      state: seriesSource.feedWarning ? "partial" : "completed",
+      moviesho, movieshoChanges, curated, curatedChanges, changes, expansion,
+    };
+    if (review.partial) process.exitCode = 1;
 
     if (!shouldPublish) {
       await writeStatus({
-        ...previousStatus,
-        ok: true,
+        ...review,
         checkedAt: new Date().toISOString(),
-        sourceUrl: source.sourceUrl,
-        sourceTitles: source.totalTitles,
-        sourceLinks: source.totalLinks,
-        seriesFeedTitles: seriesSource?.totalTitles ?? 0,
-        seriesFeedLinks: seriesSource?.totalLinks ?? 0,
-        moviesho,
-        movieshoChanges,
-        curated,
-        curatedChanges,
-        changes,
-        expansion,
         message: "Source checked; no catalog changes were found.",
       });
       console.log(
@@ -259,6 +274,8 @@ async function main() {
     const idsFile = path.join(runDir, "new-imdb-ids.json");
     const indexFile = path.join(runDir, "vod-index.json");
     const homeFile = path.join(runDir, "vod-home.json");
+    const oldIranianFile = path.join(runDir, "vod-old-iranian.json");
+    const identitiesFile = path.join(runDir, "vod-identities.json");
     const titleMapFile = path.join(runDir, "title-map.json");
     const titlesDir = path.join(runDir, "titles");
     const peopleFile = path.join(runDir, "vod-people.json");
@@ -294,22 +311,18 @@ async function main() {
       finalCatalogFile = apiFile;
     }
 
-    await Promise.all([
-      run("Build browse and landing indexes", "scripts/build-vod-index.mjs", [
-        finalCatalogFile,
-        indexFile,
-        homeFile,
-      ]),
-      run("Build per-title pages", "scripts/build-vod-title-files.mjs", [
-        finalCatalogFile,
-        titlesDir,
-        titleMapFile,
-      ]),
-      run("Build cast index", "scripts/build-vod-people-index.mjs", [
-        finalCatalogFile,
-        peopleFile,
-      ]),
+    // Preserve prior canonical IDs and let browse reuse the new title manifest.
+    // Stage all indexes, including the old Iranian collection, before publishing.
+    await copyFile(path.join(DATA_DIR, "vod-identities.json"), identitiesFile).catch(error => {
+      if (error.code !== "ENOENT") throw error;
+    });
+    await run("Build per-title pages", "scripts/build-vod-title-files.mjs", [
+      finalCatalogFile, titlesDir, titleMapFile, identitiesFile,
     ]);
+    await run("Build browse and landing indexes", "scripts/build-vod-index.mjs", [
+      finalCatalogFile, indexFile, homeFile, oldIranianFile,
+    ]);
+    await run("Build cast index", "scripts/build-vod-people-index.mjs", [finalCatalogFile, peopleFile]);
     await run("Build top cast rail", "scripts/build-vod-top-people.mjs", [
       peopleFile,
       topPeopleFile,
@@ -319,9 +332,10 @@ async function main() {
       await replaceDirectory(titlesDir, path.join(DATA_DIR, "titles"));
       for (const [sourcePath, targetName] of [
         [titleMapFile, "title-map.json"],
-        [path.join(path.dirname(titleMapFile), 'vod-identities.json'), 'vod-identities.json'],
+        [identitiesFile, "vod-identities.json"],
         [indexFile, "vod-index.json"],
         [homeFile, "vod-home.json"],
+        [oldIranianFile, "vod-old-iranian.json"],
         [peopleFile, "vod-people.json"],
         [topPeopleFile, "vod-top-people.json"],
         [finalCatalogFile, "vod-catalog.json"],
@@ -333,32 +347,12 @@ async function main() {
     const completedAt = new Date().toISOString();
     const finalSummary = await readCatalogHeader(finalCatalogFile);
     await writeStatus({
-      ok: true,
+      ...review,
       checkedAt: completedAt,
       publishedAt: DRY_RUN ? previousStatus?.publishedAt ?? null : completedAt,
       metadataEnrichedAt,
-      dryRun: DRY_RUN,
-      sourceUrl: source.sourceUrl,
-      sourceTitles: source.totalTitles,
-      sourceLinks: source.totalLinks,
-      seriesFeedTitles: seriesSource?.totalTitles ?? 0,
-      seriesFeedLinks: seriesSource?.totalLinks ?? 0,
-      seriesFeed: {
-        sourceUrl: seriesSource?.sourceUrl ?? null,
-        checkedAt: seriesSource?.feedCheckAt ?? seriesSource?.scrapedAt ?? null,
-        sourceSnapshotAt: seriesSource?.scrapedAt ?? null,
-        fallback: Boolean(seriesSource?.feedFallback),
-        warning: seriesSource?.feedWarning ?? null,
-      },
-      partial: Boolean(seriesSource?.feedWarning),
-      moviesho,
-      movieshoChanges,
-      curated,
-      curatedChanges,
       catalogTitles: finalSummary.totalTitles,
       catalogLinks: finalSummary.totalLinks,
-      changes,
-      expansion,
       message: DRY_RUN
         ? "Sync validated in dry-run mode; production data was not replaced."
         : "Catalog, title pages, search indexes and cast indexes were published atomically.",
@@ -369,6 +363,8 @@ async function main() {
   } catch (error) {
     await writeStatus({
       ok: false,
+      state: "failed",
+      message: null,
       checkedAt: new Date().toISOString(),
       error: error instanceof Error ? error.message : String(error),
     }).catch(() => undefined);
@@ -465,6 +461,7 @@ async function readCatalogHeader(file) {
 }
 
 async function run(label, script, args, extraEnv = {}) {
+  if (interrupted) throw new Error("Video refresh interrupted");
   console.log(`\n== ${label} ==`);
   await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [script, ...args], {
@@ -483,7 +480,8 @@ async function run(label, script, args, extraEnv = {}) {
     });
     child.once("exit", (code, signal) => {
       clearTimeout(timeout);
-      if (code === 0) resolve();
+      if (interrupted) reject(new Error("Video refresh interrupted"));
+      else if (code === 0) resolve();
       else reject(new Error(`${label} failed (${signal || `exit ${code}`}).`));
     });
   });
@@ -501,6 +499,7 @@ async function replaceDirectory(source, target) {
   await mkdir(target, { recursive: true });
   // Keep live title pages available even if the maintenance deadline interrupts publication.
   for (const entry of await readdir(source, { withFileTypes: true })) {
+    if (interrupted) throw new Error("Video refresh interrupted");
     if (entry.isFile() && entry.name.endsWith(".json")) await replaceFile(path.join(source, entry.name), path.join(target, entry.name));
   }
 }
@@ -534,11 +533,12 @@ async function readJson(file) {
 async function writeStatus(value) {
   const previous = await readJson(STATUS_FILE);
   const payload = { ...(previous ?? {}), ...value };
-  const temporary = `${STATUS_FILE}.tmp-${process.pid}`;
-  await mkdir(path.dirname(STATUS_FILE), { recursive: true });
+  // A dry run must not advance live coverage or metadata checkpoints.
+  const target = DRY_RUN ? path.join(WORK_DIR, "dry-run-status.json") : STATUS_FILE;
+  const temporary = `${target}.tmp-${process.pid}`;
+  await mkdir(path.dirname(target), { recursive: true });
   await writeFile(temporary, JSON.stringify(payload, null, 2));
-  await replaceFile(temporary, STATUS_FILE);
-  await unlink(temporary).catch(() => undefined);
+  await rename(temporary, target);
 }
 
 main().catch((error) => {

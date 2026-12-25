@@ -11,7 +11,7 @@ import { LanguageToggle } from "@/components/language-toggle";
 import { StructuredData } from "@/components/structured-data";
 import { TitleTabs, type TitleTabsItem } from "@/components/title-tabs";
 import { WatchTogetherLauncher } from "@/components/watch-together-launcher";
-import { isDonyayeSerial, regionalPlaybackHint } from "@/lib/playback-help";
+import { isRegionalPlaybackSource, regionalPlaybackHint } from "@/lib/playback-help";
 import { findVodItem, normalizeVodType } from "@/lib/catalog";
 import { buildSeasonSummaries, movieDownloadSources } from "@/lib/downloads";
 import { formatNumber, getDictionary, typeLabel } from "@/lib/i18n";
@@ -53,6 +53,7 @@ export default async function DetailPage({ params }: Props) {
 
   const isSeries = normalizeVodType(item.type) === "series";
   const downloads = titleDownloadLinks(item.links);
+  const regionalSource = downloads.find(isRegionalPlaybackSource);
   const playable = playableLinks(downloads, { isSeries, title: item.title, includeAlternateFiles: true });
   const best = isSeries ? null : bestDownloadLink(downloads);
   const seasons = buildSeasonSummaries(downloads);
@@ -128,7 +129,7 @@ export default async function DetailPage({ params }: Props) {
                 {!canPlay && isOldIranianArchive && <a href={youtubeSearchUrl} target="_blank" rel="noreferrer" className={styles.secondary}><Play size={18} aria-hidden="true" />{fa ? "جست‌وجوی نسخه در YouTube" : "Search YouTube"}</a>}
               </div>
               {!canPlay && <p className={styles.availability}>{isOldIranianArchive && fa ? "این عنوان در فهرست آرشیوی ثبت شده، اما لینک پخشِ تأییدشده ندارد. لینک منبع و جست‌وجوی YouTube پایین در دسترس‌اند؛ هنگام پیدا شدن نسخهٔ عمومیِ قابل‌پخش، همان‌جا به پلیر اضافه می‌شود." : fa ? "نسخه قابل پخش آنلاین هنوز در آرشیو نیست؛ لینک‌های موجود را در بخش دانلود بررسی کنید." : "No browser-playable release is available yet. Check the available download links below."}</p>}
-              {downloads.some(isDonyayeSerial) && <details className="source-region-notice"><summary>{fa ? "راهنمای VPN و محدودیت منبع" : "VPN & source availability"}</summary><p>{regionalPlaybackHint(fa)}</p></details>}
+              {regionalSource && <details className="source-region-notice"><summary>{fa ? "راهنمای VPN و محدودیت منبع" : "VPN & source availability"}</summary><p>{regionalPlaybackHint(fa, regionalSource)}</p></details>}
               <div className={styles.externalLinks}>
                 <ContentShare kind="video" id={item.imdbCode} title={title}/>
                 <a href={subzoneSearchUrl(item.title, item.year)} target="_blank" rel="noreferrer">{t.title.subzoneSubtitles}<ArrowUpLeft size={14} aria-hidden="true" /></a>

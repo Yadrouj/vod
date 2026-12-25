@@ -58,3 +58,47 @@
   .dots button { width: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { .slide, .dots span { transition: none; } }
+
+/* A shorter stage keeps discovery and playback in the same viewport. */
+.hero[data-cinema-hero] { min-height: clamp(470px, 64svh, 710px); background: #090d11; }
+.hero[data-cinema-hero]::after {
+  background: linear-gradient(0deg, #080c10e6, transparent 38%),
+    linear-gradient(90deg, #080c10 0%, #080c10c4 26%, transparent 72%);
+}
+.hero[data-cinema-hero][dir="rtl"]::after { transform: scaleX(-1); }
+.hero .content { justify-content: center; gap: 22px; padding: 46px 5% 32px; }
+.hero .copy { width: min(540px,50%); }
+.hero .copy h2 { font-weight: 850; font-size: clamp(40px,4.3vw,68px); margin: 18px 0; }
+.hero .meta { gap: 12px; color: #e1e6eb; }
+.hero .eyebrow { color: var(--feature-accent,#efcf90); }
+.hero .overview { color: #e1e6eb; margin: 16px 0 22px; }
+.hero .actions { margin-top: 22px; }
+.hero .actions .play { background: var(--feature-accent,#f9f5ed); color: #0e1717; border: none; }
+.hero .actions .play:hover { background: #fff; }
+.position { display: flex; gap: 6px; margin-inline-end: 12px; color: #fff; font-size: 15px; font-variant-numeric: tabular-nums; }
+.position span { color: #bbc1c9; }
+.hero .dots button { width: 30px; }
+.hero .dots span { height: 3px; width: 24px; }
+.hero .dots [aria-current] span { width: 24px; background: var(--feature-accent,#efcf90); }
+.hero .navigation > button { background: #0a101675; }
+.hero .navigation > button:hover { background: #ffffff25; }
+@media (min-width:761px) {
+  .hero .art { width: 100%; }
+  .hero .bottom { position: absolute; inset-inline-end: 4%; bottom: 32px; }
+  .hero .slide img { object-position: 45% 32%; }
+  .hero .actions a { border-radius: 14px !important; }
+}
+@media (max-width:760px) {
+  .hero[data-cinema-hero] { min-height: clamp(465px,64svh,555px); }
+  .hero[data-cinema-hero]::after { background: linear-gradient(0deg,#080c10 0%,#080c10dc 29%,#080c1026 74%,#080c1033); }
+  .hero .slide img { object-position: center 24%; }
+  .hero .content { justify-content: end; padding: 130px 16px 12px; gap: 12px; }
+  .hero .copy { width: 100%; }
+  .hero .copy h2 { font-size: clamp(26px,8vw,42px); margin: 12px 0; }
+  .hero .overview { margin: 12px 0; color: #d8e0e6; }
+  .hero .actions { margin-top: 14px; }
+  .hero .meta { gap: 9px; }
+  .position { display: none; }
+  .hero .dots button { width: 24px; }
+  .hero .dots span,.hero .dots [aria-current] span { width: 19px; }
+}

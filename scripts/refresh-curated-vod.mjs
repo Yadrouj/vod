@@ -3,6 +3,10 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 try {
+  await refreshStep("Refresh Wizarding Center episodes", "scripts/refresh-wizardingcenter.mjs");
+} catch (error) { console.warn("Wizarding Center links retained:", error.message); }
+
+try {
   await refreshStep("Refresh verified Breaking Bad episode mirrors", "scripts/refresh-breaking-bad-mirrors.mjs");
 } catch (error) { console.warn(`Episode mirrors retained: ${error.message}`); }
 

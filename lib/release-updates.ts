@@ -1,6 +1,9 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type { VodCard } from "./types";
+import { latestVideoArrivals } from "./current-video-release";
+import { contentRestriction } from "./content-restrictions.mjs";
+import { sourceLinkExpiry } from "./alternative-source-links.mjs";
 
 export type ReleaseAvailability = "available" | "coming-soon";
 export type ReleaseKind = "film" | "series" | "episode";
@@ -53,15 +56,40 @@ const fallback: ReleaseUpdatesPayload = {
 const file = path.join(process.cwd(), "public", "data", "vod-updates.json");
 let cached: { modifiedAt: number; value: ReleaseUpdatesPayload } | null = null;
 
+export function includeVideoArrivals(snapshot: ReleaseUpdatesPayload): ReleaseUpdatesPayload {
+  const { observedAt, items } = latestVideoArrivals();
+  const known = new Set(snapshot.items.filter(row => row.status === "available" && row.changeType === "new-title").map(row => row.imdbCode));
+  const arrivals: ReleaseUpdate[] = [];
+  for (const item of items) {
+    if (known.has(item.imdbCode) || contentRestriction(item)) continue;
+    const links = item.links.filter(link => sourceLinkExpiry(link) > Date.now() + 60000);
+    if (!links.length) continue;
+    const title = item.persianTitle || item.title;
+    arrivals.push({
+      id: `bundle-${item.imdbCode}`, eventAt: observedAt, status: "available",
+      kind: /series/i.test(item.type) ? "series" : "film", title, baseTitle: item.title, imdbCode: item.imdbCode,
+      year: item.year, releaseDate: item.releaseDate ?? null, season: null, episode: null,
+      href: `/${item.imdbCode}`, imdbUrl: item.imdbUrl, imageUrl: item.posterUrl ?? item.backdropUrl ?? null,
+      sourceNames: [...new Set(links.flatMap(link => link.sourceProvider ? [link.sourceProvider] : []))],
+      qualities: item.qualities, linksCount: links.length, reason: "catalog-fresh", changeType: "new-title",
+    });
+  }
+  return {
+    ...snapshot,
+    generatedAt: Date.parse(snapshot.generatedAt) > Date.parse(observedAt) ? snapshot.generatedAt : observedAt,
+    items: [...arrivals, ...snapshot.items],
+  };
+}
+
 export async function loadReleaseUpdates(): Promise<ReleaseUpdatesPayload> {
   try {
     const info = await stat(file);
     if (cached?.modifiedAt === info.mtimeMs) return cached.value;
-    const value = JSON.parse(await readFile(file, "utf8")) as ReleaseUpdatesPayload;
+    const value = includeVideoArrivals(JSON.parse(await readFile(file, "utf8")) as ReleaseUpdatesPayload);
     cached = { modifiedAt: info.mtimeMs, value };
     return value;
   } catch {
-    return fallback;
+    return cached?.value ?? includeVideoArrivals(fallback);
   }
 }
 

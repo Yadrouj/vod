@@ -8,6 +8,14 @@ export function isDonyayeSerial(link?: Partial<VodLink>) {
   return isDonyayeSource(link);
 }
 
+export function isWizardingCenter(link?: Partial<VodLink>) {
+  return link?.sourceProvider === "wizardingcenter" || /^https:\/\/downloads\.wizardingcenter\.com\//i.test(link?.url ?? "");
+}
+
+export function isRegionalPlaybackSource(link?: Partial<VodLink>) {
+  return isWizardingCenter(link) || isDonyayeSerial(link);
+}
+
 export function hasFreshPlaybackProof(link: Partial<VodLink>, now = Date.now()) {
   const checked = Date.parse(link.verifiedAt || '');
   return Number.isFinite(checked) && checked <= now && now - checked <= 7 * 86400000;
@@ -56,7 +64,13 @@ export function preferredPlaybackIndex(sources: VodLink[], requested?: string, r
   return refreshed >= 0 ? refreshed : previous;
 }
 
-export function regionalPlaybackHint(fa: boolean) {
+export function regionalPlaybackHint(fa: boolean, link?: Partial<VodLink>) {
+  if (isWizardingCenter(link)) {
+    const region = fa ? "پخش از مرکز دنیای جادوگری فقط با IP ایران ممکن است." : "Wizarding Center requires an Iranian IP address.";
+    if (!link?.url || !videoCodecHint({ ...link, url: link.url }).hevc) return region;
+    return region + (fa ? " این نسخه به پشتیبانی HEVC نیاز دارد. اگر تصویر ندارید، فایل را با پخش‌کنندهٔ سازگار باز کنید."
+      : " This file needs HEVC support. If video is missing, open the file in a compatible player.");
+  }
   return fa
     ? "منبع: دنیای سریال — اگر داخل ایران هستید، VPN خود را خاموش کنید و دوباره تلاش کنید. این منبع ممکن است فقط با IP ایران در دسترس باشد. اگر خارج از ایران هستید، منبع دیگری را انتخاب کنید. این پیام به‌تنهایی تشخیص روشن بودن VPN نیست."
     : "Donyaye Serial source: if you are in Iran, turn off your VPN and retry. This source may require an Iranian IP. If you are abroad, choose another source. This message does not detect whether a VPN is enabled.";
@@ -88,11 +102,14 @@ export function nextPlaybackRecovery(active:VodLink,sources:VodLink[],failed:Rea
       || (code===3?Math.abs(qualityScore(a.link.quality)-qualityScore(active.quality))-Math.abs(qualityScore(b.link.quality)-qualityScore(active.quality)):0))[0];
 }
 
-export function playbackFailureText(code: number, fa: boolean) {
+export function playbackFailureText(code: number, fa: boolean, link?: Partial<VodLink>) {
+  if (code === 3 && link?.url && videoCodecHint({ ...link, url: link.url }).hevc) return fa
+    ? "این دستگاه نتوانست تصویر HEVC را پخش کند. فایل را در پخش‌کنندهٔ سازگار باز کنید یا در صورت وجود، نسخهٔ H.264 همین قسمت را انتخاب کنید."
+    : "This device could not decode HEVC video. Open the file in a compatible player or choose H.264 for this episode if available.";
   if (code === 3) return fa
     ? "تصویر این نسخه روی این دستگاه رمزگشایی نشد. نسخهٔ H.264 / AVC همین قسمت را انتخاب کن؛ ۱۰۸۰ در صورت موجود بودن، وگرنه ۷۲۰. لینک فایل اصلی برای دانلود باقی است."
     : "Video decoding failed on this device. Choose an H.264 / AVC version of the same episode: 1080p if available, otherwise 720p. The original file remains available for download.";
-  if (code === 3 || code === 4) return fa
+  if (code === 4) return fa
     ? "مرورگر نتوانست این نسخه را باز کند. ممکن است کُدک فایل پشتیبانی نشود یا منبع در دسترس نباشد؛ کیفیت یا منبع دیگری را امتحان کنید."
     : "This version could not be opened. Its codec may be unsupported or its source unavailable. Try another quality or source.";
   return fa ? "ارتباط با منبع فایل قطع شد. دوباره تلاش کنید یا منبع دیگری را انتخاب کنید." : "The connection to the media source failed. Retry or choose another source.";

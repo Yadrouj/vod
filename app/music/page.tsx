@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { BrandLogo } from "@/components/brand-logo";
 import { AppsLink } from "@/components/apps-link";
 import { LandingSeoContent } from "@/components/landing-seo-content";
@@ -25,7 +26,7 @@ import { loadMoodPlaylists } from "@/lib/mood-playlists";
 import { MusicCategoryNav } from "@/components/music-category-nav";
 import { ListeningRoom } from "@/components/listening-room";
 import { EditionFeature } from "@/components/edition-feature";
-import { selectLibraryArrivals } from "@/lib/music-library-merge";
+import { compareLibraryArrivals, selectLibraryArrivals } from "@/lib/music-library-merge";
 import { mirroredImageUrl } from "@/lib/image-url";
 import {requestedMusic,selectedPublisherTracks,publisherMusicCollections} from '@/lib/musicdel-selections';
 import {FeaturedListening} from '@/components/featured-listening';
@@ -64,6 +65,24 @@ export default async function MusicPage({ searchParams }: Props) {
     </main>;
   }
   const [locale, index] = await Promise.all([getLocale(), loadMusicLandingIndex()]);
+  return <MusicLanding locale={locale} index={index} />;
+}
+
+type LandingIndex = Awaited<ReturnType<typeof loadMusicLandingIndex>>;
+type Shelves = ReturnType<typeof buildMusicShelves>;
+const shelfCache = new WeakMap<LandingIndex, { expires: number; value: Shelves }>();
+
+// Public selections are shared only within one catalog snapshot. The time
+// bound also lets daily picks and recent uploads rotate without a file write.
+function musicShelves(index: LandingIndex) {
+  const cached = shelfCache.get(index);
+  if (cached && cached.expires > Date.now()) return cached.value;
+  const value = buildMusicShelves(index);
+  shelfCache.set(index, { expires: Date.now() + 60_000, value });
+  return value;
+}
+
+function buildMusicShelves(index: LandingIndex) {
   const shelfTracks = index.tracks;
   const compactArchiveStats = "archiveStats" in index && isMusicArchiveStats(index.archiveStats) ? index.archiveStats : null;
   const archiveStats: MusicArchiveStats | undefined = compactArchiveStats ?? {
@@ -112,6 +131,11 @@ export default async function MusicPage({ searchParams }: Props) {
     { href: `/music?category=${encodeURIComponent("موسیقی خارجی")}`, label: "گلچین خارجی", description: "راک، متال، جاز، پاپ و کشف‌های تازه", coverUrl: foreign[0]?.coverUrl ?? null },
   ];
 
+  return { archiveStats, featuredArtists, heroTracks, recentTracks, featuredTracks, publisherTracks, libraryArrivals, discovery, recentVideos };
+}
+
+function MusicLanding({ index, locale }: { index: LandingIndex; locale: Awaited<ReturnType<typeof getLocale>> }) {
+  const { archiveStats, featuredArtists, heroTracks, recentTracks, featuredTracks, publisherTracks, libraryArrivals, discovery, recentVideos } = musicShelves(index);
   return (
     <main className={`shell music-page music-spotify-page ${styles.page}`} dir="rtl">
       <StructuredData data={landingJsonLd(MUSIC_LANDING_SEO, "/music")} />
@@ -136,7 +160,9 @@ export default async function MusicPage({ searchParams }: Props) {
             <nav className="music-discovery-grid" aria-label="میان‌برهای موسیقی">
               {discovery.map((item, itemIndex) => (
                 <Link href={item.href} className={`music-discovery-card music-discovery-card-${itemIndex + 1}`} key={item.href}>
-                  <span className="music-discovery-art" style={item.coverUrl ? { backgroundImage: `url("${mirroredImageUrl(item.coverUrl)}")` } : undefined} aria-hidden="true" />
+                  <span className="music-discovery-art" aria-hidden="true">
+                    {item.coverUrl && <Image src={mirroredImageUrl(item.coverUrl)} alt="" fill unoptimized loading="lazy" style={{ objectFit: "cover" }} />}
+                  </span>
                   <i>0{itemIndex + 1}</i>
                   <strong>{item.label}</strong>
                   <small>{item.description}</small>
@@ -195,7 +221,7 @@ async function FilteredMusic({params}: {params: MusicParams}) {
       .filter((track) => !year || trackPublishedYear(track) === year)
       .filter((track) => fresh !== "week" || isMusicReleasedThisWeek(track))
       .filter((track) => !libraryOnly || track.sources.some(source => source.provider === "melodify" || source.provider === "sarvnema-hosted"));
-  if (libraryOnly) allMatches.sort((a, b) => (b.addedAt ?? "").localeCompare(a.addedAt ?? "") || a.id.localeCompare(b.id, "en", { numeric: true }));
+  if (libraryOnly) allMatches.sort(compareLibraryArrivals);
   const pageCount = Math.max(1, Math.ceil(allMatches.length / 80));
   const requestedPage = Number(asText(params.page));
   const page = Number.isFinite(requestedPage) ? Math.min(pageCount, Math.max(1, Math.floor(requestedPage) || 1)) : 1;

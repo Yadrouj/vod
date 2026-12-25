@@ -19,6 +19,7 @@ type Props = {
   onVisibility?: (visible: boolean) => void; panelOpen?: boolean; extras?: ReactNode;
   mediaKey?: string;
   tvMode?: boolean;
+  pageShortcuts?: boolean;
 };
 const rates = [.25, .5, .75, 1, 1.25, 1.5, 1.75, 2];
 export function mediaTime(value: number) {
@@ -93,7 +94,19 @@ export function MediaPlayerControls(props: Props) {
     media.volume = Math.max(0, Math.min(1, value)); media.muted = value <= 0;
     setVolume(media.volume); setMuted(media.muted);
   }
-  function mute() { const media = mediaRef.current; if (media) { media.muted = !media.muted; setMuted(media.muted); } }
+  function adjustSound(delta: number) {
+    const media = mediaRef.current;
+    if (!media) return;
+    setSound(Math.round((media.volume + delta) * 100) / 100);
+    announce(label("Volume", "صدا") + " " + Math.round(media.volume * 100) + "%");
+  }
+  function mute() {
+    const media = mediaRef.current;
+    if (!media) return;
+    media.muted = !media.muted;
+    setMuted(media.muted);
+    announce(media.muted ? label("Muted", "بی‌صدا") : label("Sound on", "صدا وصل شد"));
+  }
   function clearLock() { setLocked(false); reveal(); }
   function toggleLock() {
     if (touchLock) { clearLock(); return; }
@@ -152,25 +165,50 @@ export function MediaPlayerControls(props: Props) {
       reveal();
       requestAnimationFrame(() => (frame.querySelector<HTMLElement>('[data-player-recovery] button:not(:disabled)') ?? frame.querySelector<HTMLElement>('[data-player-controls] button:not(:disabled)'))?.focus({ preventScroll: true }));
     };
-    const key = (event: KeyboardEvent) => {
+    const key = (event: Event) => {
+      if (!(event instanceof KeyboardEvent)) return;
+      const target = event.target;
+      if (!(target instanceof Element) || event.defaultPrevented || event.isComposing ||
+          event.ctrlKey || event.metaKey || event.altKey || panelOpen) return;
+      if (target.closest("input, select, textarea, a, dialog, summary, [data-camera-user], [contenteditable]:not([contenteditable=false]), [role=textbox], [role=dialog], [role=button]")) return;
+      if (!frame.contains(target)) {
+        if (target !== document.body && target !== document.documentElement) return;
+        if (document.querySelector('dialog[open]:not([data-music-player-host]), [data-music-player-host][data-immersive], [aria-modal="true"]')) return;
+        const bounds = frame.getBoundingClientRect();
+        if (!bounds.width || !bounds.height || bounds.bottom <= 0 || bounds.top >= innerHeight) return;
+      }
       if (event.key === "Escape") { setLocked(false); onSettings(false); setTheater(false); return; }
-      if (touchLock) return;
-      if ((event.target as HTMLElement).closest("button, input, select, textarea, a, dialog, [data-camera-user], [contenteditable=true]") || event.ctrlKey || event.metaKey || event.altKey || panelOpen) return;
-      const k = event.key.toLowerCase();
+      if (touchLock || settingsOpen) return;
+      // Keep the physical shortcuts available with Persian keyboard layouts.
+      const k = event.key === "؟" ? "?"
+        : event.shiftKey && event.code === "Period" ? ">"
+        : event.shiftKey && event.code === "Comma" ? "<"
+        : /[\u0600-\u06ff]/.test(event.key) && /^(Key[A-Z]|Digit\d)$/.test(event.code)
+          ? event.code.slice(-1).toLowerCase() : event.key.toLowerCase();
+      if (target.closest("button") && (!props.pageShortcuts || k === " " || !target.closest("[data-player-controls], [data-player-center]"))) return;
       if (tvMode && ((k === "mediaplay" && !mediaRef.current?.paused) || (k === "mediapause" && mediaRef.current?.paused))) { event.preventDefault(); return; }
       if (tvMode && ["enter", "mediaplaypause", "mediaplay", "mediapause"].includes(k)) { event.preventDefault(); play(); return; }
       if (tvMode && ["mediafastforward", "mediarewind"].includes(k)) { event.preventDefault(); skip(k === "mediarewind" ? -10 : 10); return; }
       if (tvMode && k.startsWith("arrow")) { event.preventDefault(); remoteControls(); return; }
-      if (![" ", "k", "j", "l", "arrowleft", "arrowright", "arrowup", "arrowdown", "f", "m", "c", "i", "t", "home", "end", ".", ",", ">", "<", "?", "n"].includes(k) && !/^\d$/.test(k)) return;
+      if (![" ", "k", "j", "l", "arrowleft", "arrowright", "arrowup", "arrowdown", "f", "m", "c", "i", "t", "home", "end", ".", ",", ">", "<", "?"].includes(k)
+          && !/^\d$/.test(k) && !(k === "n" && event.shiftKey && onNext)) return;
+      if (event.repeat && [" ", "k", "m", "f", "t", "i", "c", "?", "n"].includes(k)) { event.preventDefault(); return; }
       event.preventDefault(); reveal();
       if (k === " " || k === "k") play();
       if (k === "j" || k === "arrowleft") skip(k === "j" ? -10 : -5);
       if (k === "l" || k === "arrowright") skip(k === "l" ? 10 : 5);
-      if (/^\d$/.test(k)) seek(safeDuration * Number(k) / 10);
-      if (k === "home" || k === "end") seek(k === "home" ? 0 : Math.max(0, safeDuration - .1));
+      if (canSeek && safeDuration && (/^\d$/.test(k) || k === "home" || k === "end")) {
+        const position = k === "home" ? 0 : k === "end" ? Math.max(0, safeDuration - .1) : safeDuration * Number(k) / 10;
+        seek(position);
+        announce(mediaTime(position));
+      }
       if ((k === "." || k === ",") && paused) seek(time + (k === "." ? 1 : -1) / 30);
-      if (k === ">" || k === "<") { if (canRate) onRate(Math.max(.25, Math.min(2, rate + (k === ">" ? .25 : -.25)))); }
-      if (k === "arrowup" || k === "arrowdown") setSound(volume + (k === "arrowup" ? .05 : -.05));
+      if (canRate && (k === ">" || k === "<")) {
+        const newRate = Math.max(.25, Math.min(2, rate + (k === ">" ? .25 : -.25)));
+        onRate(newRate);
+        announce(newRate + "×");
+      }
+      if (k === "arrowup" || k === "arrowdown") adjustSound(k === "arrowup" ? .05 : -.05);
       if (k === "m") mute();
       if (k === "f") onFullscreen();
       if (k === "c" && onSubtitles) mediaRef.current?.dispatchEvent(new Event("sarvnema:toggle-captions"));
@@ -179,8 +217,9 @@ export function MediaPlayerControls(props: Props) {
       if (k === "n" && event.shiftKey && canPlay) onNext?.();
       if (k === "?") { setMenu("keys"); onSettings(true); }
     };
-    frame.addEventListener("pointermove", move); frame.addEventListener("keydown", key); frame.addEventListener("sarvnema:tv-controls", remoteControls);
-    return () => { frame.removeEventListener("pointermove", move); frame.removeEventListener("keydown", key); frame.removeEventListener("sarvnema:tv-controls", remoteControls); };
+    const shortcutTarget = props.pageShortcuts ? document : frame;
+    frame.addEventListener("pointermove", move); shortcutTarget.addEventListener("keydown", key); frame.addEventListener("sarvnema:tv-controls", remoteControls);
+    return () => { frame.removeEventListener("pointermove", move); shortcutTarget.removeEventListener("keydown", key); frame.removeEventListener("sarvnema:tv-controls", remoteControls); };
   });
   useEffect(() => { reveal(); }, [paused, settingsOpen, panelOpen, source, reveal]);
   useEffect(() => {
@@ -252,8 +291,12 @@ export function MediaPlayerControls(props: Props) {
       }} onPointerCancel={() => { pointer.current = null; finishHold(); }} onLostPointerCapture={() => {gesture.current=null;pointer.current=null;finishHold();}} >
       {!audio && !tvMode && !paused && <><i className={styles.gestureEdge} data-gesture="light"/><i className={styles.gestureEdge} data-gesture="volume"/></>}
     </div>
-    {feedback && <div className={styles.feedback} role="status">{feedback}</div>}
+    {feedback && <div className={styles.feedback} data-player-feedback role="status">{feedback}</div>}
     {(shown || paused) && <button className={`${styles.center} ${!paused ? styles.touchOnly : ""}`} data-player-center data-player-ui="true" type="button" onClick={play} disabled={!canPlay} aria-label={paused ? label("Play", "پخش") : label("Pause", "توقف")}>{paused ? <Play fill="currentColor" /> : <Pause fill="currentColor" />}</button>}
+    {props.pageShortcuts && shown && canSeek && safeDuration > 0 && <>
+      <button type="button" className={styles.skip} data-player-ui="true" data-skip="-10" onClick={() => skip(-10)} aria-label={label("Back 10 seconds", "۱۰ ثانیه عقب")}><RotateCcw /><span>10</span></button>
+      <button type="button" className={styles.skip} data-player-ui="true" data-skip="10" onClick={() => skip(10)} aria-label={label("Forward 10 seconds", "۱۰ ثانیه جلو")}><RotateCw /><span>10</span></button>
+    </>}
     <div className={`${styles.controls} ${shown ? styles.visible : ""}`} data-player-controls data-player-ui="true" dir="ltr" inert={!shown} onPointerEnter={() => { holding.current = true; reveal(); }} onPointerLeave={() => { holding.current = false; reveal(); }} onFocusCapture={reveal}>
       <div className={styles.timeline} onPointerMove={event => { if (!safeDuration || event.pointerType !== "mouse") return; const rect = event.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))); }} onPointerLeave={() => setHover(null)}>
         <div className={styles.track}><i style={{ width: `${Math.min(100, props.buffered ?? buffered)}%` }} /><b style={{ width: `${progress}%` }} /><em style={{ left: `${progress}%` }} /></div>
@@ -264,7 +307,7 @@ export function MediaPlayerControls(props: Props) {
           onKeyDown={event => {
             if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) { event.preventDefault(); seek(event.key === "Home" ? 0 : event.key === "End" ? safeDuration : time + (event.key === "ArrowLeft" ? -5 : 5)); }
             if (event.key === " " || event.key === "k") { event.preventDefault(); play(); }
-            if (!tvMode && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); setSound(volume + (event.key === "ArrowUp" ? .05 : -.05)); }
+            if (!tvMode && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); adjustSound(event.key === "ArrowUp" ? .05 : -.05); }
           }} onKeyUp={commit} />
       </div>
       <div className={styles.row}>

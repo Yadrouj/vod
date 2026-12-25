@@ -1,7 +1,7 @@
 "use client";
 
-import { Captions, Download, Heart, ListMusic, Pause, Play, Repeat2, RotateCw, Settings, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
+import { Captions, Download, Heart, Keyboard, ListMusic, Pause, Play, Repeat2, RotateCw, Settings, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 import type { MusicSource, MusicTrack } from "@/lib/music-types";
 import { ResponsiveDialog, useMobilePlayer } from "@/components/responsive-dialog";
 import { MusicLyrics } from "@/components/music-lyrics";
@@ -23,10 +23,24 @@ import {crossfade, flatDeck, loopTarget, mixTracks, mixWindow, neutralMixer, val
 import { analyzeBeatSample, DjAudio } from '@/lib/music-dj-audio';
 import {AutoMix} from './music-automix';
 import {YaldaOrnament} from './yalda-ornament';
+import { adjacentMusicRate, MUSIC_RATES, musicKeyboardTarget, musicShortcut, musicShortcutPosition } from "@/lib/music-shortcuts";
+import keyStyles from "./music-shortcuts.module.css";
 
 const PLAYBACK_KEY = "sarvnema-music-playback";
 const LIKES_KEY = "sarvnema-music-likes";
 const EMPTY_QUEUE:MusicTrack[]=[];
+const shortcutHelp = [
+  ["Space / K", "پخش یا مکث"],
+  ["← / →", "۵ ثانیه عقب یا جلو"],
+  ["J / L", "۱۰ ثانیه عقب یا جلو"],
+  ["0 – 9", "رفتن به ۰ تا ۹۰ درصد آهنگ"],
+  ["↑ / ↓", "کم و زیاد کردن صدا"],
+  ["M", "قطع یا وصل صدا"],
+  ["Shift + N", "آهنگ بعدی"],
+  ["Shift + P", "آهنگ قبلی"],
+  ["< / >", "کاهش یا افزایش سرعت"],
+  ["?", "نمایش این راهنما"],
+];
 
 type RepeatMode = "off" | "all" | "one";
 export type MusicPlaybackSettings = { trackId: string; sourceUrl?: string; position?:number; resumePlaying?:boolean; volume: number; muted: boolean; rate: number; shuffle: boolean; repeat: RepeatMode; mix?: Mix };
@@ -96,6 +110,9 @@ export function MusicPlayerEngine({
   const mobile = useMobilePlayer();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [keyFeedback, setKeyFeedback] = useState("");
+  const feedbackTimer = useRef<number | undefined>(undefined);
   const liked = useSyncExternalStore(subscribeLikes, () => readLiked(activeTrack.id), () => false);
   const [sourceIssue, setSourceIssue] = useState("");
   const [useDirectSource, setUseDirectSource] = useState(false);
@@ -399,6 +416,73 @@ export function MusicPlayerEngine({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTrack.id, mediaKey, preview, hasVideo, library, shuffle, repeat, playing]);
 
+  const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
+    const player = media.current;
+    const target = event.target;
+    if (!player || !source || preview || !(target instanceof Element)) return;
+    const action = musicShortcut(event);
+    if (!action || !musicKeyboardTarget(player, target, event.key)) return;
+    const announce = (message: string) => {
+      window.clearTimeout(feedbackTimer.current);
+      setKeyFeedback(message);
+      feedbackTimer.current = window.setTimeout(() => setKeyFeedback(""), 1100);
+    };
+    event.preventDefault();
+    switch (action.type) {
+      case "play":
+        announce(player.paused ? "پخش" : "مکث");
+        void togglePlayback();
+        break;
+      case "mute":
+        setMuted(!muted);
+        announce(muted ? "صدا وصل شد" : "بی‌صدا");
+        break;
+      case "volume": {
+        const percent = Math.min(100, Math.max(0, Math.round(volume * 100) + action.value));
+        setVolume(percent / 100);
+        setMuted(false);
+        announce(`صدا ${percent.toLocaleString("fa-IR")}٪`);
+        break;
+      }
+      case "seek":
+      case "percent": {
+        const position = musicShortcutPosition(action.type, action.value, player.currentTime, player.duration);
+        if (position === null) return;
+        seek(position);
+        announce(formatTime(position));
+        break;
+      }
+      case "rate": {
+        const speed = adjacentMusicRate(rate, action.value);
+        changeSpeed(speed);
+        announce(`${speed}×`);
+        break;
+      }
+      case "next":
+        if (!nextTrack && !(shuffle && library.length > 1)) return announce("پایان صف پخش");
+        next();
+        announce("آهنگ بعدی");
+        break;
+      case "previous":
+        if (!activeIndex && repeat !== "all") return announce("ابتدای صف پخش");
+        chooseTrack(activeIndex > 0 ? activeIndex - 1 : library.length - 1);
+        announce("آهنگ قبلی");
+        break;
+      case "help":
+        setKeysOpen(true);
+        break;
+    }
+  });
+  useEffect(() => {
+    if (preview) return;
+    const keydown = (event: KeyboardEvent) => handleShortcut(event);
+    document.addEventListener("keydown", keydown);
+    return () => {
+      document.removeEventListener("keydown", keydown);
+      window.clearTimeout(feedbackTimer.current);
+    };
+  }, [preview]);
+
   if (!source) return <div className="music-player music-player-unavailable">No playable source is available for this release yet.</div>;
 
   function syncProgress() {
@@ -584,6 +668,7 @@ export function MusicPlayerEngine({
 
   return (
     <section className={`music-player music-player-pro ${hasVideo ? "music-player-video" : "music-player-audio"} ${albumMode&&!compact ? albumStyles.album : ''}`} dir="auto" data-playing={playing}>
+      {!preview && <span role="status" aria-atomic="true" dir="auto" className={keyStyles.feedback}>{keyFeedback}</span>}
       {hasVideo ? (
         <div className="music-player-video-stage">
           {preview ? <div className="music-player-video-frame" style={{ background: `#020203 url(${JSON.stringify(activeTrack.coverUrl ?? "")}) center / contain no-repeat` }} /> : <video data-analytics-media="video" data-analytics-id={`music:${activeTrack.id}`} data-analytics-provider={source?.provider || "unknown"} key={mediaKey} ref={media as RefObject<HTMLVideoElement>} className="music-player-video-frame" poster={mirroredImageUrl(activeTrack.coverUrl ?? undefined)} preload="metadata" playsInline src={playbackUrl} onTimeUpdate={syncProgress} onProgress={syncProgress} onLoadedMetadata={handleLoadedMetadata} onCanPlay={() => { setSourceIssue(""); setTerminalError(false); }} onPlay={handlePlay} onPlaying={()=>recordMusicHistory('played',activeTrack)} onPause={() => setPlaying(false)} onEnded={onEnded} />}
@@ -599,6 +684,7 @@ export function MusicPlayerEngine({
         <div className={`music-player-art ${playing ? "is-spinning" : ""}`} data-yalda-player-art style={activeTrack.coverUrl ? { backgroundImage: `url(${mirroredImageUrl(activeTrack.coverUrl)})` } : undefined}><YaldaOrnament id={activeTrack.id}/></div>
         <div className="music-player-now" dir="auto"><span>{playing && !hasVideo && <i className={albumStyles.meter} aria-hidden="true"><b/><b/><b/><b/></i>}{activeTrack.kind === "video" ? "موزیک‌ویدیو" : playing ? "در حال پخش" : "آهنگ"}</span><strong>{activeTrack.persianTitle || activeTrack.title}</strong><small>{activeTrack.artists.map((artist, index) => <span key={artist.slug}>{index > 0 && " · "}<Link href={`/music/artists/${encodeURIComponent(artist.slug)}`}>{artist.name}</Link></span>)}</small><button className={`music-lyrics-toggle ${lyricsOpen ? "is-active" : ""}`} type="button" onClick={() => { setQueueOpen(false); setSettingsOpen(false); setLyricsOpen((value) => !value); }}><Captions size={14} /> متن آهنگ</button></div>
         <div className="music-player-actions" style={{display:'flex',alignItems:'center',gap:4}}>
+          {!preview && !mobile && !compact && <button className="music-icon-button" type="button" aria-label="میانبرهای صفحه‌کلید موسیقی" title="میانبرهای صفحه‌کلید (?)" aria-keyshortcuts="Shift+/" aria-haspopup="dialog" onClick={() => setKeysOpen(true)}><Keyboard size={18} /></button>}
           {!preview&&<ContentShare kind="music" id={activeTrack.id} title={activeTrack.persianTitle||activeTrack.title} artist={activeTrack.artists.map(a=>a.name).join('، ')} cover={mirroredImageUrl(activeTrack.coverUrl||undefined)} audioSource={hasVideo?undefined:musicPlaybackUrl(activeTrack.id,source.url)} downloadHref={downloadGateUrl({url:source.url,musicId:activeTrack.id,title:activeTrack.persianTitle||activeTrack.title,quality:source.quality||source.label})}/>}
         <button className={`music-icon-button ${liked ? "is-active" : ""}`} type="button" onClick={toggleLiked} aria-label={liked ? "Remove from liked songs" : "Add to liked songs"}><Heart size={18} fill={liked ? "currentColor" : "none"} /></button>
         </div>
@@ -648,11 +734,16 @@ export function MusicPlayerEngine({
         <span>{formatTime(duration)}</span>
         <label className="music-source"><select aria-label={hasVideo ? "Video quality" : "Audio quality"} value={source.url} onChange={(event) => { setSourceIssue(""); setUseDirectSource(false); setSourceIndex(Math.max(0, streams.findIndex((item) => item.url === event.target.value))); }}>{streams.map((item) => <option value={item.url} key={item.url}>{item.quality || item.label}</option>)}</select></label>
         <label className="music-volume"><button type="button" onClick={() => setMuted((value) => !value)} aria-label={muted ? "Unmute" : "Mute"}>{muted ? <VolumeX size={15} /> : <Volume2 size={15} />}</button><input aria-label="Volume" type="range" min="0" max="1" step="0.05" value={volume} onChange={(event) => setVolume(Number(event.target.value))} /></label>
-        <label className="music-rate"><select aria-label="Playback speed" value={rate} onChange={(event) => changeSpeed(Number(event.target.value))}>{[0.75, 1, 1.25, 1.5, 2].map((value) => <option key={value} value={value}>{value}×</option>)}</select></label>
+        <label className="music-rate"><select aria-label="Playback speed" value={rate} onChange={(event) => changeSpeed(Number(event.target.value))}>{MUSIC_RATES.map((value) => <option key={value} value={value}>{value}×</option>)}</select></label>
         <button className="music-icon-button music-mobile-settings" type="button" onClick={() => { setQueueOpen(false); setLyricsOpen(false); setSettingsOpen(true); }} aria-label="تنظیمات پخش موسیقی"><Settings size={20} /></button>
         <button className={`music-icon-button ${queueOpen ? "is-active" : ""}`} type="button" onClick={() => { setLyricsOpen(false); setSettingsOpen(false); setQueueOpen((value) => !value); }} aria-label="Listening queue"><ListMusic size={18} /></button>
       </div>
 
+      <ResponsiveDialog open={keysOpen} onClose={() => setKeysOpen(false)} title="میانبرهای صفحه‌کلید موسیقی" theme="music" closeLabel="بستن راهنما">
+        <dl className={keyStyles.help}>{shortcutHelp.map(([keys, label]) => (
+          <div key={keys}><dt>{label}</dt><dd><kbd dir="ltr">{keys}</kbd></dd></div>
+        ))}</dl>
+      </ResponsiveDialog>
       <ResponsiveDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} title="تنظیمات پخش موسیقی" description={activeTrack.persianTitle || activeTrack.title} theme="music" closeLabel="بستن تنظیمات موسیقی">
         <div className="media-settings-form">
           <label>کیفیت پخش<select value={source.url} onChange={event => { failedSources.current.delete(event.target.value); setTerminalError(false); setSourceIssue(""); setUseDirectSource(false); setSourceIndex(Math.max(0, streams.findIndex(item => item.url === event.target.value))); setSourceRevision(value => value + 1); }}>{streams.map(item => <option value={item.url} key={item.url}>{item.quality || item.label}</option>)}</select></label>

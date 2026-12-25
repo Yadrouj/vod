@@ -16,7 +16,7 @@ export function MusicRail({ tracks,locale='fa' }: { tracks: MusicTrack[];locale?
         <Link className="music-view-all" href="/music">{locale==='fa'?'همهٔ موسیقی‌ها':'Explore music'}</Link>
       </div>
       <MusicHorizontalRail className="music-rail-list" label="Fresh Iranian music">
-        {visibleTracks.map((track, index) => <MusicCard key={track.id} track={track} priority={index < 3} />)}
+        {visibleTracks.map(track => <MusicCard key={track.id} track={track} />)}
       </MusicHorizontalRail>
     </section>
   );

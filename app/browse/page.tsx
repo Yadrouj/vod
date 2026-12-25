@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronDown, LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { AppsLink } from "@/components/apps-link";
 import { LanguageToggle } from "@/components/language-toggle";
@@ -66,70 +67,76 @@ export default async function BrowsePage({ searchParams }: Props) {
             </div>
           </header>
 
-          <div className="browse-title">
-            <div className="meta">
-              <span>{title}</span>
-              <i className="dot" />
-              <span>{formatNumber(result.total, locale)} {t.common.titles}</span>
-              <i className="dot" />
-              <span>{interpolate(t.browse.pageOf, { page: result.page, total: result.totalPages })}</span>
-            </div>
-            <h1>{title}<span className={styles.headingMark} aria-hidden="true">◧</span></h1>
-            <p className={styles.intro}>{locale === "fa" ? "فیلم بعدی‌تان را پیدا کنید؛ با فیلتر سال، ژانر و امتیاز." : "Find your next watch by year, genre and rating."}</p>
-          </div>
-
           <ArchiveForm key={archiveQuery}>
+            <div className="browse-title">
+              <h1>{title}</h1>
+              <div className="meta">
+                <span>{formatNumber(result.total, locale)} {t.common.titles}</span>
+                <i className="dot" />
+                <span>{interpolate(t.browse.pageOf, { page: formatNumber(result.page, locale), total: formatNumber(result.totalPages, locale) })}</span>
+              </div>
+            </div>
             <input type="hidden" name="section" value={result.section === "all" ? "" : result.section} />
             <SearchSuggest defaultValue={params.q ?? ""} placeholder={t.browse.searchPlaceholder} locale={locale} />
             <button className="browse-search-submit" type="submit">{t.common.search}</button>
-            <details className={styles.refine}><summary>{locale === "fa" ? "فیلترها و تنظیمات" : "Refine results"}</summary>
-            <div className="browse-filter-grid">
-              <Select
-                name="type"
-                label={t.browse.type}
-                value={params.type ?? "all"}
-                options={[
-                  { value: "all", label: t.common.all },
-                  { value: "movie", label: t.common.movie },
-                  { value: "series", label: t.common.series },
-                ]}
-              />
-              <Select name="genre" label={t.browse.genre} value={facetValue('genre', params.genre) ?? "All"} options={[{ value: "All", label: t.common.all }, ...facetOptions('genre', index.filters.genres, locale)]} />
-              <Select name="country" label={locale === "fa" ? "کشور" : "Country"} value={facetValue('country', params.country) ?? "All"} options={[{ value: "All", label: t.common.all }, ...facetOptions('country', index.filters.countries, locale)]} />
-              <Select name="language" label={locale === "fa" ? "زبان" : "Language"} value={facetValue('language', params.language) ?? "All"} options={[{ value: "All", label: t.common.all }, ...facetOptions('language', index.filters.languages, locale)]} />
-              <Select name="year" label={t.browse.year} value={params.year ?? "All"} options={withAll(index.filters.years, locale)} />
-              <Select name="quality" label={t.browse.quality} value={params.quality ?? "All"} options={withAll(index.filters.qualities, locale)} />
-              <label>
-                <span className="label">{t.browse.imdbScore}</span>
-                <input className="select" name="minScore" defaultValue={params.minScore ?? ""} placeholder="0-10" inputMode="decimal" />
-              </label>
-              <div className="browse-filter-actions">
-                <button className="chip active" type="submit">{t.common.apply}</button>
-                <Link className="chip" href={`/browse${result.section === "all" ? "" : `?section=${result.section}`}`}>
-                  {t.common.reset}
-                </Link>
+            <div className={styles.toolbar}>
+              <details className={styles.refine}>
+                <summary><SlidersHorizontal size={16} aria-hidden />{locale === "fa" ? "فیلترها" : "Filters"}<ChevronDown size={15} aria-hidden /></summary>
+                <div className="browse-filter-grid">
+                  <Select
+                    name="type"
+                    label={t.browse.type}
+                    value={params.type ?? "all"}
+                    options={[
+                      { value: "all", label: t.common.all },
+                      { value: "movie", label: t.common.movie },
+                      { value: "series", label: t.common.series },
+                    ]}
+                  />
+                  <Select name="genre" label={t.browse.genre} value={facetValue('genre', params.genre) ?? "All"} options={[{ value: "All", label: t.common.all }, ...facetOptions('genre', index.filters.genres, locale)]} />
+                  <Select name="country" label={locale === "fa" ? "کشور" : "Country"} value={facetValue('country', params.country) ?? "All"} options={[{ value: "All", label: t.common.all }, ...facetOptions('country', index.filters.countries, locale)]} />
+                  <Select name="language" label={locale === "fa" ? "زبان" : "Language"} value={facetValue('language', params.language) ?? "All"} options={[{ value: "All", label: t.common.all }, ...facetOptions('language', index.filters.languages, locale)]} />
+                  <Select name="year" label={t.browse.year} value={params.year ?? "All"} options={withAll(index.filters.years, locale)} />
+                  <Select name="quality" label={t.browse.quality} value={params.quality ?? "All"} options={withAll(index.filters.qualities, locale)} />
+                  <label>
+                    <span className="label">{t.browse.imdbScore}</span>
+                    <input className="select" name="minScore" defaultValue={params.minScore ?? ""} placeholder="0-10" inputMode="decimal" />
+                  </label>
+                  <div className="browse-filter-actions">
+                    <button className="chip active" type="submit">{t.common.apply}</button>
+                    <Link className="chip" href={`/browse${result.section === "all" ? "" : `?section=${result.section}`}`}>
+                      {t.common.reset}
+                    </Link>
+                  </div>
+                </div>
+              </details>
+
+              <details className={styles.categories}>
+                <summary><LayoutGrid size={16} aria-hidden />{locale === "fa" ? "دسته‌بندی‌ها" : "Categories"}<ChevronDown size={15} aria-hidden /></summary>
+                <nav className="quick-tabs" aria-label={locale === "fa" ? "دسته‌بندی آرشیو" : "Archive categories"}>
+                  <Link aria-current={params.type === "movie" && result.section === "all" ? "page" : undefined} href="/films">{t.common.films}</Link>
+                  <Link aria-current={params.type === "series" && result.section === "all" ? "page" : undefined} href="/series">{t.common.series}</Link>
+                  <Link aria-current={result.section === "top-imdb" ? "page" : undefined} href="/browse?section=top-imdb">{t.common.topImdb}</Link>
+                  <Link aria-current={result.section === "persian-movies" ? "page" : undefined} href="/browse?section=persian-movies">{t.common.persianMovies}</Link>
+                  <Link aria-current={result.section === "old-iranian-films" ? "page" : undefined} href="/browse?section=old-iranian-films">{locale === "fa" ? "فیلم‌های قدیمی ایرانی" : "Old Iranian Films"}</Link>
+                  <Link aria-current={result.section === "recent-films" ? "page" : undefined} href="/browse?section=recent-films">{t.common.recentFilm}</Link>
+                  <Link aria-current={result.section === "best-movies" ? "page" : undefined} href="/browse?section=best-movies">{t.common.bestMovies}</Link>
+                  <Link aria-current={result.section === "best-series" ? "page" : undefined} href="/browse?section=best-series">{t.common.bestSeries}</Link>
+                  <Link aria-current={result.section === "kids" ? "page" : undefined} href="/browse?section=kids">{t.common.kids}</Link>
+                  <Link aria-current={result.section === "animation" ? "page" : undefined} href="/browse?section=animation">{t.common.animation}</Link>
+                  <Link aria-current={result.section === "latest-animation" ? "page" : undefined} href="/browse?section=latest-animation">{locale === "fa" ? "انیمیشن‌های جدید" : "New Animation"}</Link>
+                </nav>
+              </details>
+              <div className={styles.activeFilters} aria-label={locale === "fa" ? "فیلترهای فعال" : "Active filters"}>
+                {Object.entries(params).filter(([key, value]) => ["q", "type", "genre", "country", "language", "year", "quality", "minScore"].includes(key) && value && !["all", "All", "0"].includes(value)).map(([key, value]) => {
+                  const label = key === 'genre' || key === 'country' || key === 'language' ? facetLabel(key, value, locale)
+                    : key === 'type' && (value === 'movie' || value === 'series') ? t.common[value]
+                    : key === 'minScore' ? `IMDb ≥ ${value}` : value;
+                  return <Link key={key} href={`/browse${queryString({ ...params, [key]: undefined, page: 1, batch: undefined })}`} aria-label={`${locale === "fa" ? "حذف فیلتر" : "Remove filter"} ${label}`}><span>{label}</span><span aria-hidden="true">×</span></Link>;
+                })}
               </div>
             </div>
-            </details>
           </ArchiveForm>
-
-          <details className={styles.categories}><summary>{locale === "fa" ? "دسته‌بندی‌ها" : "Categories"} <span>{title}</span></summary><nav className="quick-tabs" aria-label={locale === "fa" ? "دسته‌بندی آرشیو" : "Archive categories"}>
-            <Link aria-current={result.section === "top-imdb" ? "page" : undefined} href="/browse?section=top-imdb">{t.common.topImdb}</Link>
-            <Link aria-current={result.section === "persian-movies" ? "page" : undefined} href="/browse?section=persian-movies">{t.common.persianMovies}</Link>
-            <Link aria-current={result.section === "old-iranian-films" ? "page" : undefined} href="/browse?section=old-iranian-films">{locale === "fa" ? "فیلم‌های قدیمی ایرانی" : "Old Iranian Films"}</Link>
-            <Link aria-current={result.section === "recent-films" ? "page" : undefined} href="/browse?section=recent-films">{t.common.recentFilm}</Link>
-            <Link aria-current={result.section === "best-movies" ? "page" : undefined} href="/browse?section=best-movies">{t.common.bestMovies}</Link>
-            <Link aria-current={result.section === "best-series" ? "page" : undefined} href="/browse?section=best-series">{t.common.bestSeries}</Link>
-            <Link aria-current={result.section === "kids" ? "page" : undefined} href="/browse?section=kids">{t.common.kids}</Link>
-            <Link aria-current={result.section === "animation" ? "page" : undefined} href="/browse?section=animation">{t.common.animation}</Link>
-            <Link aria-current={result.section === "latest-animation" ? "page" : undefined} href="/browse?section=latest-animation">{locale === "fa" ? "انیمیشن‌های جدید" : "New Animation"}</Link>
-          </nav></details>
-          <div className={styles.activeFilters} aria-label={locale === "fa" ? "فیلترهای فعال" : "Active filters"}>
-            {Object.entries(params).filter(([key, value]) => ["q", "type", "genre", "country", "language", "year", "quality", "minScore"].includes(key) && value && !["all", "All", "0"].includes(value)).map(([key, value]) => {
-              const label = key === 'genre' || key === 'country' || key === 'language' ? facetLabel(key, value, locale) : value;
-              return <Link key={key} href={`/browse${queryString({ ...params, [key]: undefined, page: 1, batch: undefined })}`} aria-label={`${locale === "fa" ? "حذف فیلتر" : "Remove filter"} ${label}`}><span>{label}</span><span aria-hidden="true">×</span></Link>;
-            })}
-          </div>
         </div>
       </section>
 

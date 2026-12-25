@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { isDonyayeSerial, playbackFailureText, regionalPlaybackHint } from "@/lib/playback-help";
+import { isDonyayeSerial, isRegionalPlaybackSource, playbackFailureText, regionalPlaybackHint } from "@/lib/playback-help";
 import type { VodLink } from "@/lib/types";
 import { downloadGateUrl } from "@/lib/download-gate";
 
@@ -18,11 +18,12 @@ export function PlaybackHelp({ link, code, fa, itemId, onRetry, onChoose }: { li
       setConnection(await response.json());
     } catch { setFailed(true); } finally { setLoading(false); }
   }
+  const regional = code !== 3 && isRegionalPlaybackSource(link);
   let country = connection?.country;
   try { if (country) country = new Intl.DisplayNames([fa ? "fa" : "en"], { type: "region" }).of(country) ?? country; } catch { /* Keep ISO code. */ }
   return <aside className="playback-help" dir={fa ? "rtl" : "ltr"} aria-label={fa ? "راهنمای مشکل پخش" : "Playback troubleshooting"}>
     <strong>{fa ? "این نسخه پخش نشد" : "This version could not play"}</strong>
-    <p role="status" className={code !== 3 && isDonyayeSerial(link) ? "playback-region-hint" : undefined}>{code !== 3 && isDonyayeSerial(link) ? regionalPlaybackHint(fa) : playbackFailureText(code, fa)}</p>
+    <p role="status" className={regional ? "playback-region-hint" : undefined}>{regional ? regionalPlaybackHint(fa, link) : playbackFailureText(code, fa, link)}</p>
     {code !== 3 && isDonyayeSerial(link) && <p>{fa ? "اگر SoftSub یا HardSub باز نمی‌شود، نسخهٔ دوبله یا سرور دیگری را امتحان کنید. تغییر کیفیت روی همان سرور ممکن است مشکل اتصال را حل نکند." : "If SoftSub or HardSub fails, try a dubbed version or another server. Changing quality on the same server may not fix the connection."}</p>}
     <div className="playback-help-actions">
       <button type="button" onClick={onRetry}>{fa ? "تلاش دوباره" : "Retry"}</button>

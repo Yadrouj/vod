@@ -30,7 +30,7 @@ function idleStatus() {
 
 async function readStatus() {
   const candidates: Record<string, unknown>[] = [];
-  for (const file of STATUS_SNAPSHOT_FILES) {
+  for (const file of [...STATUS_SNAPSHOT_FILES, LEGACY_STATUS_FILE]) {
     try {
       candidates.push(JSON.parse(await readFile(file, "utf8")) as Record<string, unknown>);
     } catch {
@@ -40,11 +40,7 @@ async function readStatus() {
   if (candidates.length) {
     return candidates.sort((left, right) => Number(right.statusRevision || 0) - Number(left.statusRevision || 0))[0];
   }
-  try {
-    return JSON.parse(await readFile(LEGACY_STATUS_FILE, "utf8")) as Record<string, unknown>;
-  } catch {
-    return idleStatus();
-  }
+  return idleStatus();
 }
 
 async function writeStatus(value: Record<string, unknown>) {
@@ -104,7 +100,9 @@ export async function POST(request: Request) {
       const isEnrichment = action === "enrich";
       const current = await readStatus();
       const currentRecord = current as Record<string, unknown>;
-      if (["running", "starting", "cancelling"].includes(String(current.state)) && isProcessAlive(currentRecord["pid"])) {
+      // The host scheduler's PID is outside the container's PID namespace.
+      const active = currentRecord.scheduledUntil ? Number(currentRecord.scheduledUntil) > Date.now() : isProcessAlive(currentRecord.pid);
+      if (["running", "starting", "cancelling"].includes(String(current.state)) && active) {
         return Response.json({ error: "An F2MY scrape is already running." }, { status: 409 });
       }
       const now = new Date().toISOString();

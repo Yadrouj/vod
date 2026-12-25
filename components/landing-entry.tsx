@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clapperboard, Globe2, Headphones } from "lucide-react";
+import { Clapperboard, Globe2, Headphones, TreePine, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
 import { YaldaPlaylistLink } from "./yalda-playlist-link";
 import styles from "./landing-entry.module.css";
@@ -8,6 +8,12 @@ import styles from "./landing-entry.module.css";
 export function LandingEntry({locale}:{locale:Locale}) {
   const fa = locale === "fa";
   return <nav className={styles.entry} aria-label={fa ? "انتخاب مسیر" : "Start exploring"}>
+    <Link className={styles.premiere} href="/tt13918446" prefetch={false}>
+      <TreePine size={20} aria-hidden />
+      <span>{fa ? "کریسمس در سرونما" : "Christmas at SarvNema"}</span>
+      <strong>{fa ? "فصل اول هری پاتر" : "Harry Potter · Season one"}</strong>
+      {fa ? <ChevronLeft size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
+    </Link>
     <div className={styles.inner}>
       <div className={styles.intro}>
         <svg aria-hidden="true" viewBox="0 0 48 48" width="38" height="38">

@@ -2,12 +2,13 @@
 
 import { RotateCw, SkipForward, SlidersHorizontal } from "lucide-react";
 import styles from "./player-recovery.module.css";
-import { playbackFailureText } from "@/lib/playback-help";
+import { isDonyayeSerial, isWizardingCenter, playbackFailureText, regionalPlaybackHint } from "@/lib/playback-help";
+import type { VodLink } from "@/lib/types";
 
 /** Kept inside the fullscreen element so recovery never needs a page reload. */
-export function PlayerRecovery({ fa, regional, onRetry, onNext, onChoose, nextLabel, guest = false, code = 2, detail, sourceLabel }: {
+export function PlayerRecovery({ fa, source, onRetry, onNext, onChoose, nextLabel, guest = false, code = 2, detail, sourceLabel }: {
   fa: boolean;
-  regional: boolean;
+  source: Partial<VodLink>;
   onRetry: () => void;
   onNext?: () => void;
   onChoose: () => void;
@@ -22,9 +23,9 @@ export function PlayerRecovery({ fa, regional, onRetry, onNext, onChoose, nextLa
     aria-label={fa ? "بازیابی پخش" : "Playback recovery"}>
     <div className={styles.content}>
       <strong role="status">{fa ? "این منبع پخش نشد؛ دوباره امتحان کنیم؟" : "This source did not play. Try again?"}</strong>
-      <p>{regional && code !== 3
+      <p>{code !== 3 && isWizardingCenter(source) ? regionalPlaybackHint(fa, source) : isDonyayeSerial(source) && code !== 3
         ? fa ? "داخل ایران هستی؟ VPN را خاموش کن یا منبع دیگری را امتحان کن." : "In Iran? Turn off your VPN, or try another source."
-        : playbackFailureText(code, fa)}</p>
+        : playbackFailureText(code, fa, source)}</p>
       {sourceLabel && <small className={styles.source} dir="auto">{sourceLabel}</small>}
       <div className={styles.actions}>
         <button type="button" onClick={onRetry}><RotateCw size={17} />{fa ? "تازه‌سازی پخش" : "Reload player"}</button>

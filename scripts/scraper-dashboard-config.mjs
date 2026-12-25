@@ -22,6 +22,7 @@ export const DEFAULT_SCRAPER_DASHBOARD_CONFIG = {
   sources: [
     source("news", "خبر و اخبار سینما", "https://www.imdb.com/news/movie/", "scrape-vod-news.mjs"),
     source("iran-box-office", "گیشهٔ ایران و قیمت بلیت", "https://samfaa.ir/", "refresh-iran-box-office.mjs"),
+    source("world-box-office", "گیشهٔ جهان", "https://www.boxofficemojo.com/year/world/", "refresh-world-box-office.mjs"),
     source("imdb-trending", "ترند IMDb", "https://www.imdb.com/chart/moviemeter/", "refresh-imdb-trending.mjs"),
     source("imdb-trailers", "تریلر ۱۰۰ فیلم جدید و محبوب", "https://www.imdb.com/trailers/", "refresh-imdb-trailers.mjs"),
     source("video", "کاتالوگ فیلم و سریال", "https://dls2.aparatchi-dlcenter.top/DonyayeSerial/donyaye_serial_all_archive.html", "sync-vod-catalog.mjs"),
@@ -100,11 +101,9 @@ export function sanitizeScraperDashboardConfig(value) {
   const unique = [...new Map(sources.map((item) => [item.id, item])).values()];
   const schedule = normalizeSchedule(input.schedule, fallback.schedule);
   // Upgrade older saved settings without losing disabled sources or custom hours.
-  for (const id of ['iran-box-office', 'imdb-trending', 'imdb-trailers', 'documentaries']) {
+  for (const id of ['iran-box-office', 'world-box-office', 'imdb-trending', 'imdb-trailers', 'documentaries', 'meloobit', 'public-video']) {
     if (!unique.some(item => item.id === id)) unique.push({ ...fallback.sources.find(item => item.id === id), startHour: schedule.startHour, endHour: schedule.endHour, days: [...schedule.days] });
   }
-  if (!unique.some(item => item.id === 'meloobit')) unique.push({ ...fallback.sources.find(item => item.id === 'meloobit'), startHour: schedule.startHour, endHour: schedule.endHour, days: [...schedule.days] });
-  if (!unique.some(item => item.id === 'public-video')) unique.push({ ...fallback.sources.find(item => item.id === 'public-video'), startHour: schedule.startHour, endHour: schedule.endHour, days: [...schedule.days] });
   return { version: 1, schedule, sources: unique };
 }
 

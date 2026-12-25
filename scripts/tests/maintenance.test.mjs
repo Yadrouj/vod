@@ -132,7 +132,70 @@ test("Linux kernel lock prevents overlap and is released after a crash", { skip:
     // Even a legacy wx lock remains harmless after upgrading the container.
     await writeFile(path.join(data, "maintenance-scheduler.lock"), "old crashed worker");
     assert.match((await exec(process.execPath, [scheduler], options)).stdout, /Outside the configured/);
+    // A sleeping daemon and an on-demand run can safely share one lock.
+    owner = spawn(process.execPath, [scheduler, "--daemon"], { cwd: directory, stdio: ["ignore", "pipe", "pipe"] });
+    await new Promise((resolve, reject) => {
+      owner.stdout.once("data", resolve);
+      owner.once("error", reject);
+      owner.once("exit", () => reject(new Error("Daemon exited before checking its schedule")));
+    });
+    await exec("flock", ["--wait", "3", lock, "true"], options);
+    const stopped = new Promise(resolve => owner.once("exit", resolve));
+    owner.kill("SIGTERM");
+    await stopped;
   } finally { owner?.kill("SIGKILL"); await rm(directory, { recursive: true, force: true }); }
+});
+
+test("untouched jobs precede retries after a deferral and catalog-only runs are isolated", async t => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "sarvnema-scheduler-jobs-"));
+  const data = path.join(cwd, "data");
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  await mkdir(data);
+  await mkdir(path.join(cwd, "scripts"));
+  let requests = 0;
+  const server = createServer((_request, response) => {
+    const queues = lanes();
+    if (++requests === 2) queues.pages.queued = 1;
+    response.end(JSON.stringify({ status: "ready", activeRooms: 0, memoryMb: { rss: 100 }, requests: queues }));
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const hour = new Date().getUTCHours();
+  const options = { cwd, timeout: 15000, env: {
+    ...process.env, PORT: String(server.address().port), MAINTENANCE_READY_URL: "", MAINTENANCE_TIME_ZONE: "UTC",
+    MAINTENANCE_IDLE_START_HOUR: String(hour), MAINTENANCE_IDLE_END_HOUR: String((hour + 2) % 24),
+    MAINTENANCE_MAX_LOAD_AVG: "100000", MAINTENANCE_MAX_RECENT_REQUESTS: "",
+  } };
+  const check = JSON.parse((await exec(process.execPath, [scheduler, "--check"], options)).stdout);
+  assert.equal(check.capacity.idle, true);
+  assert.deepEqual(check.pendingNow, DAILY_JOBS.map(job => job.id));
+  requests = 0;
+  const schedule = { timeZone: "UTC", startHour: hour, endHour: (hour + 2) % 24 };
+  const sources = DAILY_JOBS.map(job => ({ ...schedule, id: job.id, enabled: ["news", "video", "music"].includes(job.id) }));
+  await writeFile(path.join(data, "scraper-dashboard.json"), JSON.stringify({ schedule, sources }));
+  for (const job of DAILY_JOBS.filter(job => sources.find(source => source.id === job.id).enabled)) {
+    await writeFile(path.join(cwd, job.script), `
+      import { appendFileSync } from "node:fs";
+      appendFileSync("jobs.log", JSON.stringify(["${job.id}", process.env.MAINTENANCE_RUN_DAY, process.env.DAILY_MUSIC_SKIP_MELOOBIT]) + "\\n");
+      if ("${job.id}" === "news") process.exitCode = 1;
+    `);
+  }
+  const log = async () => (await readFile(path.join(cwd, "jobs.log"), "utf8")).trim().split("\n").map(line => JSON.parse(line));
+  const first = await exec(process.execPath, [scheduler], options);
+  assert.match(first.stdout, /Requests queued/);
+  await assert.rejects(exec(process.execPath, [scheduler], options), { code: 1 });
+  assert.deepEqual((await log()).map(row => row[0]), ["news", "video", "music", "news"]);
+  const stateFile = path.join(data, "maintenance-scheduler-state.json");
+  const nightly = await readFile(stateFile, "utf8");
+  const lastRunFile = path.join(data, "maintenance-scheduler-last-run.json");
+  const lastRun = await readFile(lastRunFile, "utf8");
+  assert.equal(JSON.parse(nightly).lastDailyTrigger.attempts.news.state, "failed");
+  await exec(process.execPath, [scheduler, "--catalog-now", "--jobs=music,f2my"], options);
+  assert.deepEqual((await log()).slice(4), [["music", "", "1"]]);
+  assert.equal(await readFile(stateFile, "utf8"), nightly);
+  assert.equal(await readFile(lastRunFile, "utf8"), lastRun);
+  await assert.rejects(exec(process.execPath, [scheduler, "--catalog-now", "--jobs=news"], options), /Use --catalog-now/);
+  await assert.rejects(exec(process.execPath, [scheduler, "--jobs=music"], options), /Use --catalog-now/);
 });
 test("forced maintenance runs enabled jobs outside their normal window", () => {
   const config = { sources: [{ id: "news", enabled: true, startHour: 3, endHour: 7, days: [0, 1, 2, 3, 4, 5, 6] }] };
@@ -151,14 +214,24 @@ test("job failure and deadline are reported, rather than marked successful", asy
 test("successful steps checkpoint per day; failed steps remain retryable", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "sarvnema-maintenance-"));
   const cwd = process.cwd(); const previous = process.env.MAINTENANCE_RUN_DAY;
+  const previousDir = process.env.MAINTENANCE_CHECKPOINT_DIR;
   try {
     process.chdir(directory); process.env.MAINTENANCE_RUN_DAY = "2026-09-08";
+    process.env.MAINTENANCE_CHECKPOINT_DIR = "data/host-refresh-checkpoints";
     const log = path.join(directory, "run.log");
     assert.equal(await refreshStep("fixture", fixture, [log]), "completed");
+    assert.equal((await readdir("data/host-refresh-checkpoints")).length, 1);
     assert.equal(await refreshStep("fixture", fixture, [log]), "already-completed");
     await assert.rejects(refreshStep("failure", fixture, ["fail"]));
     process.env.MAINTENANCE_RUN_DAY = "2026-09-09";
     assert.equal(await refreshStep("fixture", fixture, [log]), "completed");
     assert.equal(await readFile(log, "utf8"), "run\nrun\n");
-  } finally { process.chdir(cwd); if (previous === undefined) delete process.env.MAINTENANCE_RUN_DAY; else process.env.MAINTENANCE_RUN_DAY = previous; await rm(directory, { recursive: true, force: true }); }
+    process.env.MAINTENANCE_CHECKPOINT_DIR = "../outside";
+    await assert.rejects(refreshStep("fixture", fixture, [log]), /directly under data/);
+  } finally {
+    process.chdir(cwd);
+    if (previous === undefined) delete process.env.MAINTENANCE_RUN_DAY; else process.env.MAINTENANCE_RUN_DAY = previous;
+    if (previousDir === undefined) delete process.env.MAINTENANCE_CHECKPOINT_DIR; else process.env.MAINTENANCE_CHECKPOINT_DIR = previousDir;
+    await rm(directory, { recursive: true, force: true });
+  }
 });

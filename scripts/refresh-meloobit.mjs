@@ -4,7 +4,8 @@ import { mkdir, open, unlink, stat } from 'node:fs/promises';
 
 // Let the crawler checkpoint and the wrapper release its shared publication
 // lock when a background import is stopped gracefully.
-const keepAlive = () => {};
+let interrupted = false;
+const keepAlive = () => { interrupted = true; };
 process.on('SIGTERM', keepAlive); process.on('SIGINT', keepAlive);
 
 await mkdir('data',{recursive:true});
@@ -20,15 +21,20 @@ await lock.writeFile(JSON.stringify({pid:process.pid,startedAt:new Date().toISOS
 try {
 const status = await scrapeMeloobit(cliOptions());
 if(status.state === 'locked') process.exitCode = 75;
+else if(interrupted) process.exitCode = 1;
 else {
   // Even a partial batch publishes verified successes; unchecked files stay private.
   for(const [script,args] of [['merge-meloobit-source.mjs',[]],['build-music-landing-index.mjs',[]],['build-mood-playlists.mjs',[]]]) {
+    if (interrupted || Date.now() >= Number(process.env.MAINTENANCE_DEADLINE || Infinity)) {
+      process.exitCode = 1;
+      break;
+    }
     const code = await new Promise((resolve,reject) => {
       const child=spawn(process.execPath,[`scripts/${script}`,...args],{stdio:'inherit',windowsHide:true});
       child.once('error',reject);child.once('exit',code=>resolve(code));
     });
     if(code !== 0) {process.exitCode=1;break;}
   }
-  if(status.state === 'failed') process.exitCode=1;
+  if(status.state !== 'completed') process.exitCode=1;
 }
 } finally {await lock.close();await unlink(file).catch(()=>{});process.removeListener('SIGTERM',keepAlive);process.removeListener('SIGINT',keepAlive);}

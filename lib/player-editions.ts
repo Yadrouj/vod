@@ -2,6 +2,7 @@ import { releaseKind, sortedQualities, type ReleaseKind } from "./release-option
 import {isDonyayeSerial} from "./playback-help";
 import type {VodLink} from "./types";
 const publishers:Record<string,[string,string]>={
+  wizardingcenter:["مرکز دنیای جادوگری","Wizarding Center"],
   f2my:["فیلم‌تو‌مدیا","Film2Media"],familymovie:["فمیلی‌مووی","FamilyMovie"],moviezland:["مووی‌لندز","MovieLandz"],moviesho:["مووی‌شو","MovieSho"],zardfilm:["زردفیلم","ZardFilm"],glorytoon:["گلوری‌تون","Glorytoon"],avamovie:["آوامووی","AvaMovie"]
 };
 export function sourcePublisher(link:Partial<VodLink>,fa:boolean) {

@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile, rename, open, unlink } from 'node:fs/promises';
 import path from 'node:path';
+import { hasMusicHeaders } from './music-header-check.mjs';
 import { pathToFileURL } from 'node:url';
 import { MELOOBIT_ROOT, MELOOBIT_ARCHIVE, MELOOBIT_DOWNLOAD_ROOT, siteUrl, downloadUrl, parseMeloobitListing,
   parseMeloobitDetail, parseMeloobitCollections, matchingIndexSources, mergeSources } from './meloobit-source.mjs';
@@ -69,7 +70,8 @@ export async function scrapeMeloobit(options = cliOptions()) {
       const host=new URL(url).host,gap=media ? Math.max(350,Math.floor(options.gapMs/2)) : options.gapMs;
       await sleep(Math.max(0,(nextRequests.get(host) || 0)-Date.now())); checkBudget();
       nextRequests.set(host,Date.now()+gap);
-      const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(Math.min(20000,Math.max(1,deadline-Date.now()))),headers:{'User-Agent':'SarvNema music catalog/1.0 (+https://sarvnema.ir)',...(probe ? {Range:'bytes=0-2047'} : {})}});
+      const head = probe && process.env.MUSIC_HEADERS_ONLY === '1';
+      const r=await fetch(url,{method:head?'HEAD':'GET',redirect:'manual',signal:AbortSignal.timeout(Math.min(20000,Math.max(1,deadline-Date.now()))),headers:{'User-Agent':'SarvNema music catalog/1.0 (+https://sarvnema.ir)',...(probe && !head ? {Range:'bytes=0-2047'} : {})}});
       if([429,500,502,503,504].includes(r.status) && attempt<2) {
         await r.body?.cancel();const retry=Number(r.headers.get('retry-after'));await sleep(Math.min(15000,Number.isFinite(retry)&&retry>0 ? retry*1000 : 1000*2**attempt));continue;
       }
@@ -89,7 +91,10 @@ export async function scrapeMeloobit(options = cliOptions()) {
     const checkedAt=new Date().toISOString();status.links.checked++;
     try {
       const r=await request(s.url,{media:true,probe:true});let available=false;
-      if(r.ok && !/text|html|json|xml/i.test(r.headers.get('content-type')||'')) {
+      if (process.env.MUSIC_HEADERS_ONLY === '1') {
+        available = hasMusicHeaders(r);
+        s = {...s, verification: 'headers-v1'};
+      } else if(r.ok && !/text|html|json|xml/i.test(r.headers.get('content-type')||'')) {
         const reader=r.body.getReader();const {value}=await reader.read();await reader.cancel();
         const b=Buffer.from(value ?? []), type=r.headers.get('content-type') || '';
         available=b.length>0 && (/^(audio|video)\//i.test(type) || b.toString('ascii',0,3)==='ID3' || (b[0]===255 && (b[1]&224)===224) || b.toString('ascii',4,8)==='ftyp' || b.toString('ascii',0,4)==='RIFF' || b.toString('ascii',0,4)==='fLaC');

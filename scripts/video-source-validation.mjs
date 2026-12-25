@@ -1,11 +1,15 @@
 import { isVideoFile } from "./moviesho-source-lib.mjs";
 
+export function isPreviewPath(file) {
+  return /(?:^|[\/_. -])(?:trailers?|teasers?|promos?|previews?|samples?)\d*(?:[\/_. -]|$)/i.test(file);
+}
+
 export function isDirectVideoCandidate(value) {
   try {
     const url = new URL(value);
     if (!/^https?:$/.test(url.protocol)) return false;
     const file = decodeURIComponent(url.pathname);
-    if (/(?:^|[\/_. -])(?:trailers?|teasers?|promos?|previews?)(?:[\/_. -]|$)/i.test(file)) return false;
+    if (isPreviewPath(file)) return false;
     // A format=mp4 query does not turn an HTML application page into a file.
     return isVideoFile(file) || /\.m3u8$/i.test(file);
   } catch { return false; }

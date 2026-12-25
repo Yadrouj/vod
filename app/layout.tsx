@@ -14,7 +14,7 @@ import { getLocale } from "@/lib/server-locale";
 import { SITE_URL } from "@/lib/seo";
 import { SiteSectionLinks } from '@/components/site-section-links';
 import { YaldaAppearance } from "@/components/yalda-appearance";
-import { isYaldaSeason } from "@/lib/yalda";
+import { siteSeason } from "@/lib/site-season";
 import "./globals.css";
 import "./watch-together-overrides.css";
 import "./mobile-ux-overrides.css";
@@ -26,6 +26,7 @@ import "./mobile-player.css";
 import "./product-polish.css";
 import "./installed-app.css";
 import "./yalda-season.css";
+import "./seasonal-design.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -79,7 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const season = mode === "always" || mode === "off" ? mode : "";
 
   return (
-    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} data-season={isYaldaSeason(Date.now(), season) ? "yalda" : undefined}>
+    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} data-season={siteSeason(undefined, season)}>
       <body>
         <YaldaAppearance mode={season} />
         <StructuredData data={siteJsonLd()} />

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isPreviewPath } from "./video-source-validation.mjs";
 import {
   buildSourceLabel,
   decodeHtmlEntities,
@@ -277,7 +278,7 @@ function classifyLink(value) {
   if (ARCHIVE_EXTENSION.test(value)) return "archive";
   if (!MEDIA_EXTENSION.test(value)) return null;
   const decoded = decodeURIComponentSafe(value);
-  return /(?:^|[._/\s-])trailer(?:[._/\s-]|$)|[._-]t\.(?:mp4|m4v|webm|mov)(?:$|[?#])/i.test(decoded) ? "trailer" : "video";
+  return isPreviewPath(decoded.split(/[?#]/)[0]) || /[._-]t\.(?:mp4|m4v|webm|mov)(?:$|[?#])/i.test(decoded) ? "trailer" : "video";
 }
 
 function inferF2myGroup(value) {
@@ -315,7 +316,7 @@ function englishTitle(post, html) {
 
 function extractPersianTitle(value) {
   const title = plainText(value)
-    .replace(/دانلود\s+(?:فصل\s+\d+\s+)?سریال\s*/g, "")
+    .replace(/^دانلود\s+(?:فصل\s+\d+\s+)?(?:سریال|فیلم|مستند|انیمیشن)(?:\s+|$)/, "")
     .replace(/(?:بدون سانسور|با زیرنویس|زیرنویس فارسی|دوبله فارسی).*$/g, "")
     .trim();
   const persian = title.match(/[\u0600-\u06ff][\u0600-\u06ff\s‌ٔ]+/u)?.[0]?.trim();

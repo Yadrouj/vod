@@ -17,7 +17,7 @@ import { readProgress, saveHistoryValue, PROGRESS_KEY } from "@/lib/media-histor
 import Link from "next/link";
 import { PlaybackHelp } from "@/components/playback-help";
 import { PlayerRecovery } from "@/components/player-recovery";
-import { isDonyayeSerial, matchesPlaybackSource, needsPlaybackBuffer, nextPlaybackRecovery, preferredPlaybackIndex, regionalPlaybackHint, recoverySources, sourceHost } from "@/lib/playback-help";
+import { isRegionalPlaybackSource, isWizardingCenter, matchesPlaybackSource, needsPlaybackBuffer, nextPlaybackRecovery, preferredPlaybackIndex, regionalPlaybackHint, recoverySources, sourceHost } from "@/lib/playback-help";
 import styles from "./vod-player.module.css";
 import { compatibleMediaIndex } from "@/lib/media-compatibility";
 import { mediaDeliveryRoutes } from "@/lib/media-delivery";
@@ -61,6 +61,8 @@ export function VodPlayer({
   const [delivery, setDelivery] = useState({ url: "", index: 0 });
   const handledDeliveryFailure = useRef<HTMLMediaElement | null>(null);
   const handledSourceFailure = useRef<HTMLMediaElement | null>(null);
+  const playingVideo = useRef<HTMLMediaElement | null>(null);
+  const lastReconnect = useRef<number | null>(null);
   const automaticSwitches = useRef(0);
   const bufferFailure = useRef<((video:HTMLMediaElement|null,code:number,detail:string)=>void)|null>(null);
   const [speed, setSpeed] = useState("1");
@@ -88,13 +90,13 @@ export function VodPlayer({
     [isSeries, links, title],
   );
   const active = playableSources[activeIndex] ?? playableSources[0];
-  const deliveryRoutes = mediaDeliveryRoutes(active);
+  const deliveryRoutes = useMemo(() => mediaDeliveryRoutes(active), [active]);
   const deliveryIndex = delivery.url === active?.url ? delivery.index : 0;
   const playbackUrl = deliveryRoutes[deliveryIndex] ?? active?.url;
   const mediaKey = `${sourceReady ? playbackUrl : "awaiting-source"}:${sourceRevision}`;
   useVideoFrameGuard(videoRef,sourceReady?mediaKey:undefined,(video,detail)=>sourceFailure(video,3,detail));
   useMediaWarmup(videoRef, sourceReady ? mediaKey : undefined);
-  const recoveries=useMemo(()=>active&&(mediaError||isDonyayeSerial(active))?recoverySources(active,playableSources,{differentServerFirst:mediaError>0&&mediaError!==3}):[],[active,playableSources,mediaError]);
+  const recoveries=useMemo(()=>active && mediaError ? recoverySources(active,playableSources,{differentServerFirst:mediaError!==3}):[],[active,playableSources,mediaError]);
   const nextRecovery=recoveries.find(({link})=>!failedSourceUrls.has(link.url));
   const t = getDictionary(locale);
   const controlsShowing = paused || settingsOpen || subtitlesOpen || selectionOpen || controlsVisible;
@@ -102,15 +104,15 @@ export function VodPlayer({
   const deliveryCount = deliveryRoutes.length;
   const tryDeliveryFallback = useCallback((video: HTMLMediaElement | null, code: number) => {
     if (!video || video !== videoRef.current) return false;
-    if (handledDeliveryFailure.current === video) return true;
+    if (handledDeliveryFailure.current === video || handledSourceFailure.current === video) return true;
     if (code === 3 || !logicalUrl || deliveryIndex >= deliveryCount - 1) return false;
     handledDeliveryFailure.current = video;
     pendingSeekRef.current = pendingSeekRef.current ?? video.currentTime ?? 0;
-    playAfterSourceReadyRef.current = playAfterSourceReadyRef.current || pendingPlayRef.current || !video.paused || !paused;
+    playAfterSourceReadyRef.current = playAfterSourceReadyRef.current || pendingPlayRef.current || !video.paused || playingVideo.current === video;
     setDelivery({ url: logicalUrl, index: deliveryIndex + 1 });
     setMediaError(0); setMediaErrorDetail(""); setMessage(""); setBuffering(true); setPaused(true);
     return true;
-  }, [logicalUrl, deliveryIndex, deliveryCount, paused]);
+  }, [logicalUrl, deliveryIndex, deliveryCount]);
 
   // Keep timeout recovery current without resetting its deadline on every
   // playback progress render or retaining a stale selection-dialog state.
@@ -126,6 +128,30 @@ export function VodPlayer({
     return () => clearTimeout(timer);
   }, [buffering, sourceReady, active, locale, t.player.sourceError, sourceRevision, deliveryIndex, deliveryCount, tryDeliveryFallback, selectionOpen]);
 
+  // A dropped connection can freeze the media clock without a waiting/error
+  // event. Leave initial loading and seeks to the normal buffer timeout.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || paused || selectionOpen || !sourceReady) return;
+    let position = video.currentTime;
+    let since = performance.now();
+    const reset = () => { position = video.currentTime; since = performance.now(); };
+    const timer = window.setInterval(() => {
+      if (document.hidden || video !== videoRef.current || playingVideo.current !== video ||
+          video.paused || video.ended || video.seeking || video.error || video.currentTime !== position) {
+        reset();
+        return;
+      }
+      if (performance.now() - since < 10_000) return;
+      if (!tryDeliveryFallback(video, 2)) bufferFailure.current?.(video, 2, "Playback stopped advancing for 10s");
+    }, 1000);
+    document.addEventListener("visibilitychange", reset);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", reset);
+    };
+  }, [mediaKey, paused, selectionOpen, sourceReady, tryDeliveryFallback]);
+
   useEffect(() => {
     let current = true;
     queueMicrotask(() => {
@@ -134,6 +160,7 @@ export function VodPlayer({
       pendingSeekRef.current = null; playAfterSourceReadyRef.current = autoPlay; pendingPlayRef.current = false;
       setFailedSourceUrls(new Set());
       automaticSwitches.current=0;
+      lastReconnect.current = null;
       if (!playableSources.length) {
         setSourceReady(false);
         setSelectionOpen(false);
@@ -194,11 +221,11 @@ export function VodPlayer({
       })),
     [isSeries, playableSources, t.player.source]
   );
-  const hasStructuredEpisodes = isSeries && sources.some((source) => source.season != null && source.episode != null);
+  const hasStructuredEpisodes = useMemo(() => isSeries && sources.some((source) => source.season != null && source.episode != null), [isSeries, sources]);
   const selectedIndex = selectionOpen ? choiceIndex : activeIndex;
   const selectedSeason = hasStructuredEpisodes ? sources[selectedIndex]?.season ?? sources.find((source) => source.season != null)?.season ?? 0 : 0;
   const selectedEpisode = hasStructuredEpisodes ? sources[selectedIndex]?.episode ?? sources.find((source) => source.season === selectedSeason)?.episode ?? 0 : 0;
-  const seasons = hasStructuredEpisodes
+  const seasons = hasStructuredEpisodes && selectionOpen
     ? [...new Set(sources.map((source) => source.season).filter((season): season is number => season != null))].sort((a, b) => a - b)
     : [];
 
@@ -213,7 +240,7 @@ export function VodPlayer({
   }
 
   function openEpisodes() { setChoiceIndex(activeIndex); setSelectionOpen(true); setSettingsOpen(false); }
-  const episodes = hasStructuredEpisodes
+  const episodes = hasStructuredEpisodes && selectionOpen
     ? [...new Set(sources.filter((source) => source.season === selectedSeason).map((source) => source.episode).filter((episode): episode is number => episode != null))].sort((a, b) => a - b)
     : [];
   const episodeVariants = useMemo(()=>selectionOpen ? sources
@@ -259,9 +286,14 @@ export function VodPlayer({
 
   function retrySource() {
     automaticSwitches.current=0;
+    lastReconnect.current = null;
     if (active?.url) setDelivery({ url: active.url, index: 0 });
     if (active?.url) setFailedSourceUrls(previous => { const next = new Set(previous); next.delete(active.url); return next; });
-    pendingSeekRef.current = videoRef.current?.currentTime || time || null;
+    reloadAt(pendingSeekRef.current ?? (videoRef.current?.currentTime || time || null));
+  }
+
+  function reloadAt(position: number | null) {
+    pendingSeekRef.current = position;
     playAfterSourceReadyRef.current = true;
     pendingPlayRef.current = false;
     setMediaError(0); setMediaErrorDetail(""); setMessage(""); setBuffering(true); setPaused(true);
@@ -285,10 +317,20 @@ export function VodPlayer({
   function sourceFailure(video:HTMLMediaElement|null,code:number,detail:string) {
     if(!active||!video||video!==videoRef.current||handledSourceFailure.current===video)return;
     handledSourceFailure.current=video;
+    // Reopen a previously working stream at its last position, including
+    // single-source films. A brief "playing" event must not create a retry loop.
+    const position = video.currentTime || time;
+    const interrupted = playingVideo.current === video;
+    if (code === 2 && interrupted && !selectionOpen && !video.ended &&
+        (lastReconnect.current === null || Math.abs(position - lastReconnect.current) >= 30)) {
+      lastReconnect.current = position;
+      reloadAt(position);
+      return;
+    }
     const failed=new Set(failedSourceUrls).add(active.url);
     setFailedSourceUrls(failed);
     const next=nextPlaybackRecovery(active,playableSources,failed,code,video);
-    const wantedPlayback=pendingPlayRef.current||playAfterSourceReadyRef.current||!video.paused;
+    const wantedPlayback=interrupted||pendingPlayRef.current||playAfterSourceReadyRef.current||!video.paused;
     if(!selectionOpen&&automaticSwitches.current<2&&next&&(wantedPlayback||!video.duration)){
       automaticSwitches.current++;
       changeSource(String(next.index),true);
@@ -298,7 +340,7 @@ export function VodPlayer({
     video.pause();
     pendingPlayRef.current=false;playAfterSourceReadyRef.current=false;
     setBuffering(false);setPaused(true);setMediaError(code);setMediaErrorDetail(detail);
-    setMessage(code===3?playbackFailureText(code,locale==='fa'):isDonyayeSerial(active)?regionalPlaybackHint(locale==='fa'):t.player.sourceError);
+    setMessage(code===3?playbackFailureText(code,locale==='fa',active):isRegionalPlaybackSource(active)?regionalPlaybackHint(locale==='fa',active):t.player.sourceError);
   }
 
   function changeSource(value: string, automatic=false) {
@@ -312,6 +354,7 @@ export function VodPlayer({
     }
     const next = playableSources[nextIndex];
     if (!next) return;
+    lastReconnect.current = null;
     setDelivery({ url: next.url, index: 0 });
     const sameEpisode = !isSeries || (next.season === active?.season && next.episode === active?.episode);
     pendingSeekRef.current = sameEpisode ? pendingSeekRef.current ?? videoRef.current?.currentTime ?? 0 : null;
@@ -320,7 +363,8 @@ export function VodPlayer({
     setMediaError(0);
     setMediaErrorDetail("");
     setMessage("");
-    const wasPlaying = Boolean(mediaError || pendingPlayRef.current || playAfterSourceReadyRef.current || (videoRef.current && !videoRef.current.paused));
+    const wasPlaying = Boolean(mediaError || pendingPlayRef.current || playAfterSourceReadyRef.current ||
+      (videoRef.current && (!videoRef.current.paused || playingVideo.current === videoRef.current)));
     pendingPlayRef.current = false;
     videoRef.current?.pause();
     setActiveIndex(nextIndex);
@@ -370,9 +414,9 @@ export function VodPlayer({
 
   return (
     <div className="player-shell">
-{mediaError !== 3 && isDonyayeSerial(active) && <aside className="source-region-notice" dir={locale === "fa" ? "rtl" : "ltr"}><strong>{locale === "fa" ? "برای پخش از دنیای سریال، VPN را خاموش کن" : "Donyaye Serial: turn off your VPN in Iran"}</strong><p>{regionalPlaybackHint(locale === "fa")}</p><button type="button" onClick={openEpisodes}>{locale==='fa'?'انتخاب دوبله، زیرنویس و منبع دیگر':'Choose audio, subtitles & source'}</button></aside>}
       <div
         ref={playerFrameRef}
+        data-watch-player={!tvMode || undefined}
         className={`${styles.player} pro-player ${paused ? "is-paused" : "is-playing"} ${controlsShowing ? "is-controls-visible" : "is-controls-hidden"}`}
         dir="ltr"
         tabIndex={0}
@@ -417,15 +461,15 @@ export function VodPlayer({
             setBuffering(needsPlaybackBuffer(event.currentTarget, pendingPlayRef.current || playAfterSourceReadyRef.current));
             bufferedRef.current = 0;
             setBuffered(0);
-          }}
-          onCanPlay={(event) => {
-            setBuffering(false);
+            // With metadata-only preload, a replacement may never reach
+            // canplay until play() requests data at the restored position.
             if (playAfterSourceReadyRef.current || tvAutoplay.current) {
               tvAutoplay.current = false;
               playAfterSourceReadyRef.current = false;
               attemptPlay(event.currentTarget);
             }
           }}
+          onCanPlay={() => setBuffering(false)}
           onWaiting={() => setBuffering(true)}
           onStalled={event => { if (needsPlaybackBuffer(event.currentTarget, pendingPlayRef.current || playAfterSourceReadyRef.current)) setBuffering(true); }}
           onTimeUpdate={(event) => {
@@ -444,9 +488,14 @@ export function VodPlayer({
             }
           }}
           onEnded={() => { pendingPlayRef.current = false; playAfterSourceReadyRef.current = false; setPaused(true); if (active?.url) { const progress = readProgress(); delete progress[active.url]; saveHistoryValue(PROGRESS_KEY, progress, "sarvnema-progress"); } }}
-          onPlaying={() => { automaticSwitches.current=0; pendingPlayRef.current = false; if (active?.url) setFailedSourceUrls(previous => { const next = new Set(previous); next.delete(active.url); return next; }); setBuffering(false); setMediaError(0); setMessage(""); }}
+          onPlaying={(event) => { playingVideo.current = event.currentTarget; automaticSwitches.current=0; pendingPlayRef.current = false; if (active?.url) setFailedSourceUrls(previous => { const next = new Set(previous); next.delete(active.url); return next; }); setBuffering(false); setMediaError(0); setMessage(""); }}
           onPlay={() => { setPaused(false); setControlsVisible(true); }}
-          onPause={() => { setPaused(true); setControlsVisible(true); }}
+          onPause={(event) => {
+            // Some browsers pause automatically before reporting a network error.
+            if (!event.currentTarget.error) playingVideo.current = null;
+            setPaused(true);
+            setControlsVisible(true);
+          }}
           onVolumeChange={(event) => { setMuted(event.currentTarget.muted); setVolume(String(event.currentTarget.volume)); }}
           onError={(event) => {
             if (event.currentTarget !== videoRef.current) return;
@@ -456,7 +505,7 @@ export function VodPlayer({
         />
 
         {mediaError > 0 && active && !settingsOpen && !selectionOpen && !subtitlesOpen && <PlayerRecovery
-          fa={locale === "fa"} regional={isDonyayeSerial(active)} onRetry={retrySource}
+          fa={locale === "fa"} source={active} onRetry={retrySource}
           code={mediaError} detail={mediaErrorDetail} sourceLabel={playbackEditionLabel(active,locale==='fa')}
           onNext={nextRecovery ? () => { changeSource(String(nextRecovery.index)); playAfterSourceReadyRef.current = true; } : undefined}
           nextLabel={nextRecovery ? sourcePublisher(nextRecovery.link,locale==="fa") : undefined}
@@ -486,6 +535,7 @@ export function VodPlayer({
 
         <MediaPlayerControls
           tvMode={tvMode}
+          pageShortcuts={!tvMode}
           mediaKey={mediaKey}
           frameRef={playerFrameRef} mediaRef={videoRef} paused={paused} time={time} duration={duration} buffered={buffered}
           rate={Number(speed)} onRate={value => updateSpeed(String(value))} onPlay={togglePlay} onSeek={value => seek(String(value))}
@@ -556,6 +606,17 @@ export function VodPlayer({
           </ResponsiveDialog>
         )}
       </div>
+      {mediaError !== 3 && isRegionalPlaybackSource(active) && (
+        <aside className={styles.sourceHelp} dir={locale === "fa" ? "rtl" : "ltr"}>
+          <details>
+            <summary>{isWizardingCenter(active)
+              ? locale === "fa" ? "پخش فقط با IP ایران" : "Iranian IP required"
+              : locale === "fa" ? "راهنمای پخش و VPN" : "Playback & VPN help"}</summary>
+            <p>{regionalPlaybackHint(locale === "fa", active)}</p>
+          </details>
+          <button type="button" onClick={openEpisodes}>{locale === "fa" ? "انتخاب نسخه" : "Choose version"}</button>
+        </aside>
+      )}
       {mediaError > 0 && active && <PlaybackHelp key={active.url} link={active} code={mediaError} fa={locale === "fa"} itemId={itemId}
         onRetry={retrySource}
         onChoose={() => { openEpisodes(); setControlsVisible(true); playerFrameRef.current?.scrollIntoView({ block: "center", behavior: "auto" }); }} />}

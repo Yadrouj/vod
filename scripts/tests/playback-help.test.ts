@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isDonyayeSerial, matchesPlaybackSource, needsPlaybackBuffer, playbackFailureText, preferredPlaybackIndex, recoverySources } from "../../lib/playback-help";
+import { isDonyayeSerial, isRegionalPlaybackSource, matchesPlaybackSource, needsPlaybackBuffer, playbackFailureText, preferredPlaybackIndex, recoverySources, regionalPlaybackHint } from "../../lib/playback-help";
 import type { VodLink } from "../../lib/types";
 import { GET } from "../../app/api/viewer-connection/route";
 
@@ -12,7 +12,16 @@ test("recovery prefers another server and never moves to another episode", () =>
   assert.deepEqual(recoverySources(source, [source, sameServer, nextEpisode, dub]).map(r => r.index), [3, 1]);
 });
 
-test("regional hints target DonyayeSerial, not every failing source", () => {
+test("regional playback guidance is specific to the source and distinguishes HEVC from network failures", () => {
+  const source = { url: "https://downloads.wizardingcenter.com/Series.S01E01.HEVC.mkv" };
+  assert.equal(isRegionalPlaybackSource(source), true);
+  assert.equal(isDonyayeSerial(source), false);
+  assert.equal(isRegionalPlaybackSource({ url: "https://downloads.wizardingcenter.com.invalid/Series.mkv" }), false);
+  assert.match(regionalPlaybackHint(false, source), /Iranian IP.*HEVC/);
+  assert.match(regionalPlaybackHint(true, source), /IP ایران.*HEVC/);
+  assert.doesNotMatch(regionalPlaybackHint(false, {url: source.url.replace("HEVC", "x264")}), /HEVC/);
+  assert.match(playbackFailureText(3, true, source), /HEVC/);
+  assert.doesNotMatch(playbackFailureText(3, true, source), /IP|VPN/);
   assert.equal(isDonyayeSerial({ url: "https://dls3.aparatchi-dlcenter.top/DonyayeSerial/a.mkv" }), true);
   assert.equal(isDonyayeSerial({ sourceProvider: "donyaye-serial" }), true);
   assert.equal(isDonyayeSerial({ url: "https://example.com/movie.mp4" }), false);

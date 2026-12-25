@@ -370,3 +370,22 @@
     transform: none !important;
   }
 }
+
+/* Reserve the controls' own line, independent of the featured artwork. */
+:global(.film-landing-shell) header.header:global(.gradient-menu) {
+  position: relative !important; inset: auto !important; background: #090e13;
+  color: #edf2f5; min-height: 68px; border-bottom: 1px solid #ffffff10;
+  padding-block: max(10px,env(safe-area-inset-top)) 10px;
+}
+:global(.film-landing-shell) header.header:global(.gradient-menu)::after { display: none; }
+@media (min-width:1100px) and (max-width:1439px) {
+  :global(.film-landing-shell) header.header:global(.gradient-menu) {
+    grid-template-columns: auto auto minmax(0,1fr) auto auto auto auto auto;
+    gap: 7px; padding-inline: 2.4%;
+  }
+  :global(.film-landing-shell) header.header:global(.gradient-menu) > :is(nav,.search,.archive,:global(.language-toggle)) { grid-column: auto; grid-row: auto; }
+  :global(.film-landing-shell) header.header:global(.gradient-menu) .navigation { justify-content: start; }
+  :global(.film-landing-shell) header.header:global(.gradient-menu) .navLink { font-size: 12px; padding-inline: 7px; }
+  :global(.film-landing-shell) header.header:global(.gradient-menu) .search { width: auto; }
+  :global(.film-landing-shell) header.header:global(.gradient-menu) .count { display: none; }
+}

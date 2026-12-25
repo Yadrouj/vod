@@ -132,6 +132,8 @@ test('observed failures are confirmed twice; 403/timeouts and exhausted budgets 
   }
   const limited = await refreshDonyayeLinks(source, { ...opts, observedFailures, limit: 1, probe: async () => ({ state: 'missing' }) });
   assert.equal(limited.report.quarantined, 0); assert.equal(limited.report.budgetExhausted, true);
+  const expired = await refreshDonyayeLinks(source, { ...opts, observedFailures, deadline: Date.now() - 1, probe: () => assert.fail("expired verification must not run") });
+  assert.equal(expired.report.quarantined, 0); assert.equal(expired.report.budgetExhausted, true);
 });
 
 test('new additions need media verification; restricted titles are never probed', async t => {

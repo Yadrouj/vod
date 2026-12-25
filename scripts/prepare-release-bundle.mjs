@@ -5,10 +5,12 @@ import { writeJsonAtomic } from './atomic-json.mjs';
 import { mergeMeloobitTracks } from './meloobit-source.mjs';
 import { canonicalizeTrackArtists, buildArtists, normalizeComparable } from './music-catalog.mjs';
 import { isMp3Prefix } from './melodify-source-recovery.mjs';
+import { hasMusicHeaders } from './music-header-check.mjs';
 import { contentRestriction } from '../lib/content-restrictions.mjs';
 import { streamVodArchiveItems } from './vod-json-stream.mjs';
 import { alternativeMediaKey } from '../lib/alternative-source-links.mjs';
 import { publicUrl, sourceIdentity } from './public-vod-sources.mjs';
+import { isPreviewPath } from './video-source-validation.mjs';
 
 const read = async (file, fallback) => {
   try { return JSON.parse(await readFile(file, 'utf8')); }
@@ -24,7 +26,8 @@ export function combineVideoSources(sources) {
     const old = items.get(idOf(item));
     const links = [...new Map([...(old?.links || []), ...(item.links || [])].filter(link => {
       try { const url = new URL(link.url); return /^https?:$/.test(url.protocol) && !url.username && !url.password
-        && /\.(?:mkv|mp4|m4v|webm|avi|mov|wmv|ts|m3u8|mpd)$/i.test(url.pathname) && link.mediaKind !== 'trailer'; }
+        && /\.(?:mkv|mp4|m4v|webm|avi|mov|wmv|ts|m3u8|mpd)$/i.test(url.pathname) && link.mediaKind !== 'trailer'
+        && !isPreviewPath(decodeURIComponent(url.pathname)); }
       catch { return false; }
     }).map(link => [link.url, link])).values()];
     if (!links.length) continue;
@@ -58,7 +61,7 @@ export function selectVideoUpdates(items, existing) {
   return { selected, heldBack };
 }
 
-export async function verifyMusicSources(tracks, { fetchImpl = fetch, gapMs = 350, timeoutMs = 8000, workers = 3 } = {}) {
+export async function verifyMusicSources(tracks, { fetchImpl = fetch, gapMs = 350, timeoutMs = 8000, workers = 3, headersOnly = false } = {}) {
   const checks = new Map(); let nextStart = 0;
   const check = source => {
     if (!checks.has(source.url)) checks.set(source.url, (async () => {
@@ -68,6 +71,10 @@ export async function verifyMusicSources(tracks, { fetchImpl = fetch, gapMs = 35
       await new Promise(resolve => setTimeout(resolve, Math.max(0, start - Date.now())));
       const checkedAt = new Date().toISOString(); let reader;
       try {
+        if (headersOnly) {
+          const response = await fetchImpl(source.url, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
+          return { available: hasMusicHeaders(response), checkedAt, status: response.status, verification: 'headers-v1' };
+        }
         const response = await fetchImpl(source.url, { redirect: 'error', headers: { Range: 'bytes=0-4095', 'Accept-Encoding': 'identity', 'User-Agent': 'SarvNemaCatalogBot/1.0' }, signal: AbortSignal.timeout(timeoutMs) });
         reader = response.body?.getReader();
         const prefix = await reader?.read();
@@ -162,7 +169,7 @@ async function main() {
       return checked?.available && checked.verification === 'media-prefix-v1' && Date.now() - Date.parse(checked.checkedAt) >= 0 && Date.now() - Date.parse(checked.checkedAt) < 86400000 ? { ...source, available: true, verification: checked.verification, checkedAt: checked.checkedAt } : source;
     });
   }
-  const verified = await verifyMusicSources(candidates.filter(isIndividualMusicRelease));
+  const verified = await verifyMusicSources(candidates.filter(isIndividualMusicRelease), { headersOnly: process.env.MUSIC_HEADERS_ONLY === '1' });
   const base = await read(option('--music-baseline') || 'public/data/music-index.json', { tracks: [], artists: [] });
   const combined = mergeMeloobitTracks(base.tracks, verified.tracks);
   const incomingUrls = new Set(verified.tracks.flatMap(track => track.sources.map(source => source.url)));

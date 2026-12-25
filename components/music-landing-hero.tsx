@@ -12,7 +12,7 @@ type Props={tracks:MusicHeroTrack[];archiveStats?:MusicArchiveStats;initialQuery
 export function MusicLandingHero({tracks,archiveStats,initialQuery='',initialKind='all',iranian=true}:Props){
  const [index,setIndex]=useState(0),track=tracks[index%Math.max(1,tracks.length)];
  const title=track?.persianTitle||track?.title||'موسیقی سرونما',artist=track?.artists.map(a=>a.name).join(' · ')||'';
- return <section data-search-mode={!iranian||undefined} className={styles.hero} aria-label="کشف موسیقی" dir="rtl">
+ return <section data-music-hero data-search-mode={!iranian||undefined} className={styles.hero} aria-label="کشف موسیقی" dir="rtl">
   <div className={styles.copy}><span className={styles.kicker}><Radio size={18}/> استودیوی موسیقی سرونما</span>
    <h1>{iranian ? 'نوبتِ شنیدنه.' : 'جست‌وجوی موسیقی'}</h1>
    {iranian && <p>یک صدا پیدا کن، یا بگذار یک میکس کامل همراهت بماند.</p>}

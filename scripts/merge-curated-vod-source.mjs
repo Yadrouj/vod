@@ -1,5 +1,5 @@
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { once } from "node:events";
 import path from "node:path";
 import process from "node:process";
@@ -109,7 +109,9 @@ await new Promise((resolve, reject) => {
   output.once("error", reject);
   output.end(resolve);
 });
-await replaceFile(temporary, OUTPUT);
+// Both files are in the same directory. A single rename keeps the live archive
+// present even if the scheduler stops us exactly at the publication deadline.
+await rename(temporary, OUTPUT);
 
 const report = {
   generatedAt: now,
@@ -291,15 +293,3 @@ function unique(values) { return [...new Set(values.filter((value) => value != n
 function newestDate(a, b) { return Date.parse(a ?? "") >= Date.parse(b ?? "") ? a ?? b ?? null : b ?? a ?? null; }
 function sortLinks(a, b) { return (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0) || Number.parseInt(b.quality ?? "0", 10) - Number.parseInt(a.quality ?? "0", 10) || a.url.localeCompare(b.url); }
 async function writeJsonAtomic(file, value) { await mkdir(path.dirname(file), { recursive: true }); const temp = `${file}.${process.pid}.tmp`; await writeFile(temp, JSON.stringify(value)); await rename(temp, file); }
-async function replaceFile(source, target) {
-  const backup = `${target}.backup-${process.pid}`;
-  let hasBackup = false;
-  try {
-    try { await rename(target, backup); hasBackup = true; } catch (error) { if (error?.code !== "ENOENT") throw error; }
-    await rename(source, target);
-    if (hasBackup) await unlink(backup).catch(() => undefined);
-  } catch (error) {
-    if (hasBackup) await rename(backup, target).catch(() => undefined);
-    throw error;
-  }
-}

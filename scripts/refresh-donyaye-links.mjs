@@ -5,14 +5,14 @@ import { donyayeLinkKey, applyDonyayeLinkUpdates, mergeDonyayeUpdateSets } from 
 import { contentRestriction } from '../lib/content-restrictions.mjs';
 import { probeDonyayeMedia } from './donyaye-link-health.mjs';
 
-export async function refreshDonyayeLinks(source, { titleDir, initial, probe = probeDonyayeMedia, limit = 800, observedFailures = [], onProgress = () => {} } = {}) {
+export async function refreshDonyayeLinks(source, { titleDir, initial, probe = probeDonyayeMedia, limit = 800, deadline = Infinity, observedFailures = [], onProgress = () => {} } = {}) {
   let updates = mergeDonyayeUpdateSets(initial || { version: 1, items: {} }, { version: 1, items: {} });
   const report = { sourceTitles: source.items.length, comparedTitles: 0, probes: 0, added: 0, replaced: 0, keptHealthy: 0,
     unavailableCandidates: 0, restrictedSkipped: 0, quarantined: 0, restored: 0, recheckedHealthy: 0, budgetExhausted: false, checks: [], titleReadFailures: [] };
   const cache = new Map();
   const check = async url => {
     if (cache.has(url)) return cache.get(url);
-    if (report.probes >= limit) { report.budgetExhausted = true; return { state: 'budget-exhausted' }; }
+    if (report.probes >= limit || Date.now() >= deadline) { report.budgetExhausted = true; return { state: 'budget-exhausted' }; }
     report.probes++;
     const result = await probe(url); cache.set(url, result);
     report.checks.push({ url, ...result });
@@ -33,6 +33,7 @@ export async function refreshDonyayeLinks(source, { titleDir, initial, probe = p
   }
   for (const id of observed.keys()) if (!incomingItems.has(id)) incomingItems.set(id, { imdbCode: id, links: [] });
   for (const incoming of incomingItems.values()) {
+    if (Date.now() >= deadline) { report.budgetExhausted = true; break; }
     const id = incoming.imdbCode || incoming.id;
     if (!/^tt\d{5,12}$/.test(id)) continue;
     if (contentRestriction(incoming)) { report.restrictedSkipped++; continue; }
@@ -56,7 +57,7 @@ export async function refreshDonyayeLinks(source, { titleDir, initial, probe = p
       if (![...(raw.links || []), ...(raw.f2myExtraLinks || [])].some(link => link.url === url) && !donyayeLinkKey(url)?.includes(`/${id}/`)) continue;
       let checked = await check(url);
       if (checked.state === 'missing') {
-        if (report.probes >= limit) { report.budgetExhausted = true; continue; }
+        if (report.probes >= limit || Date.now() >= deadline) { report.budgetExhausted = true; continue; }
         // Confirm absence independently, not using the URL cache.
         report.probes++; checked = await probe(url);
         report.checks.push({ url, confirmation: true, ...checked });
@@ -113,7 +114,12 @@ async function main() {
   const source = await read(sourceFile);
   if (!Array.isArray(source.items) || !source.items.length) throw new Error('Empty/invalid source snapshot; repairs preserved');
   const failures = process.env.DONYAYE_REPAIR_FAILURES_FILE ? await read(process.env.DONYAYE_REPAIR_FAILURES_FILE) : [];
+  // Hundreds of sequential eight-second timeouts must not consume the
+  // entire video job before the series and publication steps can start.
+  const maintenanceDeadline = Number(process.env.MAINTENANCE_DEADLINE) || Infinity;
+  const budget = Number(process.env.DONYAYE_REPAIR_BUDGET_MS) || (Number.isFinite(maintenanceDeadline) ? 120_000 : Infinity);
   const result = await refreshDonyayeLinks(source, { titleDir: path.join(dataDir, 'titles'),
+    deadline: Math.min(maintenanceDeadline, Date.now() + budget),
     initial: mergeDonyayeUpdateSets(bundled, previous), observedFailures: failures,
     onProgress: progress => console.log(JSON.stringify({ phase: 'donyaye-media-verification', ...progress })),
     limit: Math.max(1, Math.min(5000, Number(process.env.DONYAYE_REPAIR_PROBE_LIMIT) || 800)) });

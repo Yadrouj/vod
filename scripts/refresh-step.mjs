@@ -8,7 +8,9 @@ import path from "node:path";
 export async function refreshStep(label, script, args = []) {
   const publishes = script.includes("build-") || script.includes("merge-") || script.includes("release-monitor") || script.includes("scrape-curated-vod-sources") || script.includes("scrape-public-vod-sources") || args.includes("--rebuild-only");
   const day = publishes ? null : process.env.MAINTENANCE_RUN_DAY;
-  const file = path.join("data", "refresh-checkpoints", `${createHash("sha256").update(JSON.stringify([script, args])).digest("hex")}.json`);
+  const checkpointDir = path.resolve(process.env.MAINTENANCE_CHECKPOINT_DIR || "data/refresh-checkpoints");
+  if (path.dirname(checkpointDir) !== path.resolve("data")) throw new Error("MAINTENANCE_CHECKPOINT_DIR must be a directory directly under data/");
+  const file = path.join(checkpointDir, `${createHash("sha256").update(JSON.stringify([script, args])).digest("hex")}.json`);
   if (day) {
     try { if (JSON.parse(await readFile(file, "utf8")).day === day) return "already-completed"; } catch { /* Not completed yet. */ }
   }

@@ -19,3 +19,32 @@
 .hero.hero[data-search-mode] .copy h1{font-size:1.45rem}
 @media(max-width:760px){.hero.hero:not([data-search-mode]){grid-template-columns:minmax(0,1fr);padding:17px;gap:9px}.hero.hero .feature{grid-template-columns:66px minmax(0,1fr);max-width:none;background:#0002;border-top:1px solid #fff2;padding:9px 4px 0;border-radius:0}.hero.hero .art{box-shadow:none}.hero.hero .copy h1{font-size:2.3rem}.hero.hero .caption button{font-size:.7rem}.hero.hero .copy>p{margin:4px 0 9px}}
 .fallbackDisc{position:absolute;inset:0;margin:auto;color:#b9939a;max-width:72%;max-height:72%}.art>img{position:relative}
+
+/* Keep search and the start of the shelves visible together. */
+.hero[data-music-hero]:not([data-search-mode]) {
+  gap: 18px clamp(26px,6vw,92px);
+  padding: clamp(22px,3vw,42px) clamp(24px,4vw,62px) 22px;
+  background: radial-gradient(ellipse at 16% 22%, #4a3b58, transparent 51%), #211d29;
+}
+.hero[data-music-hero] .copy h1 { font-size:clamp(36px,4.6vw,68px); line-height:1.3; }
+.hero[data-music-hero] .feature { max-width:242px; padding-top:0; }
+.hero[data-music-hero] .caption { margin:14px 0 0; }
+.hero[data-music-hero] .art { border-radius:16px !important; box-shadow:0 12px 26px #0004; }
+.hero[data-music-hero] .search { max-width:690px; }
+.hero[data-music-hero] .archive { margin:0; padding-top:12px; }
+:global(html[data-season="christmas"]) .hero[data-music-hero] {
+  background:radial-gradient(ellipse at 19% 38%,#295142,transparent 52%), linear-gradient(105deg,#112e29,#0d1f1f);
+  border-color:#e4f6e027;
+}
+:global(html[data-season="christmas"]) .hero :is(.kicker,.editionsLink) { color:#ffdf9d; }
+:global(html[data-season="christmas"]) .hero .play { background:#ffdf9d; color:#152422; }
+:global(html[data-season="christmas"]) .hero .copy>p { color:#cfdfd8; }
+:global(html[data-season="christmas"]) .hero .archive { color:#b4cec4; border-color:#ccf4dd24; }
+@media (max-width:800px) {
+  .hero[data-music-hero]:not([data-search-mode]) { grid-template-columns:minmax(0,1fr); padding:18px 16px; gap:12px; }
+  .hero[data-music-hero] .feature { max-width:none; padding-top:12px; }
+  .hero[data-music-hero] .caption { margin:0; align-items:center; }
+  .hero[data-music-hero] .copy h1 { font-size:clamp(28px,7vw,40px); }
+  .hero[data-music-hero] .copy>p { margin:6px 0 14px; line-height:1.8; }
+  .hero[data-music-hero] .art { border-radius:12px !important; }
+}

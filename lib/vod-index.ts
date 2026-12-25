@@ -7,7 +7,7 @@ import { matchVodSearch } from "./vod-search-match";
 import { persianTitleOrFallback } from "./title-display";
 import { addMoviezlandProfiles } from "./moviezland-profiles";
 import { cachedFamilyMovieCount, familyMovieReleaseRevision } from './familymovie-release';
-import { catalogFacets, matchesFacet, normalizeCardFacets } from './catalog-facets.mjs';
+import { catalogFacets, facetValue, matchesFacet, normalizeCardFacets } from './catalog-facets.mjs';
 import { applyCurrentVideoReleaseIndex } from './current-video-release';
 import { canonicalVodIndex, loadVodIdentities, type VodIdentityRegistry } from './vod-identities';
 import {loadSearchMetadata} from './vod-search-metadata';
@@ -55,32 +55,55 @@ const homeIndexCache: FileCache<VodCatalogIndex> = {};
 const oldIranianIndexCache: FileCache<VodCatalogIndex> = {};
 const enrichedIndexes = new WeakMap<VodCatalogIndex, { registry: VodIdentityRegistry; value: VodCatalogIndex }>();
 const searchBases = new WeakMap<VodCatalogIndex, { registry: VodIdentityRegistry; value: VodCatalogIndex }>();
-function mainInputs() {
-  return Promise.all([loadFreshJson(path.join(DATA_DIR, "vod-index.json"), indexCache), loadVodIdentities(), loadSearchMetadata()]);
+// The tsx server preloads the catalog and spelling dictionary before readiness.
+// Next's page and API bundles have independent module caches in the same Node
+// process. Reuse the warmed loaders (including their file refresh checks) there.
+// Publisher availability remains local to the runtime that refreshed its URLs.
+function createCatalogLoaders() {
+  return {
+    directory: DATA_DIR,
+    async main(searchOnly: boolean) {
+      const [index, registry] = await Promise.all([
+        loadFreshJson(path.join(DATA_DIR, "vod-index.json"), indexCache), loadVodIdentities(), loadSearchMetadata(),
+      ]);
+      return searchOnly ? searchBase(index, true, registry) : enrichLegacyCards(index, true, registry);
+    },
+    async compact(classics: boolean) {
+      const file = path.join(DATA_DIR, classics ? "vod-old-iranian.json" : "vod-home.json");
+      const [index, registry] = await Promise.all([
+        loadFreshJson(file, classics ? oldIranianIndexCache : homeIndexCache), loadVodIdentities(),
+      ]);
+      return enrichLegacyCards(index, !classics, registry);
+    },
+    matchVodSearch,
+    // Only immutable, normalized snapshots participate. Changed files,
+    // identities or availability create new arrays and release old sorts.
+    sectionOrders: new WeakMap<VodCard[], Map<string, VodCard[]>>(),
+  };
 }
 
+const runtime = globalThis as typeof globalThis & { sarvnemaVodCatalog?: ReturnType<typeof createCatalogLoaders> };
+const loaders = process.env.NODE_ENV === "production" && runtime.sarvnemaVodCatalog?.directory === DATA_DIR
+  ? runtime.sarvnemaVodCatalog : createCatalogLoaders();
+if (process.env.NODE_ENV === "production") runtime.sarvnemaVodCatalog = loaders;
+const { sectionOrders } = loaders;
+
 export async function loadVodIndex(): Promise<VodCatalogIndex> {
-  const [index, registry] = await mainInputs();
-  return withLiveAvailability(enrichLegacyCards(index, true, registry));
+  return withLiveAvailability(await loaders.main(false));
 }
 
 // Search fields do not change when one publisher renews a file URL.
 export async function loadVodSearchIndex(): Promise<VodCatalogIndex> {
-  const [index, registry] = await mainInputs();
-  return searchBase(index, true, registry);
+  return loaders.main(true);
 }
 
 export async function loadVodHomeIndex(): Promise<VodCatalogIndex> {
-  return Promise.all([loadFreshJson(path.join(DATA_DIR, "vod-home.json"), homeIndexCache), loadVodIdentities()])
-    .then(([index, registry]) => withLiveAvailability(enrichLegacyCards(index, true, registry)))
-    .catch(() => loadVodIndex());
+  return loaders.compact(false).then(withLiveAvailability).catch(() => loadVodIndex());
 }
 
 /** Avoid parsing the complete 21k-title catalog for the 901-title classic collection. */
 export async function loadOldIranianVodIndex(): Promise<VodCatalogIndex> {
-  return Promise.all([loadFreshJson(path.join(DATA_DIR, "vod-old-iranian.json"), oldIranianIndexCache), loadVodIdentities()])
-    .then(([index, registry]) => withLiveAvailability(enrichLegacyCards(index, false, registry)))
-    .catch(() => loadVodIndex());
+  return loaders.compact(true).then(withLiveAvailability).catch(() => loadVodIndex());
 }
 
 function searchBase(index: VodCatalogIndex, includeNew: boolean, registry: VodIdentityRegistry): VodCatalogIndex {
@@ -88,6 +111,7 @@ function searchBase(index: VodCatalogIndex, includeNew: boolean, registry: VodId
   if (cached?.registry === registry) return cached.value;
   const supplemented = canonicalVodIndex(addMoviezlandProfiles(applyCurrentVideoReleaseIndex(index, includeNew), includeNew), registry);
   const value = { ...supplemented, items: supplemented.items.map(normalizeCardTitle) };
+  sectionOrders.set(value.items, new Map());
   searchBases.set(index,{registry,value}); return value;
 }
 function enrichLegacyCards(index: VodCatalogIndex, includeNew: boolean, registry: VodIdentityRegistry): VodCatalogIndex {
@@ -122,6 +146,7 @@ function withLiveAvailability(base:VodCatalogIndex) {
   const items=base.items.map(patch);
   const value=items.every((item,i)=>item===base.items[i]) && !base.sections.some(s=>s.items.some(i=>patch(i)!==i))
     ? base : {...base,items,sections:base.sections.map(section=>({...section,items:section.items.map(patch)}))};
+  if (value !== base) sectionOrders.set(items, new Map());
   liveIndexes.set(base,{revision,value});return value;
 }
 
@@ -142,14 +167,18 @@ export function browseVodIndex(index: VodCatalogIndex, params: BrowseParams, req
   const needle = (params.q ?? "").trim().toLowerCase();
   const section = params.section || "all";
   const type = params.type || "all";
-  const genre = params.genre || "All";
-  const country = params.country || "All";
-  const language = params.language || "All";
+  const normalized = sectionOrders.has(index.items);
+  const genre = facetFilter('genre', params.genre, normalized);
+  const country = facetFilter('country', params.country, normalized);
+  const language = facetFilter('language', params.language, normalized);
   const year = params.year || "All";
   const quality = params.quality || "All";
 
-  const search = needle ? matchVodSearch(index.items, needle) : null;
-  const sectioned = search && section==="all" ? search.items : selectSection(index.items, section);
+  const search = needle ? loaders.matchVodSearch(index.items, needle) : null;
+  // The film and series hubs use the same rating order as the corresponding
+  // home shelves. Reuse it for each page and each incremental archive batch.
+  const order = section !== "all" ? section : type === "movie" ? "best-movies" : type === "series" ? "best-series" : "all";
+  const sectioned = search && section==="all" ? search.items : selectSection(index.items, order);
   const matchingIds = search && section!=="all" ? new Set(search.items.map(item => item.imdbCode)) : null;
   const filtered = sectioned.filter((item) => {
     const matchesQuery = !matchingIds || matchingIds.has(item.imdbCode);
@@ -157,9 +186,9 @@ export function browseVodIndex(index: VodCatalogIndex, params: BrowseParams, req
     return (
       matchesQuery &&
       (type === "all" || item.type === type) &&
-      (genre.toLowerCase() === "all" || matchesFacet('genre', [...item.genres, ...(item.persianGenres ?? [])], genre)) &&
-      (country.toLowerCase() === "all" || matchesFacet('country', [...item.countries, ...(item.persianCountries ?? [])], country)) &&
-      (language.toLowerCase() === "all" || matchesFacet('language', [...item.languages, ...(item.persianLanguages ?? [])], language)) &&
+      (!genre || genre(item.genres, item.persianGenres)) &&
+      (!country || country(item.countries, item.persianCountries)) &&
+      (!language || language(item.languages, item.persianLanguages)) &&
       (year === "All" || String(item.year) === year) &&
       (quality === "All" || item.qualities.includes(quality)) &&
       (item.imdbRating ?? 0) >= minScore
@@ -183,6 +212,15 @@ export function browseVodIndex(index: VodCatalogIndex, params: BrowseParams, req
   };
 }
 
+// Normalize the requested label once. Raw indexes from other callers may
+// still contain bilingual, compound or non-canonical labels.
+function facetFilter(kind: "genre" | "country" | "language", value: string | undefined, normalized: boolean) {
+  if (!value || value.toLowerCase() === "all") return;
+  if (!normalized) return (values: string[], persian?: string[]) => matchesFacet(kind, [...values, ...(persian ?? [])], value);
+  const canonical = facetValue(kind, value);
+  return (values: string[]) => Boolean(canonical && values.includes(canonical));
+}
+
 export function queryString(params: Record<string, string | number | undefined>) {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
@@ -195,6 +233,18 @@ export function queryString(params: Record<string, string | number | undefined>)
 }
 
 function selectSection(items: VodCard[], section: string) {
+  const orders = sectionOrders.get(items);
+  if (!orders) return sortSection(items, section);
+  // Bound cache size to known sections, regardless of the URL parameters.
+  const key = Object.hasOwn(SECTION_LABELS, section) ? section : "all";
+  const cached = orders.get(key);
+  if (cached) return cached;
+  const selected = sortSection(items, key);
+  orders.set(key, selected);
+  return selected;
+}
+
+function sortSection(items: VodCard[], section: string) {
   if (section === "top-imdb") {
     return [...items].filter((item) => (item.imdbVotes ?? 0) >= 10000).sort(ratingSort).slice(0, 250);
   }
@@ -259,5 +309,6 @@ async function loadFreshJson<T>(file: string, cache: FileCache<T>): Promise<T> {
 
 /** Full, unpaged section selection for API consumers such as bot adapters. */
 export function selectVodSection(items: VodCard[], section: string) {
-  return selectSection(items, section);
+  const selected = selectSection(items, section);
+  return sectionOrders.has(items) ? selected.slice() : selected;
 }

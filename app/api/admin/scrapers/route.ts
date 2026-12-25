@@ -74,10 +74,16 @@ async function buildSnapshot() {
   const local = record(value(maintenance, "local"));
   const stateDays = record(value(state, "days"));
   const completedToday = record(value(stateDays, String(value(local, "day") || "")));
+  const attempts = record(record(state?.lastDailyTrigger).attempts);
   const jobs = await Promise.all(DAILY_JOBS.map(async (job) => {
     const source = config.sources.find((item) => item.id === job.id) || { id: job.id, name: job.id, siteUrl: "", scraper: job.script, enabled: true, startHour: config.schedule.startHour, endHour: config.schedule.endHour, days: config.schedule.days, kind: "known" };
     const status = await latestStatus(statusFiles[job.id] || []);
-    const step = stepMap.get(job.id);
+    const attempt = record(attempts[job.id]);
+    const sourceCheckedAt = stringValue(status?.updatedAt || status?.checkedAt || status?.generatedAt || status?.attemptedAt);
+    // A daytime heartbeat replaces the current steps. Keep the last finished
+    // nightly result until a newer provider run supersedes it.
+    const lastFinished = stringValue(attempt.finishedAt);
+    const step = stepMap.get(job.id) ?? (lastFinished && (!sourceCheckedAt || lastFinished >= sourceCheckedAt) ? attempt : undefined);
     const dailyCompletedAt = stringValue(value(completedToday, job.id));
     const jobState = stringValue(value(step, "state")) || stringValue(value(status, "state")) || (dailyCompletedAt ? "completed" : value(maintenance, "state") === "waiting" ? "waiting" : "idle");
     return {
@@ -85,7 +91,7 @@ async function buildSnapshot() {
       script: job.script,
       state: jobState,
       phase: value(step, "state") === "running" ? "در حال دریافت" : stringValue(value(status, "phase")) || stringValue(value(maintenance, "reason")) || "هنوز اجرا نشده",
-      lastCheckedAt: stringValue(value(status, "updatedAt") || value(status, "generatedAt") || value(status, "attemptedAt") || value(step, "finishedAt") || dailyCompletedAt || value(maintenance, "checkedAt")),
+      lastCheckedAt: stringValue(step?.finishedAt) || sourceCheckedAt || dailyCompletedAt,
       startedAt: stringValue(value(status, "startedAt") || value(step, "startedAt")),
       current: stringValue(value(status, "currentTitle") || value(status, "current")),
       counts: counts(status),

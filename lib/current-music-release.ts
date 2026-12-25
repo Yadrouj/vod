@@ -10,9 +10,10 @@ import { regionalMusicReleases } from './regional-music-collections';
 import { uploadedMusic } from './uploaded-music';
 import mostafaJavidan from './data/mostafa-javidan.json';
 import december11 from './data/media-refresh-2026-12-11-music.json';
+import december25 from './data/media-refresh-2026-12-25-music.json';
 
 const batches: MusicReleaseBundle[] = [];
-for (const fresh of [refreshed,today,december4,december11] as unknown as MusicReleaseBundle[])
+for (const fresh of [refreshed,today,december4,december11,december25] as unknown as MusicReleaseBundle[])
   for (let start = 0; start < fresh.tracks.length; start += 180) batches.push({ ...fresh, tracks: fresh.tracks.slice(start, start + 180) });
 const releases = [previous, latest, musicdelRelease, ...regionalMusicReleases, ...batches, uploadedMusic, mostafaJavidan] as unknown as MusicReleaseBundle[];
 /** Invalidate compact suggestion snapshots whenever a bundled refresh changes. */

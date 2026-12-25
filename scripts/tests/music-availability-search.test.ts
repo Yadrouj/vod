@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { suggestMusicAsync } from "../../lib/music-search-worker";
-import { musicSuggestionReader, projectMusic } from "../../lib/music-suggest";
+import { includeMusicArrivals, musicSuggestionReader, projectMusic } from "../../lib/music-suggest";
 import { findMusicArtist, musicForArtistIndex, searchMusic } from "../../lib/music";
 import { groupArtistProfiles, groupMusicCatalog } from "../../lib/music-artist-groups";
 import { gains, mixTracks } from "../../lib/music-automix";
@@ -19,6 +19,18 @@ const song: MusicTrack = {
   publishedAt: null, category: "موسیقی ایرانی", sources: [],
   folder: { root: "Music", year: null, month: null, day: null },
 };
+
+test("the suggestion worker adds checked releases to an older snapshot exactly once", () => {
+  const snapshot = projectMusic({ artists: [singer], tracks: [song] }, "before-release");
+  const fresh = includeMusicArrivals(snapshot);
+  assert.ok(fresh.tracks.length > 1);
+  assert.equal(snapshot.tracks.length, 1);
+  assert.equal(fresh.tracks.filter(track => track.id === song.id).length, 1);
+  assert.equal(new Set(fresh.tracks.map(track => track.id)).size, fresh.tracks.length);
+  const slugs = new Set(fresh.artists.map(artist => artist.slug));
+  assert.ok(fresh.tracks.every(track => track.artistIds.every(slug => slugs.has(slug))));
+  assert.equal(includeMusicArrivals(fresh), fresh);
+});
 
 test("music suggestions resolve Persian and English tracks, artist aliases and album links", () => {
   const find = musicSuggestionReader(projectMusic({ artists: [singer], tracks: [song] }, "test"));

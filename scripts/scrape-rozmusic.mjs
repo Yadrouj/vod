@@ -70,7 +70,7 @@ let refreshedTrackOrder = 0;
 
 async function main() {
   const [previous, detailCache, musicsFaSource, classicsSource, foreignSource, remiixbazSource, worldofmusicSource, checkpoint, meloobitSource] = await Promise.all([
-    readJson(OUTPUT, emptyIndex()),
+    readPublishedIndex(),
     readJson(CACHE, {}),
     readJson(MUSICS_FA_OUTPUT, []),
     readJson(CLASSICS_OUTPUT, { tracks: [] }),
@@ -176,20 +176,26 @@ async function main() {
   const trackList = preserveMusicIdentities(previous.tracks ?? [], mergeMeloobitTracks(mergeProviderTracks([...tracks.values()], musicsFaSource, classicsSource.tracks ?? [], foreignSource.tracks ?? [], remiixbazSource.tracks ?? [], worldofmusicSource.tracks ?? []), meloobitSource.tracks ?? [], previous.tracks ?? []))
     .map((track) => canonicalizeTrackArtists(track, track.sourceUrl))
     .sort((left, right) => (right.publishedAt ?? "").localeCompare(left.publishedAt ?? "") || right.id.localeCompare(left.id));
+  const previousProfiles = new Map((previous.artists ?? []).map(artist => [artist.slug, artist]));
   const profileBySlug = new Map([
     ...(remiixbazSource.artistProfiles ?? []),
     ...(worldofmusicSource.artists ?? []),
   ].map((profile) => [profile.slug, profile]));
   const artists = buildCanonicalArtists(trackList).map((artist) => {
+    // A fresh worker can have only a few pages of provider caches. Preserve
+    // artist biographies and artwork while rebuilding track membership.
+    const old = previousProfiles.get(artist.slug);
     const profile = profileBySlug.get(artist.slug);
-    if (!profile) return artist;
+    if (!profile && !old) return artist;
     return {
       ...artist,
-      name: profile.name || artist.name,
-      sourceUrl: profile.sourceUrl || artist.sourceUrl,
-      profileSourceUrl: profile.profileSourceUrl || artist.profileSourceUrl,
-      profileImageUrl: profile.profileImageUrl || artist.profileImageUrl,
-      bio: profile.bio || artist.bio,
+      name: profile?.name || old?.name || artist.name,
+      sourceUrl: profile?.sourceUrl || old?.sourceUrl || artist.sourceUrl,
+      profileSourceUrl: profile?.profileSourceUrl || old?.profileSourceUrl || artist.profileSourceUrl,
+      profileImageUrl: profile?.profileImageUrl || old?.profileImageUrl || artist.profileImageUrl,
+      coverUrl: artist.coverUrl || old?.coverUrl || null,
+      bio: profile?.bio || old?.bio || artist.bio,
+      aliases: [...new Set([...(artist.aliases ?? []), ...(old?.aliases ?? [])])],
     };
   });
   const index = {
@@ -422,6 +428,18 @@ async function waitForRequestSlot() {
   if (wait) await sleep(wait);
 }
 async function mapPool(values, workers, callback) { let cursor = 0; await Promise.all(Array.from({ length: Math.min(workers, values.length || 1) }, async () => { while (true) { const index = cursor++; if (index >= values.length) return; await callback(values[index]); } })); }
+async function readPublishedIndex() {
+  // Only an explicit first import can start without the previous archive.
+  // Never replace a damaged or unreadable live file with a recent crawl.
+  let previous;
+  try { previous = JSON.parse(await readFile(OUTPUT, "utf8")); }
+  catch (error) {
+    if (error.code === "ENOENT" && !process.env.MAINTENANCE_DEADLINE) return emptyIndex();
+    throw error;
+  }
+  if (!Array.isArray(previous?.tracks)) throw new Error("Invalid published music index, refusing to replace it");
+  return previous;
+}
 async function readJson(file, fallback) { try { return JSON.parse(await readFile(file, "utf8")); } catch { return fallback; } }
 async function writeJsonAtomic(file, value) {
   await mkdir(path.dirname(file), { recursive: true });

@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, rm, utimes } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { mergeMelodifyCatalog } from "../../lib/music-library-merge";
+import { compareLibraryArrivals, mergeMelodifyCatalog, selectLibraryArrivals } from "../../lib/music-library-merge";
 import type { MusicArtist, MusicArtistIndex, MusicIndex, MusicLandingIndex, MusicTrack } from "../../lib/music-types";
 
 const singer: MusicArtist = { slug: "rezaya", name: "رضایا", aliases: ["رضایا"], sourceUrl: "", coverUrl: null, trackIds: [], trackCount: 10, categories: ["آهنگ"] };
@@ -12,6 +12,13 @@ const track = (id: number, artist = { ...singer, slug: "رضایا" }): MusicTra
   id: `melodify-${id}`, kind: "track", title: `Song ${id}`, persianTitle: "ترانه", artist, artists: [artist],
   coverUrl: null, description: null, sourceUrl: "", publishedAt: null, addedAt: "2026-09-27", category: "پاپ", moods: ["Workout", "Chill"],
   folder: { root: "Music", year: null, month: null, day: null }, sources: [{ kind: "stream", provider: "melodify", url: `/api/music/library/melodify-${id}.mp3`, label: "320" }],
+});
+
+test("library arrivals break equal dates by numeric ID on shelves and in the archive", () => {
+  const tracks = [track(10), track(2), { ...track(30), addedAt: "2026-09-28" }];
+  const expected = ["melodify-30", "melodify-2", "melodify-10"];
+  assert.deepEqual(selectLibraryArrivals(tracks, 3).map(item => item.id), expected);
+  assert.deepEqual(tracks.slice().sort(compareLibraryArrivals).map(item => item.id), expected);
 });
 
 test("existing singer profile gets every local song, tag, count and alias without duplicate artists", () => {
@@ -105,7 +112,7 @@ test("a library-only update invalidates full, landing, home and singer caches", 
   const updated = { ...empty, updatedAt: new Date(latest + 86_400_000).toISOString(), tracks: [track(1), track(2)] };
   const file = path.join(folder, "melodify-library.json");
   await writeFile(file, JSON.stringify(updated));
-  const now = Date.now() + 31_000;
+  let now = Date.now() + 31_000;
   await utimes(file, new Date(now), new Date(now));
   t.mock.method(Date, "now", () => now);
   for (const [position, load] of loaders.entries()) {
@@ -114,5 +121,25 @@ test("a library-only update invalidates full, landing, home and singer caches", 
     assert.equal(result.tracks.filter(item => item.id === 'melodify-1').length, 1);
     assert.equal(result.tracks.filter(item => item.id === 'melodify-2').length, 1);
     assert.equal(result.updatedAt, updated.updatedAt);
+  }
+  // The scrapers publish compact and full files separately. A failed read
+  // must not replace a good snapshot, poison later requests or block recovery.
+  const beforeFailure = await Promise.all(loaders.map(load => load()));
+  now += 31_000;
+  for (const [position, load] of loaders.entries()) {
+    const target = path.join(folder, Object.keys(files)[position]);
+    await writeFile(target, "{");
+    await utimes(target, new Date(now), new Date(now));
+    const readers = await Promise.all([load(), load()]);
+    assert.ok(readers.every(index => index === beforeFailure[position]));
+    assert.equal(await load(), beforeFailure[position]);
+    await writeFile(target, JSON.stringify(Object.values(files)[position]));
+    await utimes(target, new Date(now), new Date(now));
+  }
+  now += 31_000;
+  for (const [position, load] of loaders.entries()) {
+    const recovered = await load();
+    assert.notEqual(recovered, beforeFailure[position], "failed revision must be retried even if mtime stays the same");
+    assert.ok(recovered.tracks.some(item => item.id === "melodify-2"));
   }
 });

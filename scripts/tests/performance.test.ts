@@ -83,7 +83,11 @@ test("indexed music search preserves relevance, popularity, year and filters on 
     coverUrl: null, description: null, sourceUrl: "https://example.com", sources: [],
     folder: { root: "Music", year: null, month: null, day: null },
   });
-  const index = { tracks: [track("1", "Love", "2020-01-01"), track("2", "Lovely", "2026-01-01"), track("3", "My Love", "2026-01-01", 200)] } as MusicIndex;
+  const index: MusicIndex = {
+    version: 1, source: "multi-source", updatedAt: "", scanned: { full: true, musicPages: 1, videoPages: 0 },
+    artists: [], categories: ["Pop"],
+    tracks: [track("1", "Love", "2020-01-01"), track("2", "Lovely", "2026-01-01"), track("3", "My Love", "2026-01-01", 200)],
+  };
   assert.deepEqual(searchMusic(index, "love").map(t => t.id), ["1", "2", "3"]);
   assert.deepEqual(searchMusic(index, "ابي").map(t => t.id), ["3", "2", "1"]);
   assert.equal(searchMusic(index, "love", "video").length, 0);

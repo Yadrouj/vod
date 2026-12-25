@@ -8,10 +8,27 @@ import { getDictionary, type Locale, typeLabel } from "@/lib/i18n";
 import { sizedImageUrl } from "@/lib/image-url";
 import { heroImageSrc } from "@/lib/hero-art";
 import { localizedTitle } from "@/lib/title-display";
+import { titleSynopsis } from "@/lib/title-synopsis";
 import type { VodCard } from "@/lib/types";
 import type { TrendingTitle } from "@/lib/imdb-trending";
 import styles from "./cinema-landing-hero.module.css";
 import { isAwaitingTitleLinks } from '@/lib/title-availability';
+
+// Short summaries for featured titles whose provider copy repeats the headline.
+const featureCopy: Record<string, { fa: string; en: string }> = {
+  tt33764258: {
+    fa: "جنگ تروا تمام شده، اما راه خانه هنوز دراز است. اودیسئوس برای رسیدن به ایتاکا باید از خشم خدایان و دام‌های دریا جان سالم به در ببرد.",
+    en: "The Trojan War is over. Between Odysseus and his home on Ithaca stand a hostile sea and the wrath of the gods.",
+  },
+  tt27165187: {
+    fa: "ساکنان خیابان اوک یک روز چشم باز می‌کنند و می‌بینند محله‌شان به جایی ناآشنا منتقل شده است. حالا باید راهی برای بازگشت پیدا کنند.",
+    en: "The residents of Oak Street wake to find their neighborhood in a strange new world. Getting home will take all of them.",
+  },
+  "familymovie-1d54809b31d464fb": {
+    fa: "یک پیک برای تحویل بسته‌ای به بیمارستان راهی می‌شود و در میانهٔ شیوع یک بیماری مرگبار، راه برگشتش را گم می‌کند.",
+    en: "A courier on a delivery to a remote hospital is caught in the middle of a deadly outbreak.",
+  },
+};
 
 export function FilmLandingHero({ items, locale }: { items: (VodCard & { popularity?: TrendingTitle["popularity"] })[]; locale: Locale }) {
   const [index, setIndex] = useState(0);
@@ -34,6 +51,7 @@ export function FilmLandingHero({ items, locale }: { items: (VodCard & { popular
   if (!item) return null;
   const select = (next: number) => { setIndex((next + total) % total); setRotating(false); };
   const displayTitle = localizedTitle(item, locale);
+  const synopsis = featureCopy[item.imdbCode]?.[fa ? "fa" : "en"] ?? titleSynopsis(item, locale);
   const trend = item.popularity;
   const comingSoon = isAwaitingTitleLinks(item);
   return <section className={styles.hero} data-cinema-hero data-featured-count={total} dir={fa ? "rtl" : "ltr"} aria-roledescription="carousel" aria-label={fa ? "فیلم‌های منتخب" : "Featured films"}
@@ -59,7 +77,7 @@ export function FilmLandingHero({ items, locale }: { items: (VodCard & { popular
         <h2 dir="auto">{displayTitle}</h2>
         {comingSoon && <p className="coming-soon-notice">{fa ? 'به‌زودی · لینک نسخهٔ کامل هنوز در سرونما موجود نیست' : 'Coming soon · Full-release links are not available yet'}</p>}
         <div className={styles.meta}><b dir="ltr">IMDb {item.imdbRating?.toFixed(1) ?? "—"}</b><span>{item.year}</span><span>{typeLabel(item.type, locale)}</span><span>{item.genres.slice(0, 2).join(" · ")}</span></div>
-        <p className={styles.overview} dir="auto">{(fa ? item.persianOverview || item.overview : item.overview) || item.genres.join(" · ")}</p>
+        {synopsis && <p className={styles.overview} dir="auto">{synopsis}</p>}
         <div className={styles.actions} data-hero-actions data-coming-soon={comingSoon}>
           <Link className={styles.play} href={!comingSoon ? `/watch/${item.imdbCode}` : `/${item.imdbCode}`}><Play size={22} fill="currentColor" />{!comingSoon ? t.common.playOnline : t.common.details}</Link>
           {!comingSoon && <WatchTogetherLauncher locale={locale} placement="inline" preset={{ itemId: item.imdbCode, title: displayTitle, posterUrl: item.posterUrl }} />}
@@ -72,6 +90,7 @@ export function FilmLandingHero({ items, locale }: { items: (VodCard & { popular
       </div>
       <div className={styles.bottom}>
         {total > 1 && <div className={styles.navigation} dir="ltr">
+          <span className={styles.position} aria-hidden="true">{String(active + 1).padStart(2, "0")} <span>/ {String(total).padStart(2, "0")}</span></span>
           <button type="button" onClick={() => select(active - 1)} aria-label={fa ? "عنوان قبلی" : "Previous title"}><ChevronLeft size={20} /></button>
           <div className={styles.dots}>{items.map((entry, i) => <button key={entry.imdbCode} type="button" aria-current={i === active ? "true" : undefined} onClick={() => select(i)} aria-label={`${fa ? "نمایش" : "Show"} ${entry.title}`}><span /></button>)}</div>
           <button type="button" onClick={() => select(active + 1)} aria-label={fa ? "عنوان بعدی" : "Next title"}><ChevronRight size={20} /></button>

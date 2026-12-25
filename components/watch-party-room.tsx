@@ -36,6 +36,14 @@ type PlaybackState = PartySnapshot["playback"] & {
   originUserId?: string;
 };
 
+// Called from media and user events when playback needs to rejoin the room.
+function roomPosition(state: PlaybackState, clockOffset: number | null) {
+  const snapshotTime = Number(state.serverNow ?? state.updatedAt);
+  if (state.paused || clockOffset === null) return state.currentTime;
+  const elapsed = Math.max(0, Date.now() + clockOffset - snapshotTime) / 1000;
+  return state.currentTime + elapsed * state.playbackRate;
+}
+
 declare global { interface Window { onTelegramPartyAuth?: (user: Record<string, unknown>) => void } }
 
 const CAPABILITIES: { id: PartyCapability; label: string }[] = [
@@ -292,9 +300,7 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
 
   function command(action: string, extra: Record<string, unknown> = {}) { socketRef.current?.emit("playback:command", { roomId, action, ...extra }); }
   function expectedPosition(state: PlaybackState | null = latestPlayback.current) {
-    if (!state) return 0;
-    const nowAtServer = hasServerClockOffset.current ? Date.now() + serverClockOffset.current : Number(state.serverNow ?? state.updatedAt);
-    return state.paused ? state.currentTime : state.currentTime + Math.max(0, nowAtServer - Number(state.serverNow ?? state.updatedAt)) / 1000 * state.playbackRate;
+    return state ? roomPosition(state, hasServerClockOffset.current ? serverClockOffset.current : null) : 0;
   }
   function resumeWhenReady(event: React.SyntheticEvent<HTMLMediaElement>) {
     const video = event.currentTarget;
@@ -615,7 +621,7 @@ export function WatchPartyRoom({ roomId }: { roomId: string }) {
             <div className="party-listening-wave" aria-hidden="true">{Array.from({ length: 32 }, (_, index) => <i key={index} style={{ "--wave": `${28 + (index * 19) % 72}%`, "--delay": `${index * -0.07}s` } as React.CSSProperties} />)}</div>
           </>
         ) : <video data-analytics-media="video" data-analytics-id={playback.media.catalogue === "personal" ? undefined : `${playback.media.catalogue === "music" ? "music:" : ""}${playback.media.itemId}`} ref={videoRef} key={`${playbackUrl}:${sourceRevision}`} src={playbackUrl} poster={mirroredImageUrl(playback.media.posterUrl ?? undefined)} playsInline preload="auto" onLoadStart={handleMediaLoadStart} onWaiting={() => setMediaBuffering(true)} onStalled={() => setMediaBuffering(true)} onLoadedMetadata={handleLoadedMetadata} onError={handleMediaError} onTimeUpdate={(event) => { setPlayerTime(event.currentTarget.currentTime); }} onSeeked={finishRemoteSeek} onCanPlay={handleMediaCanPlay} />}
-        {mediaIssue && !settingsOpen && !subtitlesOpen && <PlayerRecovery fa={document.documentElement.lang.startsWith("fa")} regional={isDonyayeSerial(playback.media.source)}
+        {mediaIssue && !settingsOpen && !subtitlesOpen && <PlayerRecovery fa={document.documentElement.lang.startsWith("fa")} source={playback.media.source}
           code={mediaErrorInfo?.code ?? 2} detail={mediaErrorInfo?.detail} sourceLabel={playback.media.source.label}
           onRetry={retryRoomSource} guest={!can("changeSource")}
           onNext={can("changeSource") && playback.media.sources.some(source => source.url !== playback.media.source.url && samePlaybackEpisode(source, playback.media.source)) ? chooseNextRoomSource : undefined}

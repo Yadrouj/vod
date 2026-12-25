@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { combineMusicLibraries, HOSTED_MUSIC_FILE, loadHostedMusic } from "./hosted-music";
+import { combineMusicLibraries, loadHostedMusic } from "./hosted-music";
+import { readFileSnapshot, type FileSnapshot } from "./file-snapshot";
 import { compareMusicPopularityYear, exactMusicArtist, matchingMusicArtists, musicTextMatches } from "./music-search-ranking";
 import { mergeMelodifyCatalog, withRecoveredMusicSources } from "./music-library-merge";
 import { searchText, TypoSearchIndex, type SearchMatches } from "./typo-search";
@@ -23,7 +24,7 @@ const ARTIST_DATA_FILE = path.join(process.cwd(), "public", "data", "music-artis
 const MELODIFY_DATA_FILE = path.join(process.cwd(), "public", "data", "melodify-library.json");
 const CHECK_INTERVAL = 30_000;
 const cache: FileCache<MusicIndex> = {};
-const melodifyCache: FileCache<MusicIndex> = {};
+const melodifyCache: FileSnapshot<MusicIndex> = {};
 const landingCache: FileCache<MusicLandingIndex> = {};
 const homeCache: FileCache<MusicLandingIndex> = {};
 const artistCache: FileCache<MusicArtistIndex> = {};
@@ -37,40 +38,36 @@ const emptyIndex: MusicIndex = {
   artists: [],
   categories: [],
 };
+const emptyLanding: MusicLandingIndex = { ...emptyIndex, scope: "landing", archiveStats: { tracks: 0, artists: 0, videos: 0 } };
+const emptyHome: MusicLandingIndex = { ...emptyLanding, scope: "home" };
+const emptyArtists: MusicArtistIndex = { ...emptyIndex, scope: "artist", artistTrackIds: {} };
 
-export async function loadMusicIndex(): Promise<MusicIndex> {
-  const now = Date.now();
-  if (cache.value && cache.checkedAt && now - cache.checkedAt < CHECK_INTERVAL) return cache.value;
-  // At cold start several App Router requests can arrive together. Sharing the
-  // one file read + JSON parse avoids multiplying a large catalog parse and
-  // makes the first music navigation predictable.
-  if (cache.refreshing) return cache.value ?? cache.refreshing;
-  cache.refreshing = (async () => {
-    try {
-      const [info, libraryInfo, creators] = await Promise.all([stat(DATA_FILE), musicLibraryStamp(), loadCreatorProfiles()]);
-      if (!cache.value || cache.mtimeMs !== info.mtimeMs || cache.libraryMtimeMs !== libraryInfo?.mtimeMs || cache.identities !== creators) {
-        cache.mtimeMs = info.mtimeMs;
-        cache.libraryMtimeMs = libraryInfo?.mtimeMs;
-        cache.identities = creators;
-        cache.value = Promise.all([
-          readFile(DATA_FILE, "utf8").then((data) => JSON.parse(data) as MusicIndex),
-          loadMelodifyCatalog(libraryInfo?.mtimeMs),
-        ]).then(([base, melodify]) => groupMusicCatalog(applyMusicReleaseBundle(mergeMelodifyCatalog(applyCurrentMusicReleases(base), melodify), susanRoshanRelease),creators.singers));
-      }
-      return await cache.value;
-    } catch {
-      return emptyIndex;
-    } finally {
-      cache.checkedAt = Date.now();
-      cache.refreshing = undefined;
-    }
-  })();
-  return cache.refreshing;
+// Pages and media handlers can otherwise keep independent copies of the same
+// large JSON files and computed search / recommendation indexes in production.
+function createMusicLoaders() {
+  return {
+    file: DATA_FILE,
+    full: () => loadMusicSnapshot(DATA_FILE, cache, emptyIndex),
+    landing: () => loadMusicSnapshot(LANDING_DATA_FILE, landingCache, emptyLanding),
+    home: () => loadMusicSnapshot(HOME_DATA_FILE, homeCache, emptyHome),
+    artists: () => loadMusicSnapshot(ARTIST_DATA_FILE, artistCache, emptyArtists),
+    musicTrackLookups: new WeakMap<MusicIndex, Map<string, MusicTrack | null>>(),
+    musicDocuments: new WeakMap<MusicIndex, { documents: MusicSearchDocument[]; matcher?: TypoSearchIndex<MusicTrack> }>(),
+    relatedIndexes: new WeakMap<MusicIndex, MusicRelatedIndex>(),
+  };
 }
 
-const musicTrackLookups = new WeakMap<MusicIndex, Map<string, MusicTrack | null>>();
+const runtime = globalThis as typeof globalThis & { sarvnemaMusicCatalog?: ReturnType<typeof createMusicLoaders> };
+const loaders = process.env.NODE_ENV === "production" && runtime.sarvnemaMusicCatalog?.file === DATA_FILE
+  ? runtime.sarvnemaMusicCatalog : createMusicLoaders();
+if (process.env.NODE_ENV === "production") runtime.sarvnemaMusicCatalog = loaders;
+const { musicTrackLookups, musicDocuments, relatedIndexes } = loaders;
 
-export function findMusicTrack(index: MusicIndex, id: string): MusicTrack | null {
+export async function loadMusicIndex(): Promise<MusicIndex> {
+  return loaders.full();
+}
+
+function trackLookup(index: MusicIndex) {
   let lookup = musicTrackLookups.get(index);
   if (!lookup) {
     lookup = new Map();
@@ -80,18 +77,22 @@ export function findMusicTrack(index: MusicIndex, id: string): MusicTrack | null
     for (const track of index.tracks) lookup.set(track.id, track);
     musicTrackLookups.set(index, lookup);
   }
-  const track = lookup.get(id);
+  return lookup;
+}
+
+export function findMusicTrack(index: MusicIndex, id: string): MusicTrack | null {
+  const track = trackLookup(index).get(id);
   return track ? normalizeMusicTrack(track) : null;
 }
 
 /** Lightweight payload used by /music before a visitor starts a full search. */
 export async function loadMusicLandingIndex(): Promise<MusicLandingIndex> {
-  return loadCompactMusicIndex(LANDING_DATA_FILE, landingCache);
+  return loaders.landing();
 }
 
 /** Minimal selection used on the film landing's music rail. */
 export async function loadMusicHomeIndex(): Promise<MusicLandingIndex> {
-  return loadCompactMusicIndex(HOME_DATA_FILE, homeCache);
+  return loaders.home();
 }
 
 /**
@@ -99,7 +100,7 @@ export async function loadMusicHomeIndex(): Promise<MusicLandingIndex> {
  * archive. This small index avoids parsing the full media catalog on clicks.
  */
 export async function loadMusicArtistIndex(): Promise<MusicArtistIndex> {
-  return loadCompactMusicIndex(ARTIST_DATA_FILE, artistCache);
+  return loaders.artists();
 }
 
 export function findMusicArtist(index: MusicIndex, slug: string): MusicArtist | null {
@@ -148,12 +149,12 @@ export function musicForArtistIndex(index: MusicArtistIndex, slug: string) {
   const artist = findMusicArtist(index, slug);
   if (!artist) return [];
   const ids = index.artistTrackIds?.[artist.slug] ?? artist.trackIds;
-  const byId = new Map(index.tracks.map((track) => [track.id, track]));
+  const byId = trackLookup(index);
   const seen = new Set<string>();
   const tracks: MusicTrack[] = [];
   for (const id of ids) {
     const track = byId.get(id);
-    if (!track || seen.has(track.id) || !track.artists.some(ref=>ref.slug===artist.slug)) continue;
+    if (!track || track.id !== id || seen.has(track.id) || !track.artists.some(ref=>ref.slug===artist.slug)) continue;
     seen.add(track.id);
     tracks.push(track);
   }
@@ -161,7 +162,6 @@ export function musicForArtistIndex(index: MusicArtistIndex, slug: string) {
 }
 
 type MusicSearchDocument = { track: MusicTrack; text: string; title: string; artists: string };
-const musicDocuments = new WeakMap<MusicIndex, { documents: MusicSearchDocument[]; matcher?: TypoSearchIndex<MusicTrack> }>();
 /** Immutable catalog identity invalidates this index on a daily catalog refresh.
  * Normalize and sort once, not 27k tracks on every keystroke. Five relevance
  * buckets preserve the existing relevance > popularity > year ordering. */
@@ -225,7 +225,6 @@ export function selectMusicShelfTracks(tracks: MusicTrack[], limit = 15) {
   return diversifyMusicTracks(candidates, limit);
 }
 
-const relatedIndexes = new WeakMap<MusicIndex, MusicRelatedIndex>();
 export function relatedMusic(index: MusicIndex, track: MusicTrack, limit = 12) {
   let related = relatedIndexes.get(index);
   if (!related) {
@@ -373,70 +372,43 @@ type FileCache<T> = {
   identities?: unknown;
   checkedAt?: number;
   mtimeMs?: number;
-  libraryMtimeMs?: number;
-  value?: Promise<T>;
+  library?: MusicIndex;
+  value?: T;
   refreshing?: Promise<T>;
 };
 
-async function loadCompactMusicIndex<T extends MusicLandingIndex | MusicArtistIndex>(file: string, compactCache: FileCache<T>): Promise<T> {
-  const now = Date.now();
-  if (compactCache.value && compactCache.checkedAt && now - compactCache.checkedAt < CHECK_INTERVAL) return compactCache.value;
-  if (compactCache.refreshing) return compactCache.value ?? compactCache.refreshing;
-  compactCache.refreshing = (async () => {
+// Share cold reads. During a refresh other requests can still render the last
+// successful catalog. Publish its revision only after parsing and merging.
+async function loadMusicSnapshot<T extends MusicIndex>(file: string, snapshot: FileCache<T>, fallback: T): Promise<T> {
+  if (snapshot.value && snapshot.checkedAt && Date.now() - snapshot.checkedAt < CHECK_INTERVAL) return snapshot.value;
+  if (snapshot.refreshing) return snapshot.value ?? snapshot.refreshing;
+  snapshot.refreshing = (async () => {
     try {
-      const [info, libraryInfo, creators] = await Promise.all([stat(file), musicLibraryStamp(), loadCreatorProfiles()]);
-      if (!compactCache.value || compactCache.mtimeMs !== info.mtimeMs || compactCache.libraryMtimeMs !== libraryInfo?.mtimeMs || compactCache.identities !== creators) {
-        compactCache.mtimeMs = info.mtimeMs;
-        compactCache.libraryMtimeMs = libraryInfo?.mtimeMs;
-        compactCache.identities = creators;
-        compactCache.value = Promise.all([
-          readFile(file, "utf8").then((data) => JSON.parse(data) as T),
-          loadMelodifyCatalog(libraryInfo?.mtimeMs),
-        ]).then(([base, melodify]) => groupMusicCatalog(applyMusicReleaseBundle(mergeMelodifyCatalog(applyCurrentMusicReleases(base), melodify), susanRoshanRelease),creators.singers));
-      }
-      return await compactCache.value;
+      const [info, library, creators] = await Promise.all([stat(file), loadMelodifyCatalog(), loadCreatorProfiles()]);
+      if (snapshot.value && snapshot.mtimeMs === info.mtimeMs && snapshot.library === library && snapshot.identities === creators) return snapshot.value;
+      const base = JSON.parse(await readFile(file, "utf8")) as T;
+      const merged = mergeMelodifyCatalog(applyCurrentMusicReleases(base), library);
+      const value = groupMusicCatalog(applyMusicReleaseBundle(merged, susanRoshanRelease), creators.singers);
+      Object.assign(snapshot, { value, mtimeMs: info.mtimeMs, library, identities: creators });
+      return value;
     } catch {
-      // A catalog refresh can briefly precede the compact index write. The
-      // correct fallback keeps the landing available instead of failing.
-      return {
-        ...emptyIndex,
-        archiveStats: { tracks: 0, artists: 0, videos: 0 },
-        scope: "landing",
-      } as T;
+      return snapshot.value ?? fallback;
     } finally {
-      compactCache.checkedAt = Date.now();
-      compactCache.refreshing = undefined;
+      snapshot.checkedAt = Date.now();
+      snapshot.refreshing = undefined;
     }
   })();
-  return compactCache.refreshing;
+  return snapshot.refreshing;
 }
 
-async function loadMelodifyCatalog(expectedMtimeMs?: number): Promise<MusicIndex> {
-  const now = Date.now();
-  if (melodifyCache.value && melodifyCache.mtimeMs === expectedMtimeMs && melodifyCache.checkedAt && now - melodifyCache.checkedAt < CHECK_INTERVAL) return melodifyCache.value;
-  if (melodifyCache.refreshing) return melodifyCache.refreshing;
-  melodifyCache.refreshing = (async () => {
-    try {
-      const info = await musicLibraryStamp();
-      if (!melodifyCache.value || melodifyCache.mtimeMs !== info.mtimeMs) {
-        melodifyCache.mtimeMs = info.mtimeMs;
-        melodifyCache.value = Promise.all([
-          readFile(MELODIFY_DATA_FILE, "utf8").then((data) => JSON.parse(data) as MusicIndex).catch(() => emptyIndex),
-          loadHostedMusic(),
-        ]).then(([base, hosted]) => combineMusicLibraries(combineMusicLibraries(base, hosted), sousanLibrary));
-      }
-      return await melodifyCache.value;
-    } catch {
-      return emptyIndex;
-    } finally {
-      melodifyCache.checkedAt = Date.now();
-      melodifyCache.refreshing = undefined;
-    }
-  })();
-  return melodifyCache.refreshing;
-}
-
-async function musicLibraryStamp() {
-  const files = await Promise.all([MELODIFY_DATA_FILE, HOSTED_MUSIC_FILE].map(file => stat(file).catch(() => null)));
-  return { mtimeMs: files.reduce((sum, info) => sum + (info?.mtimeMs ?? 0), 0) };
+let combined: { base: MusicIndex; hosted: MusicIndex | null; value: MusicIndex } | undefined;
+async function loadMelodifyCatalog(): Promise<MusicIndex> {
+  const [base, hosted] = await Promise.all([
+    readFileSnapshot(MELODIFY_DATA_FILE, melodifyCache).catch(() => emptyIndex),
+    loadHostedMusic(),
+  ]);
+  if (combined?.base === base && combined.hosted === hosted) return combined.value;
+  const value = combineMusicLibraries(combineMusicLibraries(base, hosted), sousanLibrary);
+  combined = { base, hosted, value };
+  return value;
 }

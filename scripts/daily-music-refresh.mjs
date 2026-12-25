@@ -11,6 +11,10 @@ const args = new Set(process.argv.slice(2));
 const FULL = args.has("--full");
 const REBUILD_ONLY = args.has("--rebuild-only");
 const RECENT_ONLY = args.has("--recent-only");
+// The scheduler signals the entire process group at its deadline. Let the
+// in-flight child exit and release the shared music lock in finally.
+let interrupted = false;
+if (process.env.MAINTENANCE_DEADLINE) process.once("SIGTERM", () => { interrupted = true; });
 
 const envNumber = (name, fallback, minimum = 0) => {
   const value = Number(process.env[name] ?? fallback);
@@ -37,10 +41,10 @@ async function main() {
   const startedAt = new Date().toISOString();
   const steps = [];
   try {
-    await writeStatus({ state: "running", startedAt, updatedAt: startedAt, phase: "Preparing music source review", full: FULL, recentOnly: RECENT_ONLY, steps, error: null });
+    await writeStatus({ state: "running", startedAt, finishedAt: null, updatedAt: startedAt, phase: "Preparing music source review", full: FULL, recentOnly: RECENT_ONLY, steps, error: null });
     if (!REBUILD_ONLY) {
       const dashboard = await readScraperDashboardConfig();
-      if (dashboard.sources.find(s => s.id === 'meloobit')?.enabled !== false && (!process.env.MAINTENANCE_RUN_DAY || RECENT_ONLY)) {
+      if (process.env.DAILY_MUSIC_SKIP_MELOOBIT !== '1' && dashboard.sources.find(s => s.id === 'meloobit')?.enabled !== false && (!process.env.MAINTENANCE_RUN_DAY || RECENT_ONLY)) {
         await runStep('Review Meloobit music and verified directory links', 'scripts/scrape-meloobit.mjs',
           RECENT_ONLY ? ['--recent-only', '--pages=1', '--budget-ms=180000'] : FULL ? ['--full'] : [], steps, startedAt);
       }
@@ -133,6 +137,7 @@ async function main() {
 }
 
 async function runStep(label, script, scriptArgs, steps, startedAt) {
+  if (interrupted) throw new Error("Music refresh interrupted");
   const entry = { label, script, state: "running", startedAt: new Date().toISOString(), finishedAt: null };
   steps.push(entry);
   await writeStatus({ state: "running", startedAt, updatedAt: new Date().toISOString(), phase: label, full: FULL, steps, error: null });
@@ -144,6 +149,7 @@ async function runStep(label, script, scriptArgs, steps, startedAt) {
     console.error(entry.error);
   }
   entry.finishedAt = new Date().toISOString();
+  if (interrupted) throw new Error("Music refresh interrupted");
 }
 
 async function writeStatus(value) {

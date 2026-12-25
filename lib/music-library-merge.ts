@@ -134,9 +134,16 @@ function countCategories(tracks: MusicTrack[]) {
   return counts;
 }
 
+// Thousands of imports share one date. Reuse the numeric collator across all
+// comparisons, including the full archive view.
+const arrivalIds = new Intl.Collator("en", { numeric: true });
+export function compareLibraryArrivals(a: MusicTrack, b: MusicTrack) {
+  return (b.addedAt ?? "").localeCompare(a.addedAt ?? "") || arrivalIds.compare(a.id, b.id);
+}
+
 export function selectLibraryArrivals(tracks: MusicTrack[], limit: number) {
   const sorted = tracks.filter(t => t.sources.some(s => (s.provider === "melodify" || s.provider === "sarvnema-hosted") && s.available !== false))
-    .sort((a, b) => (b.addedAt ?? "").localeCompare(a.addedAt ?? "") || a.id.localeCompare(b.id, "en", { numeric: true }));
+    .sort(compareLibraryArrivals);
   const selected: MusicTrack[] = [];
   const used = new Set<string>();
   for (const track of sorted) {

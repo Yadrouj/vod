@@ -80,3 +80,27 @@ test('generic-artist multi-song lists stay out of single releases, but one mix i
   assert.equal(isIndividualMusicRelease({ ...mix, sources:[...mix.sources,{url:'https://cdn.test/Another%20Singer%20-%20Other%20Song.mp3'}] }), false);
   assert.equal(isIndividualMusicRelease(track('song','https://cdn.test/Song.mp3')), true);
 });
+
+test('numbered teasers and trailer folders never produce a full episode', () => {
+  const links = ['Trailers/tt1234567.mp4', 'series/Crash.2024.Teaser1.mp4', 'series/S01E01.mkv'].map(file => ({
+    url: 'https://cdn.test/' + file, mediaKind: 'video',
+  }));
+  assert.deepEqual(combineVideoSources([{ items: [{id:'tt1234567',links}] }])[0].links, [links[2]]);
+});
+
+test('metadata-only checks require substantial media headers and never request a body', async () => {
+  const urls = ['audio.mp3', 'generic.mp3', 'deny.mp3', 'tiny.mp3', 'page'];
+  const fetchImpl = async (url, options) => {
+    assert.equal(options.method, 'HEAD');
+    return {
+      url, status: 200, headers: new Headers({
+        'content-type': url.includes('deny') ? 'text/html' : url.includes('audio') ? 'audio/mpeg' : 'application/octet-stream',
+        'content-length': url.includes('tiny') ? '8' : '4250011',
+        'accept-ranges': 'bytes',
+      }),
+    };
+  };
+  const verified = await verifyMusicSources(urls.map(id => track(id, 'https://cdn.test/' + id)), { headersOnly: true, fetchImpl, gapMs: 0 });
+  assert.deepEqual(verified.tracks.map(t => t.id).sort(), ['audio.mp3', 'generic.mp3']);
+  assert.ok(verified.checks.every(c => c.verification === 'headers-v1'));
+});

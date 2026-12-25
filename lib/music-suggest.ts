@@ -7,7 +7,7 @@ import { searchText, TypoSearchIndex } from "./typo-search";
 import { TtlLruCache } from "./runtime-cache";
 import { compareMusicPopularityYear, exactMusicArtist, matchingMusicArtists, musicNameRank, musicTextMatches } from "./music-search-ranking";
 import type { MusicArtist, MusicIndex, MusicTrack } from "./music-types";
-import { currentMusicReleaseStamp } from './current-music-release';
+import { applyCurrentMusicReleases, currentMusicReleaseStamp } from './current-music-release';
 import { groupArtistProfiles } from './music-artist-groups';
 import { loadCreatorProfiles } from './creator-profile-store';
 import type { SingerIdentity } from './music-artist-identity';
@@ -39,6 +39,36 @@ export function projectMusic(index:Pick<MusicIndex,"tracks"|"artists">, stamp:st
   return {version:3,stamp,tracks,artists};
 }
 type Snapshot=ReturnType<typeof projectMusic>;
+
+/** A deployed release can arrive before the next nightly suggestion build.
+ * Add only missing IDs to the compact snapshot without reading music-index.json
+ * or copying stream sources into the search worker. */
+export function includeMusicArrivals(data: Snapshot): Snapshot {
+  if (data.stamp?.endsWith(currentMusicReleaseStamp)) return data;
+  const additions = applyCurrentMusicReleases<MusicIndex>({
+    version: 1, source: 'multi-source', updatedAt: '', scanned: { musicPages: 0, videoPages: 0, full: false },
+    tracks: [], artists: [], categories: [],
+  });
+  const known = new Set(data.tracks.map(track => track.id));
+  const tracks = additions.tracks.filter(track => !known.has(track.id) && !track.idAliases?.some(id => known.has(id)));
+  if (!tracks.length) return data;
+  const counts = new Map<string, number>();
+  for (const track of tracks) for (const artist of track.artists) {
+    counts.set(artist.slug, (counts.get(artist.slug) ?? 0) + 1);
+  }
+  const artists = data.artists.map(artist => {
+    const added = counts.get(artist.slug);
+    if (!added) return artist;
+    counts.delete(artist.slug);
+    return { ...artist, trackCount: artist.trackCount + added };
+  });
+  const fresh = projectMusic({
+    tracks,
+    artists: additions.artists.filter(artist => counts.has(artist.slug)),
+  }, data.stamp);
+  return { ...data, artists: [...artists, ...fresh.artists], tracks: [...fresh.tracks, ...data.tracks] };
+}
+
 export function musicSuggestionReader(data:Snapshot,verified:SingerIdentity[]=[]) {
   // Snapshots may predate a profile merge. Expand only exact artist credits,
   // not whole song titles containing an artist's name.
@@ -104,7 +134,7 @@ export async function loadMusicSuggestions(){
         catch{/* Try the packaged snapshot. */}
       }
       if(!data)throw Error('Music suggestion snapshot missing');
-      reader=musicSuggestionReader(data,(await loadCreatorProfiles()).singers);revision=rev;
+      reader=musicSuggestionReader(includeMusicArrivals(data),(await loadCreatorProfiles()).singers);revision=rev;
     }
     checkAt=Date.now()+30000;return reader;
   })().finally(()=>{pending=undefined;});

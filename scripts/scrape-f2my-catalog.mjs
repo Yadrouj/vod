@@ -103,6 +103,14 @@ async function writeJsonAtomic(file, value) {
 }
 
 async function writeStatusSnapshot(value) {
+  // The container's slot directory may be read-only to the host worker.
+  // Use the original atomic status file in the writable parent for scheduled jobs.
+  const scheduledUntil = Number(process.env.MAINTENANCE_DEADLINE);
+  if (Number.isFinite(scheduledUntil) && scheduledUntil > 0) {
+    return writeJsonAtomic(path.join("data", "f2my-scrape-status.json"), {
+      ...value, scheduledUntil, statusRevision: ++statusRevision,
+    });
+  }
   await mkdir(STATUS_SNAPSHOT_DIR, { recursive: true });
   const file = STATUS_SNAPSHOT_FILES[statusSlot % STATUS_SNAPSHOT_FILES.length];
   statusSlot += 1;
@@ -190,8 +198,9 @@ async function fetchJson(url) {
 async function readJson(file, fallback) {
   try {
     return JSON.parse(await readFile(file, "utf8"));
-  } catch {
-    return fallback;
+  } catch (error) {
+    if (error.code === "ENOENT") return fallback;
+    throw error;
   }
 }
 
@@ -430,7 +439,7 @@ async function main() {
     if (ids.length) await enrichF2myTitles();
     else log("No newly added IMDb IDs are waiting for enrichment");
     await rebuildCatalogOutputs();
-    await saveStatus({ state: "completed", phase: "completed", finishedAt: new Date().toISOString() });
+    await saveStatus({ state: "completed", phase: "completed", finishedAt: new Date().toISOString() }, { force: true });
     log("F2MY IMDb enrichment complete");
     return;
   }
@@ -443,6 +452,7 @@ async function main() {
     ? pageUrls.map((link) => ({ link, slug: new URL(link).pathname.split("/").filter(Boolean).at(-1), type: link.includes("/series/") ? "series" : "movie", archiveIndex: 1 }))
     : Array.from({ length: Math.max(movies.length, series.length) }, (_, index) => [movies[index], series[index]].filter(Boolean)).flat();
   status.totals.discovered = entries.length;
+  if (!entries.length) throw new Error("No F2MY listings were parsed. Previous catalog retained.");
   const targets = entries.filter((entry) => needsFetch(entry, cache.entries[entry.link]));
   const selected = limit ? targets.slice(0, limit) : targets;
   status.totals.queued = selected.length;
@@ -475,6 +485,9 @@ async function main() {
 
   cache.updatedAt = new Date().toISOString();
   await saveCache(cache);
+  if (selected.length && !status.totals.linksFound) {
+    throw new Error("None of the requested F2MY details returned media links. Previous catalog retained.");
+  }
   await updateSourceRegistry(Array.from(bases.values()));
   const items = entries.map((entry) => cache.entries[entry.link]?.item).filter((item) => item?.links?.length);
   await writeJsonAtomic(SOURCE_FILE, {
@@ -519,5 +532,5 @@ main().catch(async (error) => {
     error: error instanceof Error ? error.message : "Unknown scraper error",
   }, { force: true }).catch(() => undefined);
   console.error(error);
-  process.exitCode = cancelled ? 0 : 1;
+  process.exitCode = cancelled && !process.env.MAINTENANCE_DEADLINE ? 0 : 1;
 });

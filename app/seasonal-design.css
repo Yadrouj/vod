@@ -1,0 +1,42 @@
+/* Shared colors are scoped to the catalogue, never the controls over video. */
+html[data-season="christmas"] { --feature-accent: #ffdf9d; }
+html[data-season="christmas"] :is(header.topbar, .film-landing-shell header.gradient-menu) {
+  background: #091916;
+  --header-accent: #ffdf9d;
+}
+html[data-season="christmas"] .brand-logo .brand-mark { position: relative; color: #92e1c1; overflow: visible; }
+html[data-season="christmas"] .brand-logo .brand-mark::before {
+  content: ""; position: absolute; left: 50%; top: -16%; width: 78%; height: 58%;
+  transform: translateX(-59%) rotate(-13deg); z-index: 1; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Cpath fill='%23df3649' d='M7 20Q7 0 20 2q11 0 17 13l-13-5 7 12z'/%3E%3Cpath stroke='%23fff9eb' stroke-width='7' d='M7 22q12-2 23 1' stroke-linecap='round'/%3E%3Ccircle cx='35' cy='15' r='4' fill='%23fff9eb'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+html[data-season="christmas"] :is([data-cinema-hero], [data-music-hero]:not([data-search-mode]))::before {
+  content: ""; position: absolute; display: block; inset: 0 auto auto 1%;
+  width: clamp(135px, 17vw, 255px); height: auto; aspect-ratio: 256 / 106;
+  z-index: 2; background: url("/brand/winter-lights.svg") top left / 100% auto no-repeat;
+  pointer-events: none;
+}
+html[data-season="christmas"] [data-music-hero]:not([data-search-mode])::before {
+  left: 35%; width: clamp(120px,13vw,200px);
+}
+html[data-season="christmas"] [data-music-experience] {
+  --music-ink:#fcf8ee; --music-muted:#b2c9c3; --music-accent:#ffdf9d; --music-line:#edfef421; --music-surface:#122421;
+  background:#091514;
+}
+html[data-season="christmas"] [data-music-experience] :is(.music-section-tabs,main.shell,.music-landing-shell,.music-landing-topbar) { background:#091514; }
+html[data-season="christmas"] [data-music-experience] .music-section-tabs a[aria-current=page] { color:#ffdf9d; background:#234036; }
+html[data-season="christmas"] [data-music-experience] :is(a.music-card,.music-artist-hero,.collection-intro,.music-catalog-mast) { background:#11201e; }
+html[data-season="christmas"] [data-music-experience] .music-landing-shell::before { background:none; }
+html [data-landing-pulse] { border-color:#ffffff14; background:#10161b; min-height:44px; padding-block:7px; }
+html[data-season="christmas"] [data-landing-pulse] { background:#0e1f1c; border-color:#d8ede421; }
+html[data-season="christmas"] [data-landing-pulse] :is(a,svg) { color:#ffdf9d; }
+html[data-season="christmas"] [data-landing-pulse] time { color:#acc9c1; }
+html .film-landing-content.home-stack { padding-top: 4px; }
+html .film-landing-content .section-head h2 { font-size:clamp(19px,1.8vw,28px); }
+html .film-landing-content .poster { border-radius:16px !important; overflow:hidden; }
+html .film-landing-content .section-head { margin-block:0 14px; }
+@media(max-width:760px) {
+  html[data-season="christmas"] [data-music-hero]:not([data-search-mode])::before { left: 6px; width: 108px; }
+  html .film-landing-shell header.gradient-menu { width:100%; margin-inline:0; padding-inline:14px; }
+}
