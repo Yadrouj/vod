@@ -21,7 +21,8 @@ export default async function TorrentsPage({ searchParams }: {
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 120) : "";
   const item = typeof params.item === "string" ? params.item.trim().slice(0, 101) : "";
   const kind = archiveTypes.find(k => k === params.type) ?? "all";
-  const view = params.view === "saved" || params.view === "directory" ? params.view : "search";
+  const view = params.view === "saved" || params.view === "directory" || params.view === "ext" ? params.view : "search";
+  const extHref = query ? "/torrents?view=ext&q=" + encodeURIComponent(query) : "/torrents?view=ext";
   const Back = fa ? ArrowRight : ArrowLeft;
   return <main dir={fa ? "rtl" : "ltr"} className={styles.page}>
     <header className={styles.header}>
@@ -36,6 +37,7 @@ export default async function TorrentsPage({ searchParams }: {
     </section>
     <nav className={styles.tabs} aria-label={fa ? "فهرست‌های تورنت" : locale === "hi" ? "टॉरेंट के विकल्प" : "Torrent tools"}>
       <Link href="/torrents" aria-current={view === "search" ? "page" : undefined}>{fa ? "جستجو" : locale === "hi" ? "खोजें" : "Search"}</Link>
+      <Link data-torrent-ext href={extHref} dir="ltr" prefetch={false} aria-current={view === "ext" ? "page" : undefined}>EXT.to</Link>
       <Link href="/torrents?view=directory" aria-current={view === "directory" ? "page" : undefined}>{fa ? "پوشهٔ وب" : locale === "hi" ? "वेब फ़ोल्डर" : "Web directory"}</Link>
       <Link data-torrent-saved href="/torrents?view=saved" aria-current={view === "saved" ? "page" : undefined}>
         <Bookmark size={15} aria-hidden />{fa ? "ذخیره‌شده‌ها" : locale === "hi" ? "सेव किए गए" : "Saved"}

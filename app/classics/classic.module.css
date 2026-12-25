@@ -11,3 +11,23 @@
 .art span{position:absolute;bottom:10px;inset-inline-end:10px;display:grid;place-items:center;border-radius:50%;height:44px;width:44px;background:#ffdda1;color:#16231e;box-shadow:0 4px 16px #0006}
 .art:is(:focus-visible,:hover) span{background:#b3ffdc}
 @media(max-width:550px){.grid{grid-template-columns:1fr 1fr;gap:16px 12px}}
+
+.lookup{margin-top:24px;scroll-margin-top:100px;padding:clamp(16px,3vw,28px);border-radius:24px;background:linear-gradient(122deg,#123631,#0f201f);box-shadow:0 10px 38px #0002}
+.lookup label{font-size:clamp(17px,3vw,21px);font-weight:800;display:block}
+.lookup small{font-size:14px;line-height:1.7}
+.formRow,.fileRow,.lookup button,.lookup a,.downloads summary,.file{display:flex;gap:10px;align-items:center}
+.formRow{margin:14px 0;max-width:780px}
+.formRow input,.formRow button{font:inherit;border:0;border-radius:15px;padding:0 16px;min-height:48px;box-shadow:0 6px 20px #0002}
+.formRow input{min-width:0;flex:1;color:#fff;background:#081b19}
+.formRow input:focus-visible{outline:none;box-shadow:0 0 18px #76efbb55}
+.formRow button{font-weight:700;background:#ffde9c;color:#13231d;cursor:pointer;justify-content:center}
+.lookup a,.downloads summary{color:#f9d899;width:fit-content}
+.fileRow{flex-wrap:wrap;margin-top:12px;gap:10px 18px}
+.result{padding-top:8px;overflow-wrap:anywhere}
+.result>strong{display:block;font-size:19px}.result p{margin:6px 0}
+.grid article{min-width:0}.downloads summary{list-style:none;cursor:pointer;font-size:14px;min-height:42px}
+.downloads summary::-webkit-details-marker{display:none}
+.file,.lookup .file{padding:11px;margin:4px 0;background:#152e2a;border-radius:14px;color:#a9f8d9;font-size:14px;gap:7px;max-width:100%;overflow-wrap:anywhere}
+.file small,.lookup .file small{display:block;font:12px/1.6 system-ui,sans-serif}
+.file svg{flex-shrink:0}.file:is(:hover,:focus-visible){background:#1b493f}
+@media(max-width:420px){.formRow{flex-wrap:wrap}.formRow input{flex-basis:180px}.formRow button{flex:auto}.file{padding:8px}.downloads .file svg{display:none}}

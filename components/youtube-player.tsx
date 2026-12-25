@@ -91,6 +91,9 @@ export function YouTubePlayer({ source, title }: { source: YouTubeSource; title:
         </a>
       </div>
 
+      {source.playbackStatus !== "unavailable" && <a className="youtube-source-link" href={`/classics?video=${source.videoId}#lookup`}>
+        <Download size={16} aria-hidden /> جستجوی نسخهٔ مستقیم در آرشیو ایران
+      </a>}
       <YouTubeDownloadGuidance key={source.videoId} source={source} title={title} />
 
       <div className="youtube-player-stage">

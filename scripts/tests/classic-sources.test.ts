@@ -15,9 +15,9 @@ test("reviewed films open their own verified full film source after normal catal
     assert.ok(item, row.id);
     assert.equal(item.imdbCode,row.id);
     const links=playableLinks(item.links,{ title:item.title, includeAlternateFiles:true });
-    if (row.aparat) {
+    if (row.aparat || row.archiveId) {
       assert.equal(validPublisherPlayer(item.publisherPlayer)?.sourceUrl,row.source);
-      assert.equal(item.publisherPlayer?.provider,"aparat");
+      assert.equal(item.publisherPlayer?.provider,row.aparat?"aparat":"archive");
       assert.equal(row.files.length,0);
       publishers++;
     } else {
@@ -35,7 +35,8 @@ test("reviewed films open their own verified full film source after normal catal
       direct++;
     }
   }
-  assert.equal(direct,27); assert.equal(publishers,12); assert.equal(urls.size,68);
+  assert.equal(direct,27); assert.equal(publishers,57); assert.equal(urls.size,68);
+  assert.equal(classicSources.filter(row=>row.archiveId).length,45);
 });
 
 test("shared bookmarks keep only safe resource identifiers or directory files",()=>{

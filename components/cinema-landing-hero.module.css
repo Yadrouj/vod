@@ -117,6 +117,28 @@
 .hero .actions a,.hero .navigation button { box-shadow:0 4px 16px #0002; }
 .hero .navigation button { flex-shrink:0; }
 .hero .copy { text-shadow:0 3px 20px #0008; }
+/* Keep the faces in the open side of the frame, including in Persian. */
+.hero .slide[data-feature="premiere"] img { object-position: 64% 20%; }
+.hero .slide[data-feature="classics"] img { object-position: 39% 18%; }
+.hero .slide[data-feature="india"] img { object-position: 53% 20%; }
+@media (min-width: 761px) {
+  .hero .slide[data-feature] picture {
+    width: 75%;
+    inset-inline-start: auto;
+    mask-image: linear-gradient(to right,transparent,#000 33%);
+  }
+  .hero[dir="rtl"] .slide[data-feature] picture { mask-image: linear-gradient(to left,transparent,#000 33%); }
+  .hero[dir="rtl"] .slide[data-feature="premiere"] picture { width: 67%; }
+}
+@media (min-width: 761px) and (max-width: 1150px) {
+  .hero .copy { width: 56%; }
+  .hero .actions > a, .hero .actions > :global(.watch-together-launcher) { padding-inline: 12px; }
+}
+@media (min-width: 761px) and (max-width: 940px) {
+  .hero .detailsLabel { display: none; }
+  .hero .actions { gap: 6px; }
+  .hero .actions > a, .hero .actions > :global(.watch-together-launcher) { padding-inline: 9px; }
+}
 :global(html[data-season="christmas"]) .snow {
   pointer-events:none; display:block; position:absolute; z-index:2; inset:0;
   background:

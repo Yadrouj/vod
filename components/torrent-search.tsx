@@ -2,11 +2,12 @@
 
 import Form from "next/form";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUpRight, Bookmark, Check, Copy, Download, File, LoaderCircle, Search, Share2, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { ArrowUpRight, Bookmark, Check, Copy, Download, File, Link2, LoaderCircle, Magnet, Search, Share2, Trash2 } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
 import type { ArchiveTorrent, ArchiveType } from "@/lib/archive-torrents";
 import { readTorrentDirectory } from "@/lib/torrent-directory";
+import { parseTorrentLink, readTorrentFragment, validExtSearch, type ImportedTorrent } from "@/lib/torrent-links";
 import { readBookmarks, torrentHref, torrentStorage, type Bookmark as Saved } from "@/lib/torrent-saves";
 import styles from "./torrent-search.module.css";
 
@@ -14,18 +15,17 @@ const labels = {
   all: ["همه", "All", "सभी"], movies: ["فیلم", "Films", "फ़िल्में"], software: ["نرم‌افزار", "Software", "सॉफ़्टवेयर"],
   texts: ["متن", "Texts", "पाठ"], data: ["داده", "Data", "डेटा"], image: ["تصویر", "Images", "तस्वीरें"], web: ["وب", "Web", "वेब"],
 };
-type Props = { query:string; item:string; kind:ArchiveType; locale:Locale; view:"search"|"saved"|"directory" };
+type Props = { query:string; item:string; kind:ArchiveType; locale:Locale; view:"search"|"saved"|"directory"|"ext" };
 
 function Result({ entry, locale, saved, toggle }: {
-  entry:ArchiveTorrent; locale: Locale; saved:boolean; toggle:() => void;
+  entry:ArchiveTorrent | ImportedTorrent; locale: Locale; saved:boolean; toggle:() => void;
 }) {
   const fa = locale === "fa";
   const [message, setMessage] = useState("");
   const [manual, setManual] = useState("");
   const [loading, setLoading] = useState(false);
   const [shareable, setShareable] = useState<File | null>(null);
-  const directory = entry.id.startsWith("dir-");
-  const external = directory || entry.id.startsWith("distro-");
+  const external = entry.id.startsWith("dir-") || entry.id.startsWith("distro-");
   const label = fa ? "دریافت فایل" : locale === "hi" ? "डाउनलोड करें" : "Download";
   const href = torrentHref(entry.id);
   async function share() {
@@ -61,14 +61,19 @@ function Result({ entry, locale, saved, toggle }: {
     <div className={styles.meta}>
       <h2 dir="auto">{entry.title}</h2>
       <div>
+        {"kind" in entry ? <span dir="ltr">{entry.source}</span> : <>
         <a dir="ltr" href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">{new URL(entry.sourceUrl).hostname}<ArrowUpRight size={13} /></a>
         {entry.year && <span>{entry.year}</span>}
         {!external && <a dir="ltr" href={entry.licenseUrl} target="_blank" rel="noopener noreferrer">{entry.license}</a>}
         {entry.size !== null && <span dir="ltr">{Math.ceil(entry.size / 1024)} KB</span>}
+        </>}
       </div>
     </div>
     <div className={styles.actions}>
-      {external ? <a className={styles.primary} data-torrent-download href={entry.downloadUrl} rel="noopener noreferrer" target="_blank">
+      {"kind" in entry ? <a className={styles.primary} data-torrent-open={entry.kind} href={entry.url} rel="noopener noreferrer" target="_blank">
+        {entry.kind === "magnet" ? <><Magnet size={17}/>{fa ? "باز کردن" : locale === "hi" ? "खोलें" : "Open"}</>
+          : entry.kind === "ext" ? <><ArrowUpRight size={17}/>EXT.to</> : <><Download size={17}/>{label}</>}
+      </a> : external ? <a className={styles.primary} data-torrent-download href={entry.downloadUrl} rel="noopener noreferrer" target="_blank">
         <Download size={17}/>{label}</a>
         : <button className={styles.primary} data-torrent-download disabled={loading} onClick={download}>
           {loading ? <LoaderCircle className={styles.spin} size={17}/> : <Download size={17}/>}{label}</button>}
@@ -83,6 +88,58 @@ function Result({ entry, locale, saved, toggle }: {
     {manual && <label className={styles.copy}><Copy size={16}/>{fa ? "پیوند را کپی کنید" : locale === "hi" ? "यह लिंक कॉपी करें" : "Copy this link"}
       <input readOnly dir="ltr" value={manual} onFocus={event=>event.target.select()} /></label>}
   </article>;
+}
+
+function listenToFragment(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+function ExtSearch({ locale, query, saved, toggle }: Pick<Props, "locale" | "query"> & {
+  saved: Saved[]; toggle: (entry: Saved) => void;
+}) {
+  const fa = locale === "fa", hi = locale === "hi";
+  const [invalid, setInvalid] = useState<"query" | "link" | null>(null);
+  const fragment = useSyncExternalStore(listenToFragment, () => location.hash, () => "");
+  const imported = readTorrentFragment(fragment);
+  function preview(raw: string) {
+    const entry = parseTorrentLink(raw);
+    if (!entry) { setInvalid("link"); return; }
+    setInvalid(null);
+    window.location.hash = torrentHref(entry.id).split("#")[1];
+  }
+  function search(event: FormEvent<HTMLFormElement>) {
+    const q = String(new FormData(event.currentTarget).get("q") || "").trim();
+    if (validExtSearch(q)) { setInvalid(null); return; }
+    event.preventDefault();
+    if (/^(?:https?:|magnet:)/i.test(q)) preview(q);
+    else setInvalid("query");
+  }
+  return <div className={styles.ext}>
+    <form className={styles.search} action="https://ext.to/browse/" method="get" target="_blank" rel="noopener noreferrer" onSubmit={search}>
+      <label><Search size={20}/><input name="q" dir="auto" defaultValue={query} minLength={2} maxLength={120} required autoComplete="off"
+        aria-label={fa ? "جستجو در EXT.to" : hi ? "EXT.to पर खोजें" : "Search EXT.to"}
+        placeholder={fa ? "نام فیلم یا فایل…" : hi ? "फ़िल्म या फ़ाइल का नाम…" : "Film or file name…"}/></label>
+      <button className={styles.primary} data-ext-submit type="submit">EXT.to <ArrowUpRight size={17}/></button>
+    </form>
+    {invalid === "query" && <p role="alert">{fa ? "نام فیلم یا فایل را بررسی کنید." : hi ? "फ़िल्म या फ़ाइल का नाम जाँचें।" : "Check the film or file name."}</p>}
+    <p>{fa ? "نتایج در زبانهٔ جدید EXT.to باز می‌شوند. برای ذخیره و ارسال، پیوند نتیجه را اینجا وارد کنید." : hi ? "नतीजे EXT.to पर नए टैब में खुलेंगे। सेव या शेयर करने के लिए नतीजे का लिंक नीचे पेस्ट करें।" : "Results open in a new tab on EXT.to. Paste a result link below to save or share it."}</p>
+    <form className={styles.search} onSubmit={event => {
+      event.preventDefault();
+      preview(String(new FormData(event.currentTarget).get("link") || ""));
+    }}>
+      <label><Link2 size={20}/><input name="link" dir="ltr" required maxLength={8192} inputMode="url" autoComplete="off" spellCheck={false}
+        aria-label={fa ? "پیوند نتیجه، مگنت یا فایل تورنت" : hi ? "नतीजे का लिंक, मैग्नेट या टॉरेंट" : "Result, magnet or torrent file link"}
+        placeholder="EXT.to / magnet:? / https://… .torrent"/></label>
+      <button data-ext-preview type="submit">{fa ? "بررسی پیوند" : hi ? "लिंक देखें" : "Preview link"}</button>
+    </form>
+    <div aria-live="polite">
+      {invalid === "link" || (!invalid && fragment.startsWith("#link=") && !imported)
+        ? <p role="alert">{fa ? "پیوند صفحهٔ نتیجهٔ EXT.to، مگنت عمومی یا نشانی HTTPS فایل ‎.torrent را وارد کنید." : hi ? "EXT.to के नतीजे का लिंक, सार्वजनिक मैग्नेट या HTTPS .torrent फ़ाइल दें।" : "Use an EXT.to result page, a public magnet or an HTTPS .torrent file."}</p>
+        : imported && <Result key={imported.id} entry={imported} locale={locale} saved={saved.some(s=>s.id===imported.id)} toggle={()=>toggle(imported)}/>}
+    </div>
+    {imported?.kind === "magnet" && invalid !== "link" && <p>{fa ? "برای باز کردن مگنت به برنامهٔ تورنت نیاز دارید. فقط نام و شناسه حفظ می‌شوند. آدرس‌های ردیاب حذف می‌شوند." : hi ? "मैग्नेट टॉरेंट ऐप में खुलता है। सिर्फ़ नाम और हैश रखे जाते हैं। ट्रैकर हटा दिए जाते हैं।" : "Open magnets in a torrent app. Only the name and hash are kept. Tracker addresses are removed."}</p>}
+  </div>;
 }
 
 export function TorrentSearch({ query, item, kind, locale, view }: Props) {
@@ -147,6 +204,7 @@ export function TorrentSearch({ query, item, kind, locale, view }: Props) {
 
   const visible = results.filter(row=>row.title.toLowerCase().includes(filter.trim().toLowerCase()));
   return <section className={styles.tools}>
+    {view === "ext" && <ExtSearch {...{locale, query, saved, toggle}}/>}
     {view === "search" && <>
       <Form prefetch={false} action="/torrents" className={styles.search}>
         <label><Search size={20}/><input name="q" dir="auto" aria-label={fa ? "نام فایل یا اثر" : locale === "hi" ? "फ़ाइल या शीर्षक" : "File or title"} minLength={2} maxLength={120} required
@@ -172,7 +230,8 @@ export function TorrentSearch({ query, item, kind, locale, view }: Props) {
       <p>{fa ? "پیوندهای ذخیره‌شده در همین مرورگر" : locale === "hi" ? "इस ब्राउज़र में सेव किए गए बुकमार्क" : "Bookmarks saved in this browser"}</p>
       {!saved.length && <p>{fa ? "هنوز پیوندی ذخیره نکرده‌اید." : locale === "hi" ? "आपने अभी कोई लिंक सेव नहीं किया है।" : "You haven’t saved any links yet."}</p>}
       {saved.map(entry=><div className={styles.saved} key={entry.id}>
-        {entry.id.startsWith("dir-") ? <a href={torrentHref(entry.id)} target="_blank" rel="noopener noreferrer" dir="auto" data-saved-item>{entry.title} · {new URL(torrentHref(entry.id)).hostname}</a>
+        {entry.id.startsWith("link:") ? <a href={torrentHref(entry.id)} dir="auto" data-saved-item>{entry.title}</a>
+          : entry.id.startsWith("dir-") ? <a href={torrentHref(entry.id)} target="_blank" rel="noopener noreferrer" dir="auto" data-saved-item>{entry.title} · {new URL(torrentHref(entry.id)).hostname}</a>
           : <Link prefetch={false} href={torrentHref(entry.id)} data-saved-item dir="auto">{entry.title}</Link>}
         <button aria-label={(fa?"حذف ":locale === "hi" ? "हटाएँ · " : "Remove ")+entry.title} onClick={()=>toggle(entry)}><Trash2 size={18}/></button>
       </div>)}

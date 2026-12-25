@@ -81,7 +81,7 @@ export type VodItem = {
     playback_urls?: { url: string; quality?: string | null; mime_type?: string | null }[];
   }[];
   /** Reviewed publisher page and its matching embedded player. */
-  publisherPlayer?: { provider: "nfb" | "aparat"; embedUrl: string; sourceUrl: string; checkedAt: string; playbackStatus: "not-tested" };
+  publisherPlayer?: { provider: "nfb" | "aparat" | "archive"; embedUrl: string; sourceUrl: string; checkedAt: string; playbackStatus: "not-tested" };
   /** A public YouTube reference; playback availability can vary by territory. */
   youtubeVideos?: {
     videoId: string;

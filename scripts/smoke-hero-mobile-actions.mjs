@@ -9,7 +9,10 @@ const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL 
 await mkdir('.media-cache/hero-actions', { recursive: true });
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true, serviceWorkers: 'block' });
-  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return url.origin === origin && url.pathname !== '/api/analytics' && route.request().resourceType() !== 'media' ? route.continue() : route.abort();
+  });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(30_000); page.setDefaultNavigationTimeout(120_000);
   page.on('pageerror', error => errors.push(error.message));
@@ -55,7 +58,8 @@ try {
       assert.equal(await details.locator('span').isVisible(), false, 'Details text gives way to info + arrow on mobile');
       assert.ok((await details.getAttribute('aria-label')).length > 8, 'Icon link retains the title for screen readers');
       const href = await details.getAttribute('href');
-      assert.equal(await actions.locator('a').first().getAttribute('href'), `/watch${href}`, 'Play and info refer to the same selected title');
+      const target = href === '/tt13918446' ? href + '#downloads' : `/watch${href}`;
+      assert.equal(await actions.locator('a').first().getAttribute('href'), target, 'Play or episodes and info refer to the same selected title');
       if (width === 320 || width === 390) await actions.screenshot({ path: `.media-cache/hero-actions/${locale}-${width}.png` });
       console.log(`PASS ${locale}/${width}: three actions, info + arrow, readable bounds and touch targets`);
     }

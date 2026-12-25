@@ -1,0 +1,73 @@
+import { allowedTorrentTitle, validateDirectoryFile } from "./torrent-directory";
+
+export type ImportedTorrent = {
+  id: string;
+  kind: "ext" | "file" | "magnet";
+  title: string;
+  url: string;
+  source: string;
+};
+
+const unsafe = /[\p{Cc}\p{Bidi_Control}\uFFFD]/u;
+const extPage = /^https:\/\/ext\.to\/([\p{L}\p{N}._~%-]{1,800})-([1-9]\d{0,15})\/?$/iu;
+const v1 = /^urn:btih:([a-f\d]{40}|[a-z2-7]{32})$/i;
+const v2 = /^urn:btmh:(1220[a-f\d]{64})$/i;
+
+export function validExtSearch(raw: string) {
+  const q = raw.trim();
+  return q.length >= 2 && q.length <= 120 && !unsafe.test(q)
+    && !/^(?:magnet:|https?:)/i.test(q) && allowedTorrentTitle(q);
+}
+
+function imported(kind: ImportedTorrent["kind"], url: string, title: string, source: string): ImportedTorrent {
+  return { id: "link:" + url, kind, url, title, source };
+}
+
+// Only keep the identity and display name of a public magnet. Trackers can
+// contain private passkeys. Web seeds and peer addresses are not shared either.
+function publicMagnet(input: string) {
+  if (input.includes("#")) return;
+  const params = new URLSearchParams(input.slice("magnet:?".length));
+  const topics = params.getAll("xt");
+  if (!topics.length || topics.length > 2 || params.getAll("dn").length > 1) return;
+  let btih = "", btmh = "";
+  for (const topic of topics) {
+    const a = topic.match(v1)?.[1], b = topic.match(v2)?.[1];
+    if (a && !btih) btih = a.length === 32 ? a.toUpperCase() : a.toLowerCase();
+    else if (b && !btmh) btmh = b.toLowerCase();
+    else return;
+  }
+  const name = params.get("dn")?.trim() || "";
+  if (name.length > 260 || unsafe.test(name) || /[\\/]/.test(name) || !allowedTorrentTitle(name)) return;
+  let url = "magnet:?" + [btih && "xt=urn:btih:" + btih, btmh && "xt=urn:btmh:" + btmh].filter(Boolean).join("&");
+  if (name) url += "&dn=" + encodeURIComponent(name);
+  const hash = btih || btmh;
+  return imported("magnet", url, name || hash, "Magnet · " + hash.slice(0, 10) + "…" + hash.slice(-6));
+}
+
+/** Untrusted links are parsed locally. Nothing is fetched or opened on import. */
+export function parseTorrentLink(raw: string): ImportedTorrent | undefined {
+  const input = raw.trim();
+  if (input.length > 8192 || unsafe.test(input)) return;
+  if (/^magnet:\?/i.test(input)) return publicMagnet(input);
+  const ext = input.match(extPage);
+  if (ext) {
+    try {
+      const slug = decodeURIComponent(ext[1]);
+      if (!/^[\p{L}\p{N}._~-]+$/u.test(slug) || !allowedTorrentTitle(slug)) return;
+      const title = slug.replace(/[-_]+/g, " ").trim();
+      if (!title || title.length > 400) return;
+      return imported("ext", "https://ext.to/" + encodeURIComponent(slug) + "-" + ext[2] + "/", title, "ext.to");
+    } catch { return; }
+  }
+  if (!validateDirectoryFile(input)) return;
+  const file = new URL(input);
+  return imported("file", input, decodeURIComponent(file.pathname.split("/").pop()!), file.hostname);
+}
+
+// Fragment data stays out of HTTP requests, referrers and server access logs.
+export function readTorrentFragment(hash: string) {
+  if (!hash.startsWith("#link=") || hash.length > 9000) return;
+  try { return parseTorrentLink(decodeURIComponent(hash.slice(6))); }
+  catch { return; }
+}

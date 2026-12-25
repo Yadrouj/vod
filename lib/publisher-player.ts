@@ -1,6 +1,17 @@
 import type { VodItem } from "./types";
 
 const aparatPage = "https://www.aparat.com/v/";
+const archivePage = "https://archive.org/details/";
+
+export function archivePlayer(identifier: string) {
+  if (typeof identifier !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(identifier)) return null;
+  return {
+    provider: "archive",
+    sourceUrl: archivePage + identifier,
+    embedUrl: "https://archive.org/embed/" + identifier,
+    playbackStatus: "not-tested",
+  } as const;
+}
 
 /** Preserve case for older identifiers. The reviewer supplies the check date. */
 export function aparatPlayer(uid: string) {
@@ -15,6 +26,10 @@ export function aparatPlayer(uid: string) {
 
 /** Only a publisher's documented, HTTPS player route; never arbitrary iframes. */
 export function validPublisherPlayer(value: VodItem["publisherPlayer"]) {
+  if (value?.provider === "archive" && typeof value.sourceUrl === "string") {
+    const expected = archivePlayer(value.sourceUrl.slice(archivePage.length));
+    return expected && value.sourceUrl === expected.sourceUrl && value.embedUrl === expected.embedUrl ? value : null;
+  }
   if (value?.provider === "aparat" && typeof value.sourceUrl === "string") {
     const expected = aparatPlayer(value.sourceUrl.slice(aparatPage.length));
     return expected && value.sourceUrl === expected.sourceUrl && value.embedUrl === expected.embedUrl ? value : null;

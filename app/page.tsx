@@ -8,6 +8,7 @@ import { APP_WEB_ORIGIN } from "@/lib/app-origin";
 import { CinemaLoader } from "@/components/cinema-loader";
 import { CountryDiscovery } from "@/components/country-discovery";
 import { FilmLandingHero } from "@/components/cinema-landing-hero";
+import { ClassicFilmShelf, classicHomeFilms } from "@/components/classic-film-shelf";
 import { IndianFilmShelves } from "@/components/indian-shelves";
 import { indianFilmShelves } from "@/lib/indian-films";
 import { FocusRail } from "@/components/focus-rail";
@@ -91,6 +92,7 @@ async function HomeShelves({locale}:{locale:Locale}) {
     weeklyTitles, viewedTitles, freshRailOrder,
     weeklyBasis,
     updatedTitles,
+    classics,
     indianFilms,
   } = await buildHomePageData(locale);
   const india = <IndianFilmShelves shelves={indianFilms} locale={locale} />;
@@ -139,6 +141,7 @@ async function HomeShelves({locale}:{locale:Locale}) {
                 : "Available catalogue picks using IMDb ratings and vote counts. Not a live chart unless indicated.",
             weeklyTitles, "/browse?minScore=7")} />
         </section>}
+        <ClassicFilmShelf films={classics} locale={locale} />
         {!hi && india}
         {updatedTitles.length > 0 && <HomeRail locale={locale} section={makeSection("recently-updated",
           fa ? "تازه به‌روزشده در آرشیو" : hi ? "हाल ही में अपडेट हुए" : "Recently updated",
@@ -238,18 +241,17 @@ async function computeHomePageData(locale: Locale) {
     ...catalog.items,
   ]), artwork);
   heroBanners.forEach((item) => seen.add(item.imdbCode));
-  const indianFilms = indianFilmShelves(catalog.items, rawUpdates.items, Date.now(),
-    new Set([...seen, ...firstRows, ...updatedTitles.map(item => item.imdbCode)]));
-  for (const film of [...indianFilms.top, ...indianFilms.latest]) seen.add(film.imdbCode);
+  const { sections: megaSections, classicTitles } = buildGenreMenu(catalog.items, locale);
+  const featured = new Set([...seen, ...firstRows, ...updatedTitles.map(item => item.imdbCode)]);
+  const classics = classicHomeFilms(classicTitles, featured);
+  const indianFilms = indianFilmShelves(catalog.items, rawUpdates.items, Date.now(), featured);
+  const filmShelves = [...classics, ...indianFilms.top, ...indianFilms.latest];
+  for (const film of filmShelves) seen.add(film.imdbCode);
   const midBanners = takeFreshVisual([
     ...(index.sections.find((section) => section.id === "latest-animation")?.items ?? []).slice(0, 5),
     ...(index.sections.find((section) => section.id === "top-imdb")?.items ?? []).slice(5, 11),
     ...(index.sections.find((section) => section.id === "animation")?.items ?? []).slice(0, 4),
   ], seen, 10);
-  const { sections: megaSections } = buildGenreMenu(
-    catalog.items,
-    locale,
-  );
   const wideCandidates = index.items
     .filter((item) => item.backdropUrl && item.overview && (item.imdbRating ?? 0) >= 7.2 && isLandingReady(item))
     .sort((a, b) => (b.imdbRating ?? 0) - (a.imdbRating ?? 0) || (b.year ?? 0) - (a.year ?? 0));
@@ -314,7 +316,7 @@ async function computeHomePageData(locale: Locale) {
   const weight=(id:string)=>priorityRails.find(r=>r.id===id)?.items.slice(0,15).reduce((sum,i)=>sum+(views.get(i.imdbCode)??0),0)??0;
   freshRailOrder.sort((a,b)=>weight(b)-weight(a));
   const displayedTitles = new Set([...firstRows,...updatedTitles.map(i=>i.imdbCode)]);
-  for (const film of [...indianFilms.top, ...indianFilms.latest]) displayedTitles.add(film.imdbCode);
+  for (const film of filmShelves) displayedTitles.add(film.imdbCode);
   const landingRails = [...priorityRails, ...remainingRails]
     .map((section) => {
       const candidates = uniqueCards(section.items).filter(isLandingReady);
@@ -337,6 +339,7 @@ async function computeHomePageData(locale: Locale) {
     weeklyTitles,
     weeklyBasis: weekly.basis, viewedTitles, freshRailOrder,
     updatedTitles,
+    classics,
     indianFilms,
   };
 }
@@ -467,7 +470,7 @@ function buildGenreMenu(items: VodCard[], locale: Locale) {
   }] : [];
   const iranian = (section: { title: string }) => /iran|ایران/i.test(section.title);
   const sections = [...genreSections.filter(section => !iranian(section)), ...genreSections.filter(iranian), ...persianSections, ...oldIranianMenuSection];
-  return { sections };
+  return { sections, classicTitles };
 }
 
 function toMegaMenuItem(item: VodCard): MegaMenuItem {

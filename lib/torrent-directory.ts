@@ -6,6 +6,10 @@ const audio = /\b(?:music|audio|songs?|albums?|soundtracks?|concerts?|discograph
 const local = /(?:^|\.)(?:localhost|localdomain|local|lan|internal|home|arpa|onion|intranet|corp|localhost\.localdomain|localtest\.me|lvh\.me|nip\.io|sslip\.io|xip\.io)$/i;
 const unsafe = /[\p{Cc}\p{Bidi_Control}?#\\]/u;
 
+export function allowedTorrentTitle(value: string) {
+  return !contentRestriction(value) && !audio.test(value.replace(/_/g, " "));
+}
+
 // Inspect path components before URL resolves dot segments or normalizes
 // backslashes. A listing must never turn into a file fetch on the server.
 function publicUrl(input: string) {
@@ -36,7 +40,7 @@ export function validateDirectoryFile(input: string): boolean {
   const url = publicUrl(input);
   if (!url || url.href !== input || !/\/[^/]+\.torrent$/i.test(url.pathname)) return false;
   const path = decodeURIComponent(url.pathname);
-  return !audio.test(path.replace(/_/g, " ")) && path.slice(path.lastIndexOf("/") + 1).length <= 255;
+  return allowedTorrentTitle(path) && path.slice(path.lastIndexOf("/") + 1).length <= 255;
 }
 
 // Only examine anchor href attributes. No remote markup is attached to a DOM

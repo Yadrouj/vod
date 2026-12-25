@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Info, Pause, Play, TrendingUp } from "lucide-react";
+import { ChevronLeft, ChevronRight, Film, Info, ListVideo, Pause, Play, TrendingUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { WatchTogetherLauncher } from "@/components/watch-together-launcher";
 import { getDictionary, type Locale, typeLabel } from "@/lib/i18n";
@@ -9,13 +9,27 @@ import { sizedImageUrl } from "@/lib/image-url";
 import { heroImageSrc } from "@/lib/hero-art";
 import { localizedTitle } from "@/lib/title-display";
 import { titleSynopsis } from "@/lib/title-synopsis";
-import type { VodCard } from "@/lib/types";
-import type { TrendingTitle } from "@/lib/imdb-trending";
+import type { LandingFilmHero } from "@/lib/landing-film-hero";
 import styles from "./cinema-landing-hero.module.css";
 import { isAwaitingTitleLinks } from '@/lib/title-availability';
 
 // Short summaries for featured titles whose provider copy repeats the headline.
 const featureCopy: Record<string, Record<Locale, string>> = {
+  tt13918446: {
+    fa: "نامه‌ای از هاگوارتز همه‌چیز را عوض می‌کند. هری، رون و هرماینی در اولین سال تحصیلشان به راز سنگ جادو پی می‌برند.",
+    en: "A letter from Hogwarts changes everything. In their first year, Harry, Ron and Hermione uncover the secret of the Philosopher’s Stone.",
+    hi: "हॉगवर्ट्स से आई एक चिट्ठी हैरी की दुनिया बदल देती है। पहले ही साल हैरी, रॉन और हरमायनी पारस पत्थर का रहस्य खोजते हैं।",
+  },
+  tt23849204: {
+    fa: "مانوج در امتحان کلاس دوازدهم رد می‌شود. حالا می‌خواهد با دست خالی خودش را برای سخت‌ترین آزمون استخدامی هند آماده کند.",
+    en: "After failing his final school exam, Manoj heads to Delhi with little money and a plan to pass India’s civil service exam.",
+    hi: "बारहवीं में फ़ेल होने के बाद मनोज दिल्ली पहुँचता है। जेब ख़ाली है और सपना है यूपीएससी की परीक्षा पास करने का।",
+  },
+  "old-iranian-1348046": {
+    fa: "مش حسن به شهر رفته و تنها گاو روستا مرده است. همسایه‌ها تصمیم می‌گیرند حقیقت را از او پنهان کنند.",
+    en: "While Hassan is in town, his village’s only cow dies. His neighbours agree to hide the truth when he returns.",
+    hi: "हसन के शहर जाते ही गाँव की इकलौती गाय मर जाती है। हसन से सच छिपाने के लिए पड़ोसी एक कहानी गढ़ते हैं।",
+  },
   tt33764258: {
     hi: "ट्रॉय का युद्ध ख़त्म हो गया है। इथाका लौटने के लिए ओडीसियस को अब उफ़नते समुद्र और देवताओं के क्रोध का सामना करना होगा।",
     fa: "جنگ تروا تمام شده، اما راه خانه هنوز دراز است. اودیسئوس برای رسیدن به ایتاکا باید از خشم خدایان و دام‌های دریا جان سالم به در ببرد.",
@@ -33,7 +47,25 @@ const featureCopy: Record<string, Record<Locale, string>> = {
   },
 };
 
-export function FilmLandingHero({ items, locale }: { items: (VodCard & { popularity?: TrendingTitle["popularity"] })[]; locale: Locale }) {
+const features = {
+  premiere: {
+    fa: ["هری پاتر", "سریال جدید · فصل اول", "فانتزی · ماجراجویی"],
+    en: ["Harry Potter", "New series · Season 1", "Fantasy · Adventure"],
+    hi: ["हैरी पॉटर", "नई सीरीज़ · सीज़न 1", "फ़ैंटेसी · रोमांच"],
+  },
+  india: {
+    fa: ["مردود کلاس دوازدهم", "برگزیدهٔ سینمای هند", "زندگی‌نامه · درام"],
+    en: ["12th Fail", "Indian cinema", "Biography · Drama"],
+    hi: ["12वीं फ़ेल", "भारतीय सिनेमा", "जीवनी · ड्रामा"],
+  },
+  classics: {
+    fa: ["گاو", "سینمای قدیم ایران", "درام"],
+    en: ["The Cow", "Iranian classics", "Drama"],
+    hi: ["द काउ", "ईरानी क्लासिक्स", "ड्रामा"],
+  },
+};
+
+export function FilmLandingHero({ items, locale }: { items: LandingFilmHero[]; locale: Locale }) {
   const [index, setIndex] = useState(0);
   const [rotating, setRotating] = useState(true);
   const [engaged, setEngaged] = useState(false);
@@ -61,11 +93,15 @@ export function FilmLandingHero({ items, locale }: { items: (VodCard & { popular
   }, [visible, rotating, engaged, total]);
   if (!item) return null;
   const select = (next: number) => { setIndex((next + total) % total); setRotating(false); };
-  const displayTitle = localizedTitle(item, locale);
+  const feature = item.feature && features[item.feature][locale];
+  const displayTitle = feature?.[0] ?? localizedTitle(item, locale);
   const synopsis = featureCopy[item.imdbCode]?.[locale] ?? titleSynopsis(item, locale);
   const trend = item.popularity;
   const comingSoon = isAwaitingTitleLinks(item);
-  return <section className={styles.hero} data-cinema-hero data-featured-count={total} dir={fa ? "rtl" : "ltr"} aria-roledescription="carousel" aria-label={fa ? "فیلم‌های منتخب" : locale === "hi" ? "चुनिंदा फ़िल्में" : "Featured films"}
+  const episodes = item.type === "series" && !comingSoon;
+  const episodeLabel = fa ? "قسمت‌ها" : locale === "hi" ? "एपिसोड" : "Episodes";
+  const episodeHint = fa ? "قسمت‌ها و دانلود" : locale === "hi" ? "एपिसोड और डाउनलोड" : "Episodes and downloads";
+  return <section className={styles.hero} data-cinema-hero data-featured-count={total} data-featured-title={item.imdbCode} dir={fa ? "rtl" : "ltr"} aria-roledescription="carousel" aria-label={fa ? "فیلم‌ها و سریال‌های منتخب" : locale === "hi" ? "चुनिंदा फ़िल्में और सीरीज़" : "Featured films and series"}
     ref={stage}
     onMouseEnter={() => setEngaged(true)} onMouseLeave={() => setEngaged(false)}
     onFocusCapture={() => setEngaged(true)} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) setEngaged(false); }}
@@ -76,9 +112,9 @@ export function FilmLandingHero({ items, locale }: { items: (VodCard & { popular
       touch.current = null;
     }}>
     <div className={styles.art} aria-hidden="true">
-      {items.map((entry, position) => <div key={entry.imdbCode} className={`${styles.slide} ${position === active ? styles.active : ""}`}>
+      {items.map((entry, position) => <div key={entry.imdbCode} data-feature={entry.feature} className={`${styles.slide} ${position === active ? styles.active : ""}`}>
         {(position === active || loadedArtwork === entry.imdbCode || visible && loadedArtwork === item.imdbCode && position === (active + 1) % total) && <picture>
-          {entry.posterUrl && <source media="(max-width: 600px)" srcSet={sizedImageUrl(entry.posterUrl, 780) ?? entry.posterUrl} />}
+          {!entry.feature && entry.posterUrl && <source media="(max-width: 600px)" srcSet={sizedImageUrl(entry.posterUrl, 780) ?? entry.posterUrl} />}
           <img src={entry.backdropUrl ? heroImageSrc(entry.backdropUrl, 1920) : undefined} alt="" loading={position === active ? "eager" : "lazy"} fetchPriority={position === active ? "high" : "low"} decoding="async" onLoad={() => { if (position === active) setLoadedArtwork(entry.imdbCode); }} onError={() => { if (position === active) setLoadedArtwork(entry.imdbCode); }} />
         </picture>}
       </div>)}
@@ -86,13 +122,15 @@ export function FilmLandingHero({ items, locale }: { items: (VodCard & { popular
     <div className={styles.snow} aria-hidden="true" />
     <div className={styles.content}>
       <div className={styles.copy} aria-live={rotating ? "off" : "polite"} aria-atomic="true">
-        <span className={styles.eyebrow}><TrendingUp size={16} />{trend ? (trend.current ? (fa ? "ترند روز IMDb" : locale === "hi" ? "आज IMDb पर ट्रेंडिंग" : "Trending today on IMDb") : (fa ? "آخرین ترند ثبت‌شدهٔ IMDb" : locale === "hi" ? "IMDb की ताज़ा रैंकिंग" : "Latest recorded IMDb trend")) : (fa ? "برای تماشای بعدی شما" : locale === "hi" ? "आपके लिए ख़ास" : "Your next great watch")}</span>
+        {feature ? <span className={styles.eyebrow}><Film size={16} aria-hidden />{feature[1]}</span> :
+          <span className={styles.eyebrow}><TrendingUp size={16} />{trend ? (trend.current ? (fa ? "ترند روز IMDb" : locale === "hi" ? "आज IMDb पर ट्रेंडिंग" : "Trending today on IMDb") : (fa ? "آخرین ترند ثبت‌شدهٔ IMDb" : locale === "hi" ? "IMDb की ताज़ा रैंकिंग" : "Latest recorded IMDb trend")) : (fa ? "برای تماشای بعدی شما" : locale === "hi" ? "आपके लिए ख़ास" : "Your next great watch")}</span>}
         <h2 dir="auto">{displayTitle}</h2>
         {comingSoon && <p className="coming-soon-notice">{fa ? 'به‌زودی · لینک نسخهٔ کامل هنوز در سرونما موجود نیست' : locale === "hi" ? "जल्द आ रही है · पूरी फ़िल्म के लिंक अभी उपलब्ध नहीं हैं" : 'Coming soon · Full-release links are not available yet'}</p>}
-        <div className={styles.meta}><b dir="ltr">IMDb {item.imdbRating?.toFixed(1) ?? "—"}</b><span>{item.year}</span><span>{typeLabel(item.type, locale)}</span><span>{item.genres.slice(0, 2).join(" · ")}</span></div>
+        <div className={styles.meta}>{!!item.imdbRating && <b dir="ltr">IMDb {item.imdbRating.toFixed(1)}</b>}<span>{item.year}</span><span>{typeLabel(item.type, locale)}</span><span>{feature?.[2] ?? item.genres.slice(0, 2).join(" · ")}</span></div>
         {synopsis && <p className={styles.overview} dir="auto">{synopsis}</p>}
         <div className={styles.actions} data-hero-actions data-coming-soon={comingSoon}>
-          <Link className={styles.play} href={!comingSoon ? `/watch/${item.imdbCode}` : `/${item.imdbCode}`}><Play size={22} fill="currentColor" />{!comingSoon ? t.common.playOnline : t.common.details}</Link>
+          {episodes ? <Link className={styles.play} href={`/${item.imdbCode}#downloads`} title={episodeHint}><ListVideo size={22} aria-hidden />{episodeLabel}</Link> :
+            <Link className={styles.play} href={!comingSoon ? `/watch/${item.imdbCode}` : `/${item.imdbCode}`}><Play size={22} fill="currentColor" />{!comingSoon ? t.common.playOnline : t.common.details}</Link>}
           {!comingSoon && <WatchTogetherLauncher locale={locale} placement="inline" preset={{ itemId: item.imdbCode, title: displayTitle, posterUrl: item.posterUrl }} />}
           <Link className={styles.details} href={`/${item.imdbCode}`} aria-label={`${t.common.details} · ${displayTitle}`} title={t.common.details}>
             <Info size={20} aria-hidden="true" /><span className={styles.detailsLabel}>{t.common.details}</span>

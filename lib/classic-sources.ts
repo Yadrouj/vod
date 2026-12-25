@@ -1,21 +1,33 @@
 import verified from "./data/classic-film-sources.json";
-import { aparatPlayer } from "./publisher-player";
+import { aparatPlayer, archivePlayer } from "./publisher-player";
 import type { VodItem, VodLink } from "./types";
 import { contentRestriction } from "./content-restrictions.mjs";
+import { isDonyayeSource } from "./alternative-source-links.mjs";
 
-export const classicSources = verified.filter(row => !contentRestriction({title:row.en, persianTitle:row.fa}));
+type ClassicSource = (typeof verified)[number] & { archiveId?: string };
+export const classicSources: ClassicSource[] = verified.filter(row => !contentRestriction({title:row.en, persianTitle:row.fa}));
 const byId = new Map(classicSources.map(row=>[row.id,row]));
 export const classicSource = (id:string) => byId.get(id);
 
 export function applyClassicSource(item: VodItem): VodItem {
   const row = byId.get(item.imdbCode) ?? byId.get(item.id);
   if (!row) return item;
-  if (row.aparat && row.checkedAt) {
-    const player = aparatPlayer(row.aparat);
-    return player && player.sourceUrl === row.source ? {
-      ...item, publisherName:"Aparat", publisherSourceUrl:row.source,
+  if ((row.aparat || row.archiveId) && row.checkedAt) {
+    const player = row.aparat ? aparatPlayer(row.aparat) : archivePlayer(row.archiveId!);
+    if (!player || player.sourceUrl !== row.source) return item;
+    // Legacy Donyaye hosts rotate even for missing files. A stale listing must
+    // neither hide the reviewed embed on Watch nor become the title's best file.
+    const reviewed = Date.parse(row.checkedAt);
+    const links = item.links.filter(link => !isDonyayeSource(link) || Date.parse(link.verifiedAt ?? "") > reviewed);
+    return {
+      ...item, links,
+      ...(links.length !== item.links.length && {
+        groups: [...new Set(links.map(link => link.group))],
+        qualities: [...new Set(links.flatMap(link => link.quality ? [link.quality] : []))],
+      }),
+      publisherName:row.aparat ? "Aparat" : "Internet Archive", publisherSourceUrl:row.source,
       publisherPlayer:{ ...player, checkedAt:row.checkedAt },
-    } : item;
+    };
   }
   const existing = new Set(item.links.map(link => link.url));
   const files: VodLink[] = [];

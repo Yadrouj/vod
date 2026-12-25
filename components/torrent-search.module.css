@@ -34,16 +34,20 @@
 .copy input{background:#0003;padding-inline:10px;border-radius:10px}
 .page>.foot{margin-top:45px;max-width:630px;color:#91aca1}
 .loading{padding:32px 0;color:var(--mint)}
+.ext>p,.ext p[role=alert]{text-align:center;margin:14px auto;font-size:13px;max-width:600px}
+.ext p[role=alert]{color:var(--sand)}
+.ext form+div:not(:empty){margin-top:18px}
 @media(prefers-reduced-motion:no-preference){.spin{animation:turn 1s linear infinite}}
 @keyframes turn{to{transform:rotate(360deg)}}
 @media(max-width:600px){
 .page{padding-inline:12px}.hero{padding:25px 0 15px}.hero p{font-size:13px}
 .tabs a,.actions button,.actions a{font-size:13px;padding:7px 10px;gap:5px}
-.tabs{gap:1px}.tabs a{flex:1 0 auto}
+.tabs{gap:1px}.tabs a{flex:1 0 auto;padding-inline:6px}
 .search label{flex-basis:100%}.search button,.search select{flex:1;max-width:none}
 .result{padding:16px 12px}.actions{gap:6px;width:100%}.actions>*{flex:1;white-space:nowrap}
 .meta h2{font-size:16px}.page>.foot{margin-top:26px}
 }
+@media(max-width:370px){.tabs{display:grid;grid-template-columns:1fr 1fr}}
 
 .page .search,.page .filter{border-radius:23px!important}
 .page .symbol{border-radius:21px!important}

@@ -3,6 +3,10 @@ public/data/vod-people.json filter=lfs diff=lfs merge=lfs -text
 public/data/music-index.json filter=lfs diff=lfs merge=lfs -text
 public/data/music-artists.json filter=lfs diff=lfs merge=lfs -text
 public/media/** filter=lfs diff=lfs merge=lfs -text
+# Small, bundled landing stills must be present even on hosts with no LFS checkout.
+public/media/hero/tt13918446-hbo-20261225.jpg -filter -diff -merge -text
+public/media/hero/tt23849204-imdb-20261225.jpg -filter -diff -merge -text
+public/media/hero/old-iranian-1348046-iffr-20261225.jpg -filter -diff -merge -text
 deploy/*.sh text eol=lf
 scripts/tests/fixtures/*.sh text eol=lf
 infra/systemd/* text eol=lf

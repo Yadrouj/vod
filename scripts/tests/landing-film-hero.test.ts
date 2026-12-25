@@ -4,12 +4,30 @@ import { selectLandingFilmHero } from '../../lib/landing-film-hero';
 import type { VodCard } from '../../lib/types';
 import type { TrendingTitle } from '../../lib/imdb-trending';
 import type { HeroArtwork } from '../../lib/hero-art';
+import sharp from 'sharp';
 const now = Date.parse('2026-11-25T12:00:00Z');
 const card = (id: string, type='movie'): VodCard => ({id,imdbCode:id,type,title:id,linksCount:4,posterUrl:'/poster.jpg',genres:[],year:2026,imdbVotes:1000,imdbRating:8,countries:[],languages:[],backdropUrl:null,runtimeMinutes:null,overview:null,qualities:[],groups:[]});
 const art = (id: string): HeroArtwork => ({url:`/media/hero/${id}.jpg`,width:3840,height:2160,validatedAt:'2026-11-25T11:00:00Z',sourceUrl:'https://www.imdb.com/',provider:'catalog'});
 const trend = (id: string, rank: number, current=false, type: 'movie'|'series'='movie'): TrendingTitle => ({...card(id,type),popularity:{rank,kind:type,current,observedAt:current?'2026-11-25T11:00:00Z':'2026-11-22T00:00:00Z',sourceUrl:`https://www.imdb.com/chart/${type==='movie'?'moviemeter':'tvmeter'}/`}});
 
-test('hero has at most four movies in MOVIEmeter order, never mixes TV ranks or all-time ratings',()=>{
+test('editorial picks come before movie ranks with their own high resolution stills', async () => {
+ const premier = card('tt13918446', 'series'), indian = card('tt23849204'), classic = card('old-iranian-1348046');
+ const items = [classic, card('other'), premier, indian];
+ const trends = [trend(indian.id, 1), trend(premier.id, 1, true, 'series'), trend('other', 2)];
+ const artwork = Object.fromEntries(items.map(item => [item.id, art(item.id)]));
+ const result = selectLandingFilmHero(trends, items, artwork, now);
+ assert.deepEqual(result.map(item => item.id), [premier.id, indian.id, classic.id, 'other']);
+ assert.deepEqual(result.map(item => item.feature), ['premiere', 'india', 'classics', undefined]);
+ assert.deepEqual(result.map(item => item.popularity?.rank), [undefined, undefined, undefined, 2]);
+ for (const item of result.slice(0, 3)) {
+  const image = await sharp('public' + item.backdropUrl).metadata();
+  assert.ok(image.width >= 1920 && image.height >= 800 && image.width / image.height >= 1.5);
+ }
+ const unavailable = [{...premier, linksCount:0}, {...indian, fullLengthLinksCount:0}, {...classic, groups:['Trailer']}];
+ assert.deepEqual(selectLandingFilmHero(trends, unavailable, artwork, now), []);
+});
+
+test('unfeatured catalogs use at most four movies in MOVIEmeter order, never mixing TV ranks or all-time ratings',()=>{
  const catalog=Array.from({length:6},(_,i)=>card(`m${i}`));
  const artwork=Object.fromEntries([...catalog,card('tv','series')].map(i=>[i.id,art(i.id)]));
  const trends=[trend('tv',1,true,'series'),...catalog.map((i,n)=>trend(i.id,n+4,true)).reverse()];

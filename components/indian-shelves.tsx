@@ -4,8 +4,8 @@ import type { Locale } from "@/lib/i18n";
 import { sizedImageUrl } from "@/lib/image-url";
 import { localizedTitle } from "@/lib/title-display";
 import type { IndianShelves } from "@/lib/indian-films";
-import { IndianAnchor } from "./indian-anchor";
-import styles from "./indian-shelves.module.css";
+import { ShelfAnchor } from "./shelf-anchor";
+import styles from "./landing-film-shelves.module.css";
 
 const copy = {
   fa: {
@@ -25,8 +25,8 @@ const copy = {
 export function IndianFilmShelves({ shelves, locale }: { shelves: IndianShelves; locale: Locale }) {
   const labels = copy[locale];
   if (!shelves.top.length && !shelves.latest.length) return null;
-  return <section id="india" className={styles.india} aria-label={labels.india}>
-    <IndianAnchor />
+  return <section id="india" className={styles.shelves} aria-label={labels.india}>
+    <ShelfAnchor id="india" />
     {(["top", "latest"] as const).map(kind => {
       const top = kind === "top";
       const id = top ? "india-top" : "india-new";

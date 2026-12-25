@@ -25,7 +25,7 @@ export function PublisherFilmPlayer({ source, title, poster, locale = "fa" }: Pr
   if (!player) return null;
 
   const fa = locale === "fa";
-  const name = player.provider === "aparat" ? (fa ? "آپارات" : "Aparat") : "NFB";
+  const name = player.provider === "aparat" ? (fa ? "آپارات" : "Aparat") : player.provider === "archive" ? "Internet Archive" : "NFB";
   const play = fa ? `پخش ${title} از ${name}` : `Play ${title} on ${name}`;
 
   return <section className="youtube-player-card" dir={fa ? "rtl" : "ltr"} aria-label={play} data-publisher={player.provider}>
