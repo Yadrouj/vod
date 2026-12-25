@@ -1,5 +1,6 @@
 import { absoluteUrl, SITE_URL } from "@/lib/seo";
 import { PRIMARY_SECTIONS } from './site-navigation';
+import type { Locale } from './i18n';
 
 export type LandingFaq = {
   question: string;
@@ -8,6 +9,7 @@ export type LandingFaq = {
 
 export type LandingSeoContent = {
   id: string;
+  locale?: Locale;
   title: string;
   metaTitle: string;
   description: string;
@@ -65,6 +67,48 @@ export const FILM_LANDING_SEO: LandingSeoContent = {
   ],
   about: ["Movies", "TV series", "Online video"],
 };
+
+const filmContent: Record<Locale, LandingSeoContent> = {
+  fa: FILM_LANDING_SEO,
+  hi: {
+    id: "film-faq", locale: "hi", title: "SarvNema · फ़िल्में, सीरीज़ और संगीत",
+    metaTitle: "SarvNema | भारतीय फ़िल्में, सीरीज़ और संगीत खोजें",
+    description: "नई भारतीय फ़िल्में, ज़्यादा रेटिंग वाली फ़िल्में और गाने खोजें। साल, शैली या देश चुनें और उपलब्ध वीडियो और संगीत के स्रोत देखें।",
+    eyebrow: "फ़िल्में, सीरीज़ और संगीत", heading: "आज क्या देखना या सुनना चाहेंगे?",
+    intro: "किसी फ़िल्म का नाम, याद रह गया कोई सीन या अपने पसंदीदा गायक का नाम लिखें। नतीजों में साल, भाषा और उपलब्ध स्रोत देखकर अपनी पसंद चुनें।",
+    keywords: ["भारतीय सिनेमा", "हिंदी फ़िल्में", "भारतीय संगीत", "नई सीरीज़"],
+    links: [
+      { href: "/browse?country=India&type=movie&section=recent-films", label: "नई भारतीय फ़िल्में" },
+      { href: "/browse?country=India&type=movie&section=best-movies", label: "बेहतरीन भारतीय फ़िल्में" },
+      { href: "/music", label: "संगीत" }, { href: "/request", label: "फ़रमाइश" },
+    ],
+    faqs: [
+      { question: "क्या सभी फ़िल्में हिंदी में हैं?", answer: "हर फ़िल्म की मूल भाषा अलग हो सकती है। चलाने से पहले ऑडियो और सबटाइटल के विकल्प देखें।" },
+      { question: "मनपसंद गाना या फ़िल्म नहीं मिली?", answer: "फ़रमाइश में नाम लिखें। अगर कोई लिंक या वेबसाइट याद हो तो वह भी जोड़ें।" },
+    ],
+    about: ["Indian cinema", "TV series", "Music"],
+  },
+  en: {
+    id: "film-faq", locale: "en", title: "SarvNema · Films, series and music",
+    metaTitle: "SarvNema | Find films, series and music from around the world",
+    description: "Explore international cinema, new series and music. Search by title or description, compare playback sources and find available subtitles.",
+    eyebrow: "Films, series and music", heading: "What would you like to watch or hear?",
+    intro: "Try a title, a scene you remember or an artist’s name. Browse by country, year or genre, then check the available sources and audio languages.",
+    keywords: ["world cinema", "movie search", "series", "music discovery"],
+    links: [
+      { href: "/browse?type=movie&section=best-movies", label: "Top films" },
+      { href: "/browse?section=best-series", label: "Series" },
+      { href: "/music", label: "Music" }, { href: "/request", label: "Request a title" },
+    ],
+    faqs: [
+      { question: "How can I find a film if I forgot its name?", answer: "Describe a scene in the search box. Add the country or genre if you remember it." },
+      { question: "Can I request a missing title?", answer: "Choose Request a title and enter the film, series or song. A link to a possible source can help us find it." },
+    ],
+    about: ["World cinema", "TV series", "Music"],
+  },
+};
+
+export function filmLandingContent(locale: Locale) { return filmContent[locale]; }
 
 export const MUSIC_LANDING_SEO: LandingSeoContent = {
   id: "music-faq",
@@ -131,7 +175,7 @@ export function siteJsonLd() {
         url: SITE_URL,
         name: "سرونما",
         alternateName: ['SarvNema', 'سرو‌نما'],
-        inLanguage: "fa-IR",
+        inLanguage: ["fa-IR", "en", "hi-IN"],
         description: "سرونما، موتور جستجوی فیلم، سریال و موسیقی؛ جستجوی آثار و پیدا کردن منابع پخش و دانلود.",
         publisher: { "@id": `${SITE_URL}/#organization` },
         potentialAction: {
@@ -158,7 +202,7 @@ export function landingJsonLd(content: LandingSeoContent, pathname: string) {
         url,
         name: content.title,
         description: content.description,
-        inLanguage: "fa-IR",
+        inLanguage: content.locale === "hi" ? "hi-IN" : content.locale === "en" ? "en" : "fa-IR",
         isPartOf: { "@id": `${SITE_URL}/#website` },
         // These are topics, not actual media items with rich-result fields.
         about: content.about.map((name) => ({ "@type": "Thing", name })),

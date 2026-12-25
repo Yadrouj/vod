@@ -4,6 +4,14 @@
 .topbar :global(.music-back) { margin: 0; }
 .topbar a:hover { color: #a5edc2; }
 .workspace { min-width: 0; }
+.recovery { display:flex; align-items:center; gap:28px; padding:clamp(18px,4vw,46px); margin-bottom:26px; background:linear-gradient(120deg,#10251e,#182722); border-radius:24px!important; }
+.recovery img { object-fit:cover; border-radius:18px!important; box-shadow:0 10px 24px #030a0866; }
+.recovery strong { display:block; font-size:clamp(24px,3vw,38px); line-height:1.6; overflow-wrap:anywhere; }
+.recovery a { color:#a5edc2; }
+.recovery p { margin:12px 0 18px; color:#bfd2c9; font-size:14px; line-height:1.9; }
+.options { display:flex; flex-wrap:wrap; gap:10px; }
+.options a { display:inline-flex; gap:8px; padding:8px 16px; min-height:44px; align-items:center; justify-content:center; background:#ffffff0e; border-radius:14px!important; font-size:14px; }
+.options a:first-child { background:#a5edc2; color:#10251e; font-weight:700; }
 .shareDownload{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;margin-top:12px;border:1px solid #91d9aa44;border-radius:12px!important;background:#8be9b018;color:#bcf5ce;text-decoration:none;font-size:14px}
 .screenReaderTitle { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .about { margin: 20px 0 30px; padding: 14px 0; border-bottom: 1px solid #ffffff0d; color: #acbfb4; }
@@ -20,6 +28,8 @@
 .tracks strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tracks small { font-size: 12px; color: #90a89b; }
 @media (max-width: 600px) {
+  .recovery { flex-direction:column; gap:12px; text-align:center; }
+  .options { justify-content:center; }
   .page { padding-top: 6px; }
   .topbar { margin-bottom: 12px; font-size: 12px; }
   .tracks { grid-template-columns: minmax(0, 1fr); }

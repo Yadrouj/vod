@@ -9,6 +9,7 @@ import { MusicArtistCard } from "@/components/music-artist-card";
 import { MusicArtistPlaylist } from "@/components/music-artist-playlist";
 import { MusicCard } from "@/components/music-card";
 import { MusicHorizontalRail } from "@/components/music-horizontal-rail";
+import { IndianMusicShelf } from "@/components/indian-music-shelf";
 import { SearchActions } from "@/components/search-actions";
 import { MusicLandingHero, type MusicArchiveStats, type MusicHeroTrack } from "@/components/music-landing-hero";
 import { YaldaMusicFeature } from "@/components/yalda-playlist-link";
@@ -158,6 +159,7 @@ function MusicLanding({ index, locale }: { index: LandingIndex; locale: Awaited<
         <ListeningRoom/>
         <MusicShelf eyebrow="منتخب تازه‌های آرشیو" title="تازه‌های موسیقی" tracks={recentTracks} viewAll="/music?kind=track" />
         <FeaturedListening tracks={featuredTracks}/>
+        <IndianMusicShelf locale={locale} />
         <MusicShelf eyebrow="ترکی · ریمیکس" title="از ناشرها" tracks={publisherTracks} viewAll={'/music/collections/'+publisherMusicCollections[0].id} />
             <MusicShelf eyebrow="اضافه‌شده به سرونما · دسته‌بندی با تگ‌ها" title="تازه‌های آرشیو" tracks={libraryArrivals} viewAll="/music?added=library" />
             <PublicPartyRooms mode="listen" locale={locale} />

@@ -1,7 +1,7 @@
 import { findMusicTrack, loadMusicIndex } from "@/lib/music";
 import { fetchStreamHeaders } from "@/lib/upstream-stream";
 import { musicAttachment } from "@/lib/music-download";
-import { streamMelodifyFile } from "@/lib/melodify-library";
+import { missingLibraryResponse, streamMelodifyFile } from "@/lib/melodify-library";
 import { musicRelayHeaders } from "@/lib/music-media-response";
 import { fetchHostedFile } from "@/lib/hosted-music";
 
@@ -28,12 +28,13 @@ export async function GET(request: Request) {
 
   const track = findMusicTrack(await loadMusicIndex(), id);
   const source = track?.sources.find((item) => item.url === sourceUrl);
-  if (!source?.url || source.available === false) {
+  if (!track || !source?.url || (source.available === false && source.provider !== "melodify")) {
     return Response.json({ error: "Music source is not available." }, { status: 404 });
   }
 
   if (source.provider === "melodify") {
-    return (await streamMelodifyFile(request, track!, source, download)) ?? Response.json({ error: "The music archive file is not available on this server.", code: "MUSIC_LIBRARY_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store", "X-Sarvnema-Media-Error": "library-unavailable" } });
+    const local = source.available === false ? null : await streamMelodifyFile(request, track, source, download);
+    return local ?? missingLibraryResponse(track, download);
   }
   if (!isHttpUrl(source.url)) return Response.json({ error: "Music source is not available." }, { status: 404 });
 

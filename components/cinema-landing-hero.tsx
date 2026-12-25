@@ -48,6 +48,11 @@ const featureCopy: Record<string, Record<Locale, string>> = {
 };
 
 const features = {
+  world: {
+    fa: ["ادیسه", "سینمای جهان", "اکشن · ماجراجویی"],
+    en: ["The Odyssey", "World cinema", "Action · Adventure"],
+    hi: ["द ओडिसी", "विश्व सिनेमा", "एक्शन · रोमांच"],
+  },
   premiere: {
     fa: ["هری پاتر", "سریال جدید · فصل اول", "فانتزی · ماجراجویی"],
     en: ["Harry Potter", "New series · Season 1", "Fantasy · Adventure"],
@@ -69,7 +74,8 @@ export function FilmLandingHero({ items, locale }: { items: LandingFilmHero[]; l
   const [index, setIndex] = useState(0);
   const [rotating, setRotating] = useState(true);
   const [engaged, setEngaged] = useState(false);
-  const [loadedArtwork, setLoadedArtwork] = useState<string | null>(null);
+  const [loadedArtwork, setLoadedArtwork] = useState<ReadonlySet<string>>(() => new Set());
+  const markLoaded = (url: string) => setLoadedArtwork(current => current.has(url) ? current : new Set(current).add(url));
   const stage = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(true);
   const touch = useRef<number | null>(null);
@@ -94,8 +100,8 @@ export function FilmLandingHero({ items, locale }: { items: LandingFilmHero[]; l
   if (!item) return null;
   const select = (next: number) => { setIndex((next + total) % total); setRotating(false); };
   const feature = item.feature && features[item.feature][locale];
-  const displayTitle = feature?.[0] ?? localizedTitle(item, locale);
-  const synopsis = featureCopy[item.imdbCode]?.[locale] ?? titleSynopsis(item, locale);
+  const displayTitle = item.top250?.heading ?? feature?.[0] ?? localizedTitle(item, locale);
+  const synopsis = item.top250?.synopsis ?? featureCopy[item.imdbCode]?.[locale] ?? titleSynopsis(item, locale);
   const trend = item.popularity;
   const comingSoon = isAwaitingTitleLinks(item);
   const episodes = item.type === "series" && !comingSoon;
@@ -112,21 +118,30 @@ export function FilmLandingHero({ items, locale }: { items: LandingFilmHero[]; l
       touch.current = null;
     }}>
     <div className={styles.art} aria-hidden="true">
-      {items.map((entry, position) => <div key={entry.imdbCode} data-feature={entry.feature} className={`${styles.slide} ${position === active ? styles.active : ""}`}>
-        {(position === active || loadedArtwork === entry.imdbCode || visible && loadedArtwork === item.imdbCode && position === (active + 1) % total) && <picture>
-          {!entry.feature && entry.posterUrl && <source media="(max-width: 600px)" srcSet={sizedImageUrl(entry.posterUrl, 780) ?? entry.posterUrl} />}
-          <img src={entry.backdropUrl ? heroImageSrc(entry.backdropUrl, 1920) : undefined} alt="" loading={position === active ? "eager" : "lazy"} fetchPriority={position === active ? "high" : "low"} decoding="async" onLoad={() => { if (position === active) setLoadedArtwork(entry.imdbCode); }} onError={() => { if (position === active) setLoadedArtwork(entry.imdbCode); }} />
+      {items.map((entry, position) => <div key={entry.imdbCode} data-hero-slide={entry.imdbCode}
+        data-feature={entry.top250 ? "top250" : entry.feature} className={`${styles.slide} ${position === active ? styles.active : ""}`}>
+        {(position === active || (visible && loadedArtwork.has(item.imdbCode) && position === (active + 1) % total)) && <picture>
+          {!entry.feature && !entry.top250 && entry.posterUrl && <source media="(max-width: 600px)" srcSet={sizedImageUrl(entry.posterUrl, 780) ?? entry.posterUrl} />}
+          <img src={entry.backdropUrl ? heroImageSrc(entry.backdropUrl, 1920) : undefined} alt="" loading={position === active ? "eager" : "lazy"} fetchPriority={position === active ? "high" : "low"} decoding="async" onLoad={() => markLoaded(entry.imdbCode)} onError={() => markLoaded(entry.imdbCode)} />
         </picture>}
       </div>)}
     </div>
     <div className={styles.snow} aria-hidden="true" />
     <div className={styles.content}>
       <div className={styles.copy} aria-live={rotating ? "off" : "polite"} aria-atomic="true">
-        {feature ? <span className={styles.eyebrow}><Film size={16} aria-hidden />{feature[1]}</span> :
+        {item.top250 ? <a className={styles.eyebrow} href="https://www.imdb.com/chart/top/?view=grid" rel="noreferrer" target="_blank">
+          <Film size={16} aria-hidden /><bdi dir="ltr">IMDb Top 250 · #{item.top250.rank}</bdi>
+          <time dateTime={item.top250.reviewedOn} dir="ltr">{item.top250.reviewedOn}</time>
+        </a> : feature ? <span className={styles.eyebrow}><Film size={16} aria-hidden />{feature[1]}</span> :
           <span className={styles.eyebrow}><TrendingUp size={16} />{trend ? (trend.current ? (fa ? "ترند روز IMDb" : locale === "hi" ? "आज IMDb पर ट्रेंडिंग" : "Trending today on IMDb") : (fa ? "آخرین ترند ثبت‌شدهٔ IMDb" : locale === "hi" ? "IMDb की ताज़ा रैंकिंग" : "Latest recorded IMDb trend")) : (fa ? "برای تماشای بعدی شما" : locale === "hi" ? "आपके लिए ख़ास" : "Your next great watch")}</span>}
-        <h2 dir="auto">{displayTitle}</h2>
+        <h2 dir="auto" className={item.top250 ? styles.chartTitle : undefined}>{displayTitle}</h2>
         {comingSoon && <p className="coming-soon-notice">{fa ? 'به‌زودی · لینک نسخهٔ کامل هنوز در سرونما موجود نیست' : locale === "hi" ? "जल्द आ रही है · पूरी फ़िल्म के लिंक अभी उपलब्ध नहीं हैं" : 'Coming soon · Full-release links are not available yet'}</p>}
-        <div className={styles.meta}>{!!item.imdbRating && <b dir="ltr">IMDb {item.imdbRating.toFixed(1)}</b>}<span>{item.year}</span><span>{typeLabel(item.type, locale)}</span><span>{feature?.[2] ?? item.genres.slice(0, 2).join(" · ")}</span></div>
+        <div className={styles.meta}>
+          {!!item.imdbRating && <b dir="ltr">IMDb {item.imdbRating.toFixed(1)}</b>}
+          <span>{item.year}</span><span>{typeLabel(item.type, locale)}</span>
+          {item.top250 && item.imdbVotes ? <span>{item.imdbVotes.toLocaleString(locale)} {fa ? "رأی" : locale === "hi" ? "वोट" : "votes"}</span>
+            : <span>{feature?.[2] ?? item.genres.slice(0, 2).join(" · ")}</span>}
+        </div>
         {synopsis && <p className={styles.overview} dir="auto">{synopsis}</p>}
         <div className={styles.actions} data-hero-actions data-coming-soon={comingSoon}>
           {episodes ? <Link className={styles.play} href={`/${item.imdbCode}#downloads`} title={episodeHint}><ListVideo size={22} aria-hidden />{episodeLabel}</Link> :
@@ -143,9 +158,9 @@ export function FilmLandingHero({ items, locale }: { items: LandingFilmHero[]; l
         {total > 1 && <div className={styles.navigation} dir="ltr">
           <span className={styles.position} aria-hidden="true">{String(active + 1).padStart(2, "0")} <span>/ {String(total).padStart(2, "0")}</span></span>
           <button type="button" onClick={() => select(active - 1)} aria-label={fa ? "عنوان قبلی" : locale === "hi" ? "पिछली फ़िल्म" : "Previous title"}><ChevronLeft size={20} /></button>
-          <div className={styles.dots}>{items.map((entry, i) => <button key={entry.imdbCode} type="button" aria-current={i === active ? "true" : undefined} onClick={() => select(i)} aria-label={`${fa ? "نمایش" : locale === "hi" ? "दिखाएँ" : "Show"} ${entry.title}`}>
+          <div className={styles.dots}>{items.map((entry, i) => <button key={entry.imdbCode} type="button" aria-current={i === active ? "true" : undefined} onClick={() => select(i)} aria-label={`${fa ? "نمایش" : locale === "hi" ? "दिखाएँ" : "Show"} ${entry.feature ? features[entry.feature][locale][0] : entry.top250?.heading ?? localizedTitle(entry, locale)}`}>
             <span />
-            {entry.posterUrl && <picture><source media="(min-width: 1020px)" srcSet={sizedImageUrl(entry.posterUrl, 110) ?? entry.posterUrl} />
+            {loadedArtwork.size > 0 && entry.posterUrl && <picture><source media="(min-width: 1150px)" srcSet={sizedImageUrl(entry.posterUrl, 110) ?? entry.posterUrl} />
               <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" loading="lazy" decoding="async" fetchPriority="low" alt="" />
             </picture>}
           </button>)}</div>

@@ -23,6 +23,22 @@
 :global(html[data-season="christmas"]) .premiere { display:flex; gap:6px; color:#ffdf9d; }
 :global(html[data-season="christmas"]) .links { display:none; }
 :global(html[data-season="christmas"]) .request { background:#70243888; border-color:#ffbfc44d; }
+:global([data-home-locale]:not([data-home-locale="fa"])) .band[aria-labelledby] {
+  background-color: var(--home-surface);
+  border-color: rgba(var(--cinema-accent-rgb),.14);
+}
+:global([data-home-locale]:not([data-home-locale="fa"])) .band .find {
+  color: var(--home-light);
+  background: var(--home-base);
+}
+:global([data-home-locale]:not([data-home-locale="fa"])) .band .find button { background: var(--cinema-accent); }
+:global([data-home-locale]:not([data-home-locale="fa"])) .band .find button:hover { background: #fff; }
+:global([data-home-locale]:not([data-home-locale="fa"])) .entry .request {
+  color: var(--home-light);
+  background: var(--home-shade);
+  border-color: transparent;
+}
+:global([data-home-locale]:not([data-home-locale="fa"])) .band .premiere { color: var(--home-light); }
 @media(max-width:960px) {
   .entry {gap:14px; padding-inline:16px;}
   .entry .request {padding:0 10px;}

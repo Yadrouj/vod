@@ -59,7 +59,7 @@ export async function resolveMoodPlaylistTracks(playlist: MoodPlaylist, ids: str
   }
   if (playlist.selection === 'listening-room') {
     const snapshot = await roomSnapshot().catch(()=>null);
-    if (snapshot && ids.every(id=>snapshot.has(id))) return ids.map(id=>normalizeMusicTrack(snapshot.get(id)!));
+    if (snapshot && ids.every(id=>snapshot.has(id) && !id.startsWith("melodify-"))) return ids.map(id=>normalizeMusicTrack(snapshot.get(id)!));
     const current = await loadMusicIndex();
     return ids.map(id=>findMusicTrack(current,id)).filter((t): t is MusicTrack=>!!t && hasPlayablePlaylistSource(t));
   }
@@ -67,13 +67,14 @@ export async function resolveMoodPlaylistTracks(playlist: MoodPlaylist, ids: str
   const moodTracks = useCatalog ? undefined : await loadMoodTracks();
   const wanted = new Set(ids);
   const byId = new Map(moodTracks?.filter(track => wanted.has(track.id)).map(track => [track.id, track]));
-  const catalog = useCatalog ? await loadMusicIndex() : undefined;
+  const catalog = useCatalog || ids.some(id=>id.startsWith("melodify-")) ? await loadMusicIndex() : undefined;
   const tracks = ids.map(id => {
     const track = byId?.get(id);
-    return catalog ? findMusicTrack(catalog, id) : track ? normalizeMusicTrack(track) : null;
+    if (useCatalog || id.startsWith("melodify-")) return findMusicTrack(catalog!, id);
+    return track ? normalizeMusicTrack(track) : null;
   });
-  if (!catalog && tracks.some(track => !hasPlayablePlaylistSource(track))) {
-    const current = await loadMusicIndex();
+  if (!useCatalog && tracks.some(track => !hasPlayablePlaylistSource(track))) {
+    const current = catalog ?? await loadMusicIndex();
     ids.forEach((id, i) => {
       if (hasPlayablePlaylistSource(tracks[i])) return;
       const replacement = findMusicTrack(current, id);
@@ -81,7 +82,7 @@ export async function resolveMoodPlaylistTracks(playlist: MoodPlaylist, ids: str
     });
   }
   const seen = new Set<string>();
-  return tracks.filter((track): track is MusicTrack => !!track && !seen.has(track.id) && !!seen.add(track.id));
+  return tracks.filter((track): track is MusicTrack => !!track && hasPlayablePlaylistSource(track) && !seen.has(track.id) && !!seen.add(track.id));
 }
 export async function loadMoodPlaylists(): Promise<MoodPlaylistIndex> {
   const [base, hosted] = await Promise.all([

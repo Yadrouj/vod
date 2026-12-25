@@ -11,7 +11,7 @@ const empty: MusicIndex = { version: 1, source: "multi-source", updatedAt: "2026
 const track = (id: number, artist = { ...singer, slug: "رضایا" }): MusicTrack => ({
   id: `melodify-${id}`, kind: "track", title: `Song ${id}`, persianTitle: "ترانه", artist, artists: [artist],
   coverUrl: null, description: null, sourceUrl: "", publishedAt: null, addedAt: "2026-09-27", category: "پاپ", moods: ["Workout", "Chill"],
-  folder: { root: "Music", year: null, month: null, day: null }, sources: [{ kind: "stream", provider: "melodify", url: `/api/music/library/melodify-${id}.mp3`, label: "320" }],
+  folder: { root: "Music", year: null, month: null, day: null }, sources: [{ kind: "stream", provider: "melodify", basePath: `fixture-${id}.mp3`, url: `/api/music/library/melodify-${id}.mp3`, label: "320" }],
 });
 
 test("library arrivals break equal dates by numeric ID on shelves and in the archive", () => {
@@ -87,6 +87,13 @@ test("a compact artist selection cannot merge canonical singers who share a disp
 test("a library-only update invalidates full, landing, home and singer caches", async t => {
   const cwd = process.cwd();
   const root = await mkdtemp(path.join(os.tmpdir(), "sarvnema-music-cache-"));
+  const previous = process.env.MELODIFY_LIBRARY_DIR;
+  process.env.MELODIFY_LIBRARY_DIR = root;
+  t.after(() => {
+    if (previous === undefined) delete process.env.MELODIFY_LIBRARY_DIR;
+    else process.env.MELODIFY_LIBRARY_DIR = previous;
+  });
+  for (const id of [1, 2]) await writeFile(path.join(root, `fixture-${id}.mp3`), "fixture");
   const folder = path.join(root, "public/data");
   await mkdir(folder, { recursive: true });
   const files = {

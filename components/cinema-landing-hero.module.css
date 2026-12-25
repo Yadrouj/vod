@@ -75,6 +75,8 @@
 .hero .actions { margin-top: 22px; }
 .hero .actions .play { background: var(--feature-accent,#f9f5ed); color: #0e1717; border: none; }
 .hero .actions .play:hover { background: #fff; }
+:global([data-home-locale="hi"]) .hero .copy h2 { letter-spacing: normal; line-height: 1.35; }
+:global([data-home-locale]:not([data-home-locale="fa"])) .hero .meta b { color: var(--home-light); }
 .position { display: flex; gap: 6px; margin-inline-end: 12px; color: #fff; font-size: 15px; font-variant-numeric: tabular-nums; }
 .position span { color: #bbc1c9; }
 .hero .dots button { width: 30px; }
@@ -147,13 +149,13 @@
     radial-gradient(circle at 88px 62px,#fff6dc50 2px,transparent 5px) 0 0 / 204px 152px;
   mask-image:linear-gradient(180deg,#000,transparent 52%);
 }
-@media (min-width:1020px) {
+@media (min-width:1150px) {
   .hero .copy { width:min(51%,600px); }
   .hero .bottom { inset-inline-end:3%; bottom:30px; }
   .hero .position { display:none; }
   .hero .dots { display:flex; gap:7px; align-items:end; perspective:520px; }
   .hero .dots button {
-    height:clamp(68px,6vw,92px); width:clamp(43px,4.1vw,65px); padding:0;
+    height:clamp(55px,4.6vw,76px); width:clamp(36px,3.2vw,52px); padding:0;
     border-radius:9px!important; overflow:hidden; position:relative;
     background:#243735; transform:rotateY(-13deg) scale(.92); opacity:.74;
   }
@@ -170,7 +172,15 @@
   .hero .actions a { transition:transform .18s ease-out,background-color .18s; }
   .hero .actions a:active { transform:scale(.975); }
 }
+.hero .eyebrow time { font-size: .84em; color: #d7dbe2; }
+.hero .copy .chartTitle { font-size: clamp(32px,3.45vw,54px); text-wrap: balance; }
 @media(max-width:760px){
+  .hero .copy .chartTitle { font-size: clamp(21px,6.1vw,34px); }
+  .hero .meta { font-size: clamp(10px,3vw,12px); }
+  .hero .navigation { width:min(100%,340px); }
+  .hero .dots { flex:1; min-width:0; }
+  .hero .dots button { flex:1; min-width:0; width:auto; min-height:44px; }
+  .hero .dots span,.hero .dots [aria-current] span { width:calc(100% - 4px); }
   .hero[data-cinema-hero] {width:calc(100% - 20px); margin:2px auto 10px; min-height:clamp(438px,60svh,528px); border-radius:22px!important;}
   .hero .content {padding-inline:13px;}
   .hero .actions { gap:7px; }

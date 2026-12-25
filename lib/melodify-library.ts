@@ -1,11 +1,27 @@
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
-import path from "node:path";
+import { localMusicInfo, localMusicPath } from "./music-library-availability";
 import { Readable } from "node:stream";
 import type { MusicSource, MusicTrack } from "@/lib/music-types";
 import { musicAttachment } from "@/lib/music-download";
 
 const AUDIO_CONTENT_TYPE = "audio/mpeg";
+
+/** Old bookmarks and cached queues may still refer to a missing archive file.
+ * Resolve only a catalogued alternate for this exact ID, through our own relay. */
+export function missingLibraryResponse(track: MusicTrack, download = false) {
+  const alternate = track.sources.find(source =>
+    source.provider !== "melodify" && source.available !== false && source.playback !== false &&
+    /^https?:\/\//i.test(source.url) && (download || source.kind === "stream"));
+  if (alternate) {
+    const params = new URLSearchParams({ id: track.id, url: alternate.url });
+    if (download) params.set("download", "1");
+    return new Response(null, { status: 307, headers: {
+      Location: "/api/music/media?" + params, "Cache-Control": "no-store",
+    } });
+  }
+  return Response.json({ error: "The music archive file is not available on this server.", code: "MUSIC_LIBRARY_UNAVAILABLE" },
+    { status: 503, headers: { "Cache-Control": "no-store", "X-Sarvnema-Media-Error": "library-unavailable" } });
+}
 
 /**
  * Streams one catalogued Melodify file from the read-only host mount.
@@ -13,22 +29,11 @@ const AUDIO_CONTENT_TYPE = "audio/mpeg";
  * still checked against the configured root before opening it.
  */
 export async function streamMelodifyFile(request: Request, track: MusicTrack, source: MusicSource, download = false) {
-  if (source.provider !== "melodify") return null;
-  const root = process.env.MELODIFY_LIBRARY_DIR?.trim();
-  const filename = source.basePath?.trim();
-  if (!root || !filename || filename.includes("\0") || filename.includes("/") || filename.includes("\\") || filename === "." || filename === "..") return null;
-
-  const rootPath = path.resolve(root);
-  const filePath = path.resolve(rootPath, filename);
-  if (path.dirname(filePath) !== rootPath || path.basename(filePath) !== filename || !/\.mp3$/iu.test(filename)) return null;
-
-  let info;
-  try {
-    info = await stat(filePath);
-  } catch {
-    return null;
-  }
-  if (!info.isFile()) return null;
+  const filename = source.basePath;
+  const filePath = localMusicPath(process.env.MELODIFY_LIBRARY_DIR?.trim() || "", source);
+  if (!filePath || !filename) return null;
+  const info = await localMusicInfo(filePath);
+  if (!info) return null;
 
   const range = parseRange(request.headers.get("range"), info.size);
   if (range === "invalid") {
@@ -55,7 +60,7 @@ function parseRange(value: string | null, size: number): { start: number; end: n
   if (!value) return null;
   const match = value.match(/^bytes=(\d*)-(\d*)$/u);
   if (!match) return "invalid";
-  let start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2] || 0));
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2] || 0));
   let end = match[2] ? Number(match[2]) : size - 1;
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || start >= size) return "invalid";
   end = Math.min(end, size - 1);

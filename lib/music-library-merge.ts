@@ -2,6 +2,7 @@ import type { MusicArtist, MusicArtistIndex, MusicIndex, MusicLandingIndex, Musi
 import replacementBundle from "./data/melodify-source-replacements.json";
 import musicReplacements from "./data/music-source-replacements.json";
 import type { MusicSource } from "./music-types";
+import { hasMusicPlayback } from "./music-availability";
 
 /** Preserve imported IDs/artists/tags while adding verified exact-track sources. */
 export function withRecoveredMusicSources(track: MusicTrack): MusicTrack {
@@ -142,7 +143,8 @@ export function compareLibraryArrivals(a: MusicTrack, b: MusicTrack) {
 }
 
 export function selectLibraryArrivals(tracks: MusicTrack[], limit: number) {
-  const sorted = tracks.filter(t => t.sources.some(s => (s.provider === "melodify" || s.provider === "sarvnema-hosted") && s.available !== false))
+  const sorted = tracks.filter(t => t.sources.some(s => s.provider === "melodify" || s.provider === "sarvnema-hosted")
+    && hasMusicPlayback(t))
     .sort(compareLibraryArrivals);
   const selected: MusicTrack[] = [];
   const used = new Set<string>();

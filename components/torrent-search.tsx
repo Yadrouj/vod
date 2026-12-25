@@ -8,6 +8,7 @@ import type { Locale } from "@/lib/i18n";
 import type { ArchiveTorrent, ArchiveType } from "@/lib/archive-torrents";
 import { readTorrentDirectory } from "@/lib/torrent-directory";
 import { parseTorrentLink, readTorrentFragment, validExtSearch, type ImportedTorrent } from "@/lib/torrent-links";
+import { parseExtListing, searchExtEntries } from "@/lib/ext-torrent-list";
 import { readBookmarks, torrentHref, torrentStorage, type Bookmark as Saved } from "@/lib/torrent-saves";
 import styles from "./torrent-search.module.css";
 
@@ -102,6 +103,34 @@ function ExtSearch({ locale, query, saved, toggle }: Pick<Props, "locale" | "que
   const [invalid, setInvalid] = useState<"query" | "link" | null>(null);
   const fragment = useSyncExternalStore(listenToFragment, () => location.hash, () => "");
   const imported = readTorrentFragment(fragment);
+  const [list, setList] = useState<{ items: ImportedTorrent[]; source: "live" | "cache" | "index" }>();
+  const [failed, setFailed] = useState(false);
+  const [local, setLocal] = useState<ImportedTorrent[]>([]);
+  const [fileError, setFileError] = useState(false);
+  const [filter, setFilter] = useState("");
+  const fileRevision = useRef(0);
+  useEffect(() => {
+    if (!query) return;
+    const controller = new AbortController();
+    fetch("/api/torrents/ext?" + new URLSearchParams({ q: query }), { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw Error();
+        const page = await response.json();
+        if (!controller.signal.aborted) setList(page);
+      }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [query]);
+  async function readList(file: globalThis.File) {
+    const revision = ++fileRevision.current;
+    setLocal([]); setFilter(""); setFileError(false);
+    try {
+      if (file.size > 2_000_000 || !/\.(?:html?|txt)$/i.test(file.name)) throw Error();
+      const entries = parseExtListing(await file.text());
+      if (!entries.length) throw Error();
+      if (revision === fileRevision.current) setLocal(entries);
+    } catch { if (revision === fileRevision.current) setFileError(true); }
+  }
+  const visible = local.length ? (filter.trim() ? searchExtEntries(local, filter, 500) : local) : list?.items ?? [];
   function preview(raw: string) {
     const entry = parseTorrentLink(raw);
     if (!entry) { setInvalid("link"); return; }
@@ -116,14 +145,19 @@ function ExtSearch({ locale, query, saved, toggle }: Pick<Props, "locale" | "que
     else setInvalid("query");
   }
   return <div className={styles.ext}>
-    <form className={styles.search} action="https://ext.to/browse/" method="get" target="_blank" rel="noopener noreferrer" onSubmit={search}>
+    <Form className={styles.search} action="/torrents" prefetch={false} onSubmit={search}>
+      <input type="hidden" name="view" value="ext"/>
       <label><Search size={20}/><input name="q" dir="auto" defaultValue={query} minLength={2} maxLength={120} required autoComplete="off"
         aria-label={fa ? "جستجو در EXT.to" : hi ? "EXT.to पर खोजें" : "Search EXT.to"}
         placeholder={fa ? "نام فیلم یا فایل…" : hi ? "फ़िल्म या फ़ाइल का नाम…" : "Film or file name…"}/></label>
-      <button className={styles.primary} data-ext-submit type="submit">EXT.to <ArrowUpRight size={17}/></button>
-    </form>
+      <button className={styles.primary} data-ext-submit type="submit">{fa ? "جستجو در EXT.to" : hi ? "EXT.to पर खोजें" : "Search EXT.to"}</button>
+    </Form>
     {invalid === "query" && <p role="alert">{fa ? "نام فیلم یا فایل را بررسی کنید." : hi ? "फ़िल्म या फ़ाइल का नाम जाँचें।" : "Check the film or file name."}</p>}
-    <p>{fa ? "نتایج در زبانهٔ جدید EXT.to باز می‌شوند. برای ذخیره و ارسال، پیوند نتیجه را اینجا وارد کنید." : hi ? "नतीजे EXT.to पर नए टैब में खुलेंगे। सेव या शेयर करने के लिए नतीजे का लिंक नीचे पेस्ट करें।" : "Results open in a new tab on EXT.to. Paste a result link below to save or share it."}</p>
+    {!query && !imported && !local.length && <div className={styles.examples}>
+      {["Big Buck Bunny", "Debian", "Ubuntu"].map(q=><Link key={q} href={"/torrents?view=ext&q="+encodeURIComponent(q)} prefetch={false}>{q}</Link>)}
+    </div>}
+    <details className={styles.importBox} open={imported || invalid === "link" ? true : undefined}>
+    <summary>{fa ? "افزودن پیوند یا فهرست نتایج" : hi ? "लिंक या नतीजों की फ़ाइल जोड़ें" : "Add a link or a results file"}</summary>
     <form className={styles.search} onSubmit={event => {
       event.preventDefault();
       preview(String(new FormData(event.currentTarget).get("link") || ""));
@@ -133,12 +167,30 @@ function ExtSearch({ locale, query, saved, toggle }: Pick<Props, "locale" | "que
         placeholder="EXT.to / magnet:? / https://… .torrent"/></label>
       <button data-ext-preview type="submit">{fa ? "بررسی پیوند" : hi ? "लिंक देखें" : "Preview link"}</button>
     </form>
+    <p>{fa ? "فایل HTML صفحهٔ نتایج EXT.to یا فایل متنی پیوندها را انتخاب کنید. فایل تا ۲ مگابایت فقط در مرورگر خوانده می‌شود." : hi ? "EXT.to के नतीजों की HTML फ़ाइल या लिंक की TXT सूची चुनें। 2 MB तक की फ़ाइल सिर्फ़ ब्राउज़र में पढ़ी जाएगी।" : "Choose a saved EXT.to results page or a text list of links. Files up to 2 MB are read only in this browser."}</p>
+    <input data-ext-import type="file" accept=".html,.htm,.txt" aria-label={fa ? "فهرست نتایج" : hi ? "नतीजों की फ़ाइल" : "Results file"} onChange={event=>{
+      const file = event.target.files?.[0]; if (file) void readList(file); event.target.value = "";
+    }}/>
+    {fileError && <p role="alert">{fa ? "فایل معتبر نبود یا پیوند نتیجه نداشت." : hi ? "फ़ाइल मान्य नहीं है या इसमें कोई नतीजा नहीं है।" : "Invalid file or no EXT.to results found."}</p>}
+    </details>
     <div aria-live="polite">
       {invalid === "link" || (!invalid && fragment.startsWith("#link=") && !imported)
         ? <p role="alert">{fa ? "پیوند صفحهٔ نتیجهٔ EXT.to، مگنت عمومی یا نشانی HTTPS فایل ‎.torrent را وارد کنید." : hi ? "EXT.to के नतीजे का लिंक, सार्वजनिक मैग्नेट या HTTPS .torrent फ़ाइल दें।" : "Use an EXT.to result page, a public magnet or an HTTPS .torrent file."}</p>
         : imported && <Result key={imported.id} entry={imported} locale={locale} saved={saved.some(s=>s.id===imported.id)} toggle={()=>toggle(imported)}/>}
     </div>
     {imported?.kind === "magnet" && invalid !== "link" && <p>{fa ? "برای باز کردن مگنت به برنامهٔ تورنت نیاز دارید. فقط نام و شناسه حفظ می‌شوند. آدرس‌های ردیاب حذف می‌شوند." : hi ? "मैग्नेट टॉरेंट ऐप में खुलता है। सिर्फ़ नाम और हैश रखे जाते हैं। ट्रैकर हटा दिए जाते हैं।" : "Open magnets in a torrent app. Only the name and hash are kept. Tracker addresses are removed."}</p>}
+    {local.length > 0 && <div className={styles.localList}>
+      <label className={styles.filter}><Search size={18}/><input value={filter} dir="auto" onChange={e=>setFilter(e.target.value)} placeholder={fa?"جستجو در فایل":hi?"फ़ाइल में खोजें":"Filter this file"}/></label>
+      <button type="button" onClick={()=>setLocal([])}>{fa ? "بستن فایل" : hi ? "फ़ाइल बंद करें" : "Close file"}</button>
+    </div>}
+    <div className={styles.extStatus} aria-live="polite" data-ext-source={local.length ? "file" : list?.source}>
+      {!local.length && query && !failed && !list && <div className={styles.loading}><LoaderCircle className={styles.spin} size={22}/>{fa ? "در حال جستجو…" : hi ? "खोज जारी है…" : "Searching…"}</div>}
+      {!local.length && failed && <p role="alert">{fa ? "جستجو انجام نشد. کمی بعد دوباره تلاش کنید." : hi ? "खोज पूरी नहीं हुई। फिर कोशिश करें।" : "Search unavailable. Try again shortly."}</p>}
+      {!local.length && list && list.source !== "live" && <p>{fa ? "ارتباط زنده با EXT.to برقرار نشد. جستجو به فهرست ذخیره‌شدهٔ سرونما محدود است." : hi ? "EXT.to से सीधा संपर्क नहीं हुआ। खोज SarvNema की सेव की हुई सूची तक सीमित है।" : "EXT.to is unavailable. Searching SarvNema’s saved EXT.to listings only."}</p>}
+      {(local.length > 0 || list) && <p>{visible.length ? (fa ? visible.length.toLocaleString("fa") + " نتیجه از EXT.to" : hi ? "EXT.to के " + visible.length + " नतीजे" : visible.length + " EXT.to results")
+        : fa ? "در این فهرست نتیجه‌ای پیدا نشد." : hi ? "इस सूची में कोई नतीजा नहीं मिला।" : "No matches in this listing."}</p>}
+    </div>
+    {visible.filter(entry => entry.id !== imported?.id).map(entry => <Result key={entry.id} entry={entry} locale={locale} saved={saved.some(s=>s.id===entry.id)} toggle={()=>toggle(entry)}/>)}
   </div>;
 }
 

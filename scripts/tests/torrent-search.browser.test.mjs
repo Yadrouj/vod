@@ -82,7 +82,7 @@ test("mobile torrent search saves an item across reload, opens its exact link an
   assert.deepEqual(errors, []);
 });
 
-test("EXT.to opens a separate first-party search and previews, saves and shares links locally", {
+test("EXT.to renders in SarvNema and supports local import, save and exact sharing without opening a tab", {
   skip: !origin || !process.env.PLAYWRIGHT_MODULE, timeout: 120000,
 }, async t => {
   assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname));
@@ -99,23 +99,44 @@ test("EXT.to opens a separate first-party search and previews, saves and shares 
   }));
   await context.route("**/*", route => {
     const request = route.request(), url = new URL(request.url());
-    if (url.origin === "https://ext.to" && request.resourceType() === "document") {
+    if (url.origin === "https://ext.to") {
       calls.push(url.href);
-      return route.fulfill({ contentType: "text/plain", body: "Search opened" });
+      return route.abort();
     }
     if (url.origin !== origin || ["image", "media"].includes(request.resourceType())) return route.abort();
+    if (url.pathname === "/api/torrents/ext") {
+      calls.push(url.href);
+      const target = "https://ext.to/debian-netinst-123456/";
+      return route.fulfill({ json: { source: "index", items: [
+        {id: "link:" + target, kind: "ext", title: "debian netinst", url: target, source: "ext.to"},
+      ] } });
+    }
     if (url.pathname.startsWith("/api/torrents")) { calls.push(url.href); return route.abort(); }
     return route.continue();
   });
   await page.goto(origin + "/torrents", { waitUntil: "load", timeout: 60000 });
   await page.locator("[data-torrent-ext]:visible").tap();
   // Both tabs have a q input. Wait for the EXT form after client navigation.
-  await page.locator('form[action="https://ext.to/browse/"] input[name=q]:visible').fill("Debian netinst");
-  const popup = context.waitForEvent("page");
+  await page.locator("form:has([data-ext-submit]) input[name=q]:visible").fill("Debian netinst");
   await page.locator("[data-ext-submit]:visible").tap();
-  const search = await popup;
-  await search.waitForURL("https://ext.to/browse/?q=Debian+netinst");
-  await search.close();
+  const listed = page.locator("[data-torrent-result]:visible").filter({ hasText: "debian netinst" });
+  await listed.waitFor();
+  assert.equal(context.pages().length, 1);
+  assert.equal(new URL(page.url()).searchParams.get("q"), "Debian netinst");
+  assert.equal(await page.locator("[data-ext-source]:visible").getAttribute("data-ext-source"), "index");
+  assert.equal(await listed.locator("[data-torrent-open=ext]").getAttribute("href"), "https://ext.to/debian-netinst-123456/");
+  await listed.locator("[data-torrent-save]").tap();
+  await listed.locator("[data-torrent-share]").tap();
+  await page.waitForFunction(() => Boolean(window.sharedItem));
+  assert.equal(await page.evaluate(() => window.sharedItem), origin + "/torrents?view=ext#link=" + encodeURIComponent("https://ext.to/debian-netinst-123456/"));
+  await page.evaluate(() => { window.sharedItem = ""; });
+  await page.locator("details:has([data-ext-import]) summary:visible").tap();
+  await page.locator("[data-ext-import]:visible").setInputFiles({
+    name:"entries.html", mimeType:"text/html",
+    buffer:Buffer.from('<script>throw Error("unexpected script")</script><a href="/linux-desktop-9876/">example</a>'),
+  });
+  await page.locator("[data-torrent-result]:visible").filter({hasText:"linux desktop"}).waitFor();
+  assert.equal(await page.locator("[data-ext-source]:visible").getAttribute("data-ext-source"), "file");
   const magnet = "magnet:?xt=urn:btih:" + "23".repeat(20) + "&dn=Test%20ISO";
   const input = page.locator("input[name=link]:visible");
   await input.fill(magnet + "&tr=https://example.org/private");
@@ -143,6 +164,7 @@ test("EXT.to opens a separate first-party search and previews, saves and shares 
   const file = page.locator("[data-torrent-open=file]:visible");
   await file.waitFor();
   assert.equal(await file.getAttribute("href"), sample);
-  assert.deepEqual(calls, ["https://ext.to/browse/?q=Debian+netinst"]);
+  assert.ok(calls.length > 0);
+  assert.ok(calls.every(url=>url === origin + "/api/torrents/ext?q=Debian+netinst"));
   assert.deepEqual(errors, []);
 });

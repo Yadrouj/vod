@@ -30,6 +30,7 @@ services:
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
       VOD_DATA_DIR: /app/public/data
+      MELODIFY_LIBRARY_DIR: /music-library
       # Self-hosted TMDB images (/media/tmdb/...), see docs/tmdb-image-mirror.md.
       # Credentials come from MINIO_ROOT_USER / MINIO_ROOT_PASSWORD in .env.local.
       # MinIO runs on parspack2 (deploy/parspack2/docker-compose.vod-minio.yml),
@@ -47,6 +48,8 @@ services:
     volumes:
       - ../../public/data:/app/public/data
       - ../../data:/app/data
+      # Local audio stays outside the image and Git. Empty until the library is supplied.
+      - ../../.media-cache/melodify-tracks:/music-library:ro
       - vod_episode_images:/app/.media-cache/episode-images
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--max-time", "3", "http://127.0.0.1:3000/readyz"]

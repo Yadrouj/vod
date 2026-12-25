@@ -4,6 +4,8 @@ import { combineMusicLibraries, loadHostedMusic } from "./hosted-music";
 import { readFileSnapshot, type FileSnapshot } from "./file-snapshot";
 import { compareMusicPopularityYear, exactMusicArtist, matchingMusicArtists, musicTextMatches } from "./music-search-ranking";
 import { mergeMelodifyCatalog, withRecoveredMusicSources } from "./music-library-merge";
+import { availableMusicLibrary } from "./music-library-availability";
+import { hasMusicPlayback } from "./music-availability";
 import { searchText, TypoSearchIndex, type SearchMatches } from "./typo-search";
 import type { MusicArtist, MusicArtistIndex, MusicIndex, MusicLandingIndex, MusicTrack } from "@/lib/music-types";
 import { sousanLibrary } from './sousan-collection';
@@ -138,7 +140,7 @@ export function musicForArtist(index: MusicIndex, slug: string) {
  * the same singer's work according to the number of different cover images. */
 export function rankArtistTracks(tracks: MusicTrack[]) {
   const rows = [...new Map(tracks.map(track => [track.id,track])).values()].map(normalizeMusicTrack);
-  const playable = (track:MusicTrack) => Number(track.sources.some(s=>s.url && s.playback!==false && s.available!==false));
+  const playable = (track:MusicTrack) => Number(hasMusicPlayback(track));
   return rows.sort((a,b) => playable(b) - playable(a)
     || Number(a.artists.length>1) - Number(b.artists.length>1)
     || compareMusicPopularityYear(a,b)
@@ -404,7 +406,7 @@ async function loadMusicSnapshot<T extends MusicIndex>(file: string, snapshot: F
 let combined: { base: MusicIndex; hosted: MusicIndex | null; value: MusicIndex } | undefined;
 async function loadMelodifyCatalog(): Promise<MusicIndex> {
   const [base, hosted] = await Promise.all([
-    readFileSnapshot(MELODIFY_DATA_FILE, melodifyCache).catch(() => emptyIndex),
+    readFileSnapshot(MELODIFY_DATA_FILE, melodifyCache).catch(() => emptyIndex).then(base => availableMusicLibrary(base)),
     loadHostedMusic(),
   ]);
   if (combined?.base === base && combined.hosted === hosted) return combined.value;

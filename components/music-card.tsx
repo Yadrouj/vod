@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { Music2, Play } from "lucide-react";
+import { Info, Music2, Play } from "lucide-react";
 import type { MusicTrack } from "@/lib/music-types";
 import { mirroredImageUrl } from "@/lib/image-url";
 import { YaldaOrnament } from "./yalda-ornament";
+import { hasMusicPlayback } from "@/lib/music-availability";
 
 export function MusicCard({ track, priority = false }: { track: MusicTrack; priority?: boolean }) {
+  const playable = hasMusicPlayback(track);
   const year = Number(track.publishedAt?.match(/\b(19|20)\d{2}\b/)?.[0] ?? 0);
   const isFresh = year >= new Date().getUTCFullYear();
   const folderDate = [track.folder.year, track.folder.month, track.folder.day].filter(Boolean).join("-");
@@ -19,9 +21,9 @@ export function MusicCard({ track, priority = false }: { track: MusicTrack; prio
       <div className="music-card-cover">
         <span className="music-card-fallback" aria-hidden="true"><Music2 /><b>{(track.persianTitle || track.title).slice(0, 1)}</b></span>
         {track.coverUrl ? <img src={mirroredImageUrl(track.coverUrl)} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" referrerPolicy="no-referrer" /> : null}
-        <i><Play size={15} fill="currentColor" /></i>
+        <i>{playable ? <Play size={15} fill="currentColor" /> : <Info size={15}/>}</i>
         <em>{track.kind === "video" ? "Video" : "Track"}</em>
-        {freshLabel && <span className="music-card-fresh">{freshLabel}</span>}
+        {!playable ? <span className="music-card-fresh">بدون پخش</span> : freshLabel && <span className="music-card-fresh">{freshLabel}</span>}
         <YaldaOrnament id={track.id} />
       </div>
       <div className="music-card-copy">

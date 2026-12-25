@@ -5,6 +5,8 @@ import type { VodCard } from '../../lib/types';
 import type { TrendingTitle } from '../../lib/imdb-trending';
 import type { HeroArtwork } from '../../lib/hero-art';
 import sharp from 'sharp';
+import { worldCinema } from '../../lib/world-cinema';
+import { filmLandingContent, landingJsonLd } from '../../lib/landing-seo';
 const now = Date.parse('2026-11-25T12:00:00Z');
 const card = (id: string, type='movie'): VodCard => ({id,imdbCode:id,type,title:id,linksCount:4,posterUrl:'/poster.jpg',genres:[],year:2026,imdbVotes:1000,imdbRating:8,countries:[],languages:[],backdropUrl:null,runtimeMinutes:null,overview:null,qualities:[],groups:[]});
 const art = (id: string): HeroArtwork => ({url:`/media/hero/${id}.jpg`,width:3840,height:2160,validatedAt:'2026-11-25T11:00:00Z',sourceUrl:'https://www.imdb.com/',provider:'catalog'});
@@ -27,13 +29,63 @@ test('editorial picks come before movie ranks with their own high resolution sti
  assert.deepEqual(selectLandingFilmHero(trends, unavailable, artwork, now), []);
 });
 
-test('unfeatured catalogs use at most four movies in MOVIEmeter order, never mixing TV ranks or all-time ratings',()=>{
- const catalog=Array.from({length:6},(_,i)=>card(`m${i}`));
+test('locale-specific picks leave other languages and shared catalogue order intact', () => {
+ const items = [card('tt13918446', 'series'), card('tt23849204'), card('old-iranian-1348046'), card('tt33764258')];
+ const before = structuredClone(items);
+ const artwork = Object.fromEntries(items.map(item => [item.id, art(item.id)]));
+ for (const [locale, expected, language] of [
+  ['fa', ['premiere','india','classics'], 'fa-IR'], ['hi', ['india','premiere','classics'], 'hi-IN'],
+  ['en', ['world','premiere','india','classics'], 'en'], ['fa', ['premiere','india','classics'], 'fa-IR'],
+ ] as const) {
+  const result = selectLandingFilmHero([], items, artwork, now, locale);
+  assert.deepEqual(result.flatMap(entry=>entry.feature ? [entry.feature] : []), expected);
+  assert.deepEqual(items, before);
+  assert.equal(landingJsonLd(filmLandingContent(locale),'/')['@graph'][0].inLanguage, language);
+ }
+ assert.deepEqual(selectLandingFilmHero([], items, {}, now, 'en').map(entry=>entry.feature), ['premiere','india','classics']);
+});
+
+test('world cinema limits each country to one available film with enough votes and no duplicate placement', () => {
+ const film = (id:string, country:string, score:number) => ({...card(id),countries:[country],imdbRating:score,imdbVotes:12_000});
+ const items = [
+  film('uk','UK',9.1),film('uk2','United Kingdom',8.9),film('iran','Iran',9.3),film('india','India',9.5),
+  film('cn','China',7.9),film('viewed','Finland',8.5),film('other','Japan',9.2),
+  {...film('missing','Spain',8.8),linksCount:0}, {...film('preview','Germany',8.9),groups:['Trailers']},
+  {...film('votes','France',9.2),imdbVotes:20}, {...film('future','Korea',9.2),year:2028},
+ ];
+ assert.deepEqual(worldCinema(items,new Set(['viewed']),now).map(item=>item.id),['other','uk','cn']);
+});
+
+test('each locale renders eight distinct available titles and landscapes with dated Top 250 ranks',async()=>{
+ const ranked = ['tt0111161','tt0068646','tt0468569','tt0167260','tt0110912'];
+ const items = [card('tt13918446','series'), card('tt23849204'), card('old-iranian-1348046'), card('tt33764258'), ...ranked.map(id=>card(id))];
+ const artwork = {tt33764258: {...art('tt33764258'), url:'/media/hero/tt33764258-studio-20261125.jpg'}};
+ for (const locale of ['fa','hi','en'] as const) {
+  const result = selectLandingFilmHero([trend('tt0468569',100)],items,artwork,now,locale);
+  assert.equal(result.length,8);
+  assert.equal(new Set(result.map(item=>item.imdbCode)).size,8);
+  assert.equal(new Set(result.map(item=>item.backdropUrl)).size,8);
+  const chart=result.filter(item=>item.top250);
+  assert.deepEqual(chart.map(item=>item.top250?.rank),locale==='en'?[1,2,3,5]:[1,2,3,5,9]);
+  for(const item of chart) {
+   assert.equal(item.popularity,undefined);
+   assert.equal(item.top250?.reviewedOn,'2026-12-25');
+   const image = await sharp('public'+item.backdropUrl).metadata();
+   assert.ok(image.width>=1920&&image.height>=800);
+  }
+ }
+ const fallback=selectLandingFilmHero([],items.filter(item=>item.imdbCode!=='tt0111161'),artwork,now,'en');
+ assert.equal(fallback.length,8);
+ assert.equal(fallback.at(-1)?.top250?.rank,9);
+});
+
+test('unfeatured catalogs use at most eight movies in MOVIEmeter order, never mixing TV ranks or all-time ratings',()=>{
+ const catalog=Array.from({length:11},(_,i)=>card(`m${i}`));
  const artwork=Object.fromEntries([...catalog,card('tv','series')].map(i=>[i.id,art(i.id)]));
  const trends=[trend('tv',1,true,'series'),...catalog.map((i,n)=>trend(i.id,n+4,true)).reverse()];
  const result=selectLandingFilmHero(trends,[card('tv','series'),...catalog],artwork,now);
- assert.deepEqual(result.map(i=>i.id),['m0','m1','m2','m3']);
- assert.deepEqual(result.map(i=>i.popularity?.rank),[4,5,6,7]);
+ assert.deepEqual(result.map(i=>i.id),['m0','m1','m2','m3','m4','m5','m6','m7']);
+ assert.deepEqual(result.map(i=>i.popularity?.rank),[4,5,6,7,8,9,10,11]);
 });
 test('recent search-cache evidence keeps its date and false live label; live catalog metadata wins',()=>{
  const catalog=['a','b','c','d'].map(cardId=>({...card(cardId),persianTitle:'نام زنده'}));

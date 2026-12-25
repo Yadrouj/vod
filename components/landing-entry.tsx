@@ -13,7 +13,7 @@ export function LandingEntry({locale}:{locale:Locale}) {
     <div className={styles.entry}>
       <div className={styles.intro}>
         <h1 id="sarvnema-intro">{fa ? "سرونما، موتور جستجوی فیلم، سریال و موسیقی" : locale === "hi" ? "SarvNema पर फ़िल्में, सीरीज़ और संगीत खोजें" : "SarvNema · Film, series and music search engine"}</h1>
-        <Link className={styles.premiere} href="/tt13918446" prefetch={false}>
+        <Link className={styles.premiere} href="/tt13918446#downloads" prefetch={false}>
           <TreePine size={16} aria-hidden />
           {fa ? "کریسمس با هری پاتر" : locale === "hi" ? "हैरी पॉटर के साथ क्रिसमस" : "Christmas with Harry Potter"}
           <Arrow size={15} aria-hidden />

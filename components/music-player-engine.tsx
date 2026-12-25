@@ -10,6 +10,7 @@ import { WatchTogetherLauncher } from "./watch-together-launcher";
 import { musicPartyMedia } from "@/lib/watch-party-music";
 import { downloadGateUrl } from "@/lib/download-gate";
 import { compatibleMediaIndex, nextUntriedMusicSource } from "@/lib/media-compatibility";
+import { hasMusicPlayback } from "@/lib/music-availability";
 import { useMediaWarmup } from './use-media-warmup';
 import { attachMusicLockScreen } from '@/lib/music-lock-screen';
 import { mirroredImageUrl } from "@/lib/image-url";
@@ -82,7 +83,8 @@ export function MusicPlayerEngine({
   const autoplayTrackId = useRef<string | null>(null);
   const handledPlayRequest = useRef(0);
   const restored=settings?.position!=null;
-  const allTracks = useMemo(() => uniqueTracks(restored?[...queue,track]:[track, ...queue]), [queue, track,restored]);
+  const allTracks = useMemo(() => uniqueTracks(restored?[...queue,track]:[track, ...queue])
+    .filter(t => t.id === track.id || hasMusicPlayback(t)), [queue, track,restored]);
   const mixable = useMemo(() => allTracks.filter(t => t.kind === 'track' && mixSource(t)), [allTracks]);
   const [mix,setMix] = useState<Mix|null>(settings?.mix ?? null);
   const [live,setLive] = useState<LiveMixer>(neutralMixer);

@@ -7,6 +7,14 @@ import type { IndianShelves } from "@/lib/indian-films";
 import { ShelfAnchor } from "./shelf-anchor";
 import styles from "./landing-film-shelves.module.css";
 
+const hindiTitles: Record<string, string> = {
+  tt23849204: "12वीं फ़ेल", tt28089784: "पंजाब ’95", tt10534500: "#होम", tt15097216: "जय भीम",
+  tt10189514: "सूररई पोट्ट्रु", tt9263550: "रॉकेट्री · द नंबी इफ़ेक्ट", tt7466810: "777 चार्ली",
+  tt20850406: "सीता रामम", tt34365591: "महावतार नरसिंह", tt39139925: "धुरंधर · द रिवेंज",
+  tt27548557: "धमाल 4", tt35064672: "कॉकटेल 2", tt28363783: "अल्फ़ा", tt15464188: "इक्कीस",
+  tt29540862: "भूत बंगला", tt31969779: "ओ रोमियो", tt28540171: "वेलकम टू द जंगल",
+};
+
 const copy = {
   fa: {
     india: "سینمای هند", top: "برترین فیلم‌های هندی", latest: "تازه‌ترین فیلم‌های هندی",
@@ -44,7 +52,7 @@ export function IndianFilmShelves({ shelves, locale }: { shelves: IndianShelves;
         <div className={styles.rail}>
           {shelves[kind].map((item, index) => {
             const key = item.imdbCode || item.id;
-            const title = localizedTitle(item, locale);
+            const title = locale === "hi" ? hindiTitles[key] ?? item.title : localizedTitle(item, locale);
             const poster = sizedImageUrl(item.posterUrl, 320);
             return <Link href={"/" + encodeURIComponent(key)} key={key} className={styles.card}
               title={title} prefetch={false} data-indian-film={key}>

@@ -1,4 +1,49 @@
 .landing { --landing-gold: #ebce72; background: #090909; }
+.landing[data-home-locale="hi"] {
+  --cinema-accent: #ffb561;
+  --cinema-accent-rgb: 255, 181, 97;
+  --home-light: #85edd0;
+  --home-surface: #0f3731;
+  --home-shade: #09221f;
+  --home-base: #051411;
+}
+.landing[data-home-locale="en"] {
+  --cinema-accent: #84ddff;
+  --cinema-accent-rgb: 132, 221, 255;
+  --home-light: #b6c6ff;
+  --home-surface: #1b2b49;
+  --home-shade: #101e34;
+  --home-base: #080d18;
+}
+.landing[data-home-locale]:not([data-home-locale="fa"]) {
+  --feature-accent: var(--cinema-accent);
+  --landing-gold: var(--cinema-accent);
+  --media-accent: var(--cinema-accent);
+  --media-accent-rgb: var(--cinema-accent-rgb);
+  background: linear-gradient(var(--home-shade), var(--home-base) 1100px);
+}
+.landing[data-home-locale]:not([data-home-locale="fa"]) :global(.film-landing-shell header.gradient-menu) {
+  --header-accent: var(--cinema-accent);
+  background: linear-gradient(140deg, var(--home-surface), var(--home-shade));
+}
+.landing[data-home-locale]:not([data-home-locale="fa"]) :global(.film-landing-content > .section),
+.landing[data-home-locale]:not([data-home-locale="fa"]) .pulse {
+  background: linear-gradient(135deg, var(--home-shade), var(--home-base));
+  border-color: rgba(var(--cinema-accent-rgb), .13);
+}
+.landing[data-home-locale]:not([data-home-locale="fa"]) .pulse :is(a, svg) { color: var(--home-light); }
+.landing[data-home-locale]:not([data-home-locale="fa"]) .pulse button { background: var(--cinema-accent); }
+.landing[data-home-locale="hi"] :global(#india h2) { color: #fff4dc; letter-spacing: normal; line-height: 1.6; }
+.landing[data-home-locale="hi"] :global(#india h2)::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: .96em;
+  margin-inline-end: .48em;
+  vertical-align: -.11em;
+  border-radius: 5px;
+  background: linear-gradient(var(--cinema-accent),var(--home-light));
+}
 .landing :global(.gradient-menu) { position: relative; padding-bottom: 0; }
 .activity { position: static; display: flex; gap: 6px; align-items: center; }
 .activity button, .activity a { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; color: #d6d1c2; background: #191813; border: 1px solid var(--surface-edge); border-radius: 50% !important; padding: 0; cursor: pointer; text-decoration: none; }

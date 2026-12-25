@@ -10,7 +10,9 @@ import { CountryDiscovery } from "@/components/country-discovery";
 import { FilmLandingHero } from "@/components/cinema-landing-hero";
 import { ClassicFilmShelf, classicHomeFilms } from "@/components/classic-film-shelf";
 import { IndianFilmShelves } from "@/components/indian-shelves";
+import { IndianMusicShelf } from "@/components/indian-music-shelf";
 import { indianFilmShelves } from "@/lib/indian-films";
+import { worldCinema } from "@/lib/world-cinema";
 import { FocusRail } from "@/components/focus-rail";
 import { GradientMenu, type MegaMenuItem } from "@/components/gradient-menu";
 import { LandingSeoContent } from "@/components/landing-seo-content";
@@ -33,7 +35,7 @@ import { loadReleaseUpdates, selectFreshReleaseUpdates, type ReleaseUpdate } fro
 import { getLocale } from "@/lib/server-locale";
 import { loadTopPeople } from "@/lib/top-people";
 import { loadMusicHomeIndex } from "@/lib/music";
-import { FILM_LANDING_SEO, landingJsonLd } from "@/lib/landing-seo";
+import { filmLandingContent, landingJsonLd } from "@/lib/landing-seo";
 import { titleMetadata } from "@/lib/seo";
 import { loadVodHomeIndex, loadVodIndex, selectVodSection } from "@/lib/vod-index";
 import { categoryCounts, categoryCardBuckets } from "@/lib/category-counts";
@@ -58,21 +60,22 @@ const homePageDataCache = new Map<Locale, HomeSnapshot>();
 
 export const revalidate = 300;
 
-export const metadata: Metadata = titleMetadata({
-  title: FILM_LANDING_SEO.metaTitle,
-  description: FILM_LANDING_SEO.description,
-  pathname: "/",
-  keywords: FILM_LANDING_SEO.keywords,
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const content = filmLandingContent(await getLocale());
+  const metadata = titleMetadata({
+    title: content.metaTitle, description: content.description, pathname: "/", keywords: content.keywords,
+  });
+  return { ...metadata, title: { absolute: content.metaTitle } };
+}
 
 export default async function HomePage() {
   const locale = await getLocale();
   const request = await headers();
   const showNotice = temporaryAccessEnabled() && !request.has('rsc') && offerAccessNotice(Object.fromEntries(request));
-  return <main className={`shell film-spotify-page ${landingStyles.landing}`} data-media-theme="cinema">
+  return <main className={`shell film-spotify-page ${landingStyles.landing}`} data-media-theme="cinema" data-home-locale={locale}>
     {showNotice && <AccessNotice locale={locale} origin={APP_WEB_ORIGIN} cookieName={ACCESS_NOTICE_COOKIE} />}
     <LandingEntry locale={locale}/>
-    <Suspense fallback={<div className={landingStyles.placeholder} aria-busy="true">
+    <Suspense key={locale} fallback={<div className={landingStyles.placeholder} aria-busy="true">
       <CinemaLoader label={locale === "fa" ? "در حال دریافت پیشنهادها" : locale === "hi" ? "सुझाव लोड हो रहे हैं" : "Loading recommendations"} />
     </div>}><HomeShelves locale={locale}/></Suspense>
   </main>;
@@ -93,8 +96,10 @@ async function HomeShelves({locale}:{locale:Locale}) {
     weeklyBasis,
     updatedTitles,
     classics,
+    international,
     indianFilms,
   } = await buildHomePageData(locale);
+  const content = filmLandingContent(locale);
   const india = <IndianFilmShelves shelves={indianFilms} locale={locale} />;
   const hi = locale === "hi";
   const fa = locale === "fa";
@@ -112,7 +117,7 @@ async function HomeShelves({locale}:{locale:Locale}) {
 
   return (
     <>
-      <StructuredData data={landingJsonLd(FILM_LANDING_SEO, "/")} />
+      <StructuredData data={landingJsonLd(content, "/")} />
       <section className="film-landing-shell">
         <GradientMenu
           activity
@@ -127,7 +132,11 @@ async function HomeShelves({locale}:{locale:Locale}) {
       </section>
 
       <section className="home-stack wrap film-landing-content">
-        {hi && india}
+        {hi && <>{india}<IndianMusicShelf locale={locale} /></>}
+        {international.length > 0 && <HomeRail locale={locale} section={makeSection(
+          "world-cinema", "Around the world in film", "One pick per country, each with at least 10,000 IMDb votes.",
+          international, "/browse?type=movie&section=best-movies"
+        )} />}
         {viewedTitles.length > 0 && <HomeRail locale={locale} section={makeSection("viewed-here",
           fa ? "پربازدیدهای این هفته در سرونما" : hi ? "इस हफ़्ते SarvNema पर सबसे ज़्यादा देखे गए" : "Most viewed on SarvNema",
           fa ? "براساس بازدید صفحهٔ آثار در هفت روز اخیر." : hi ? "पिछले सात दिनों में फ़िल्मों और सीरीज़ के पेज पर हुई विज़िट के आधार पर।" : "Based on title page views over the last seven days.",
@@ -141,8 +150,7 @@ async function HomeShelves({locale}:{locale:Locale}) {
                 : "Available catalogue picks using IMDb ratings and vote counts. Not a live chart unless indicated.",
             weeklyTitles, "/browse?minScore=7")} />
         </section>}
-        <ClassicFilmShelf films={classics} locale={locale} />
-        {!hi && india}
+        {fa && <><ClassicFilmShelf films={classics} locale={locale} />{india}</>}
         {updatedTitles.length > 0 && <HomeRail locale={locale} section={makeSection("recently-updated",
           fa ? "تازه به‌روزشده در آرشیو" : hi ? "हाल ही में अपडेट हुए" : "Recently updated",
           fa ? "به ترتیب آخرین تغییر ثبت‌شدهٔ منابع؛ تاریخ به‌روزرسانی با سال انتشار اثر متفاوت است." : hi ? "कैटलॉग और स्रोतों में हुए हालिया बदलावों के क्रम में।" : "Ordered by actual source/catalog update time, not release year.",
@@ -151,18 +159,21 @@ async function HomeShelves({locale}:{locale:Locale}) {
         <ReleaseUpdatesRail items={newEpisodes} variant="episodes" locale={locale} generatedAt={updates.generatedAt} asOf={updates.asOf} />
         <ReleaseUpdatesRail items={updates.items} locale={locale} generatedAt={updates.generatedAt} asOf={updates.asOf} />
         <CountryDiscovery locale={locale} />
+        {locale === "en" && india}
+        {!fa && <ClassicFilmShelf films={classics} locale={locale} />}
         {primaryLandingRails.map((section) => (
           <HomeRail key={section.id} section={localizeSection(section, locale)} locale={locale} />
         ))}
         <FocusRail items={midBanners} locale={locale} />
         <WideRailComponent items={wideItems} locale={locale} />
+        {!hi && <IndianMusicShelf locale={locale} />}
         <Suspense fallback={null}><OptionalShelf kind="music" locale={locale}/></Suspense>
         <PublicPartyRooms mode="watch" locale={locale} />
         {remainingLandingRails.map((section) => (
           <HomeRail key={section.id} section={localizeSection(section, locale)} locale={locale} />
         ))}
         <Suspense fallback={null}><OptionalShelf kind="people" locale={locale}/></Suspense>
-        <LandingSeoContent content={FILM_LANDING_SEO} />
+        <LandingSeoContent content={content} />
         <Suspense fallback={null}><OptionalShelf kind="news" locale={locale}/></Suspense>
         <Suspense fallback={null}><MagazineRail locale={locale} /></Suspense>
       </section>
@@ -239,13 +250,15 @@ async function computeHomePageData(locale: Locale) {
   const heroBanners = selectLandingFilmHero(trending, uniqueCards([
     ...rankDiscovery(catalog.items.filter(item => item.type === 'movie' && artwork[item.imdbCode]), signals, 24),
     ...catalog.items,
-  ]), artwork);
+  ]), artwork, Date.now(), locale);
   heroBanners.forEach((item) => seen.add(item.imdbCode));
   const { sections: megaSections, classicTitles } = buildGenreMenu(catalog.items, locale);
   const featured = new Set([...seen, ...firstRows, ...updatedTitles.map(item => item.imdbCode)]);
   const classics = classicHomeFilms(classicTitles, featured);
   const indianFilms = indianFilmShelves(catalog.items, rawUpdates.items, Date.now(), featured);
-  const filmShelves = [...classics, ...indianFilms.top, ...indianFilms.latest];
+  for (const film of [...classics, ...indianFilms.top, ...indianFilms.latest]) featured.add(film.imdbCode);
+  const international = locale === "en" ? worldCinema(catalog.items, featured) : [];
+  const filmShelves = [...classics, ...indianFilms.top, ...indianFilms.latest, ...international];
   for (const film of filmShelves) seen.add(film.imdbCode);
   const midBanners = takeFreshVisual([
     ...(index.sections.find((section) => section.id === "latest-animation")?.items ?? []).slice(0, 5),
@@ -340,6 +353,7 @@ async function computeHomePageData(locale: Locale) {
     weeklyBasis: weekly.basis, viewedTitles, freshRailOrder,
     updatedTitles,
     classics,
+    international,
     indianFilms,
   };
 }

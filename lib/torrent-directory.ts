@@ -45,7 +45,7 @@ export function validateDirectoryFile(input: string): boolean {
 
 // Only examine anchor href attributes. No remote markup is attached to a DOM
 // or loaded in a document, even temporarily. Skip comments and raw-text elements.
-function* anchors(html: string) {
+export function* torrentAnchors(html: string) {
   let skip = "", cursor = 0;
   while (cursor < html.length) {
     const start = html.indexOf("<", cursor);
@@ -116,7 +116,7 @@ async function listing(response: Response, signal: AbortSignal) {
     signal.removeEventListener("abort", stop);
     stop();
   }
-  return mime === "text/html" ? anchors(text) : text.split(/\r?\n/);
+  return mime === "text/html" ? torrentAnchors(text) : text.split(/\r?\n/);
 }
 
 /** Run only in response to an explicit action from a client component. */
