@@ -1,0 +1,342 @@
+{
+  "Tum Hi Ho": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/ad8ebbaa26ac316a96849f12eeb5f63d/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/699630961",
+    "credit": "Deezer ? album artwork",
+    "album": "Aashiqui 2",
+    "artist": "Arijit Singh",
+    "path": "/media/music-india/tum-hi-ho.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Jai Ho": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/80254916be58c446021a1e687cbb7404/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/697628431",
+    "credit": "Deezer ? album artwork",
+    "album": "Slumdog Millionaire",
+    "artist": "Sukhwinder Singh",
+    "path": "/media/music-india/jai-ho.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Chaleya": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/87965798331705639c8965c7fc100ffc/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/685379411",
+    "credit": "Deezer ? album artwork",
+    "album": "Chaleya (From \"Jawan\")",
+    "artist": "Arijit Singh",
+    "path": "/media/music-india/chaleya.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Kala Chashma": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/f8dfd30eb8545603707d0004575274b8/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/909247082",
+    "credit": "Deezer ? album artwork",
+    "album": "Baar Baar Dekho",
+    "artist": "Amar Arshi",
+    "path": "/media/music-india/kala-chashma.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Jalebi Baby": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/f9a31fd76cc64300ddd4fadee5e647ed/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/221231732",
+    "credit": "Deezer ? album artwork",
+    "album": "Jalebi Baby",
+    "artist": "Tesher",
+    "path": "/media/music-india/jalebi-baby.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Janam Janam": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/855d71f6b31117fef4634cd696aaf78f/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/11851044",
+    "credit": "Deezer ? album artwork",
+    "album": "Dilwale (Original Motion Picture Soundtrack)",
+    "artist": "Pritam",
+    "path": "/media/music-india/janam-janam.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Kaavaalaa": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/16541e4933b1004e55688452f48ae2c7/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/461080085",
+    "credit": "Deezer ? album artwork",
+    "album": "Kaavaalaa (From \"Jailer\")",
+    "artist": "Anirudh Ravichander",
+    "path": "/media/music-india/kaavaalaa.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Ringa Ringa": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/80254916be58c446021a1e687cbb7404/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/697628431",
+    "credit": "Deezer ? album artwork",
+    "album": "Slumdog Millionaire",
+    "artist": "Alka Yagnik",
+    "path": "/media/music-india/ringa-ringa.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Tu Meri": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/4ee3e1bd6649cdb2449286276c47511a/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/921358411",
+    "credit": "Deezer ? album artwork",
+    "album": "Bang Bang",
+    "artist": "Vishal-Shekhar",
+    "path": "/media/music-india/tu-meri.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Dilbar": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/b12fbf46208ec54d0c665b571726e886/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/695905361",
+    "credit": "Deezer ? album artwork",
+    "album": "Satyameva Jayate",
+    "artist": "Neha Kakkar",
+    "path": "/media/music-india/dilbar.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Sawan Aaya Hai": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/1734f04081985e36e0c4917eeacfd6ed/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/697146031",
+    "credit": "Deezer ? album artwork",
+    "album": "Creature 3D",
+    "artist": "Arijit Singh",
+    "path": "/media/music-india/sawan-aaya-hai.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Aaj Ki Raat": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/80254916be58c446021a1e687cbb7404/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/697628431",
+    "credit": "Deezer ? album artwork",
+    "album": "Slumdog Millionaire",
+    "artist": "Sukhwinder Singh",
+    "path": "/media/music-india/aaj-ki-raat.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Kabhi Jo Baadal Barse": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/e89462ec36b5f0f8330bbe7ebb0a9b11/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/697176111",
+    "credit": "Deezer ? album artwork",
+    "album": "Jackpot",
+    "artist": "Arijit Singh",
+    "path": "/media/music-india/kabhi-jo-baadal-barse.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Raabta": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/dc53ac417ab1a1a654c893e6a4111ac2/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/696142931",
+    "credit": "Deezer ? album artwork",
+    "album": "Agent Vinod",
+    "artist": "Arijit Singh",
+    "path": "/media/music-india/raabta.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Hamdard": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/59ab099cfa8243adcfad4f29f6293132/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/697140971",
+    "credit": "Deezer ? album artwork",
+    "album": "Ek Villain",
+    "artist": "Arijit Singh",
+    "path": "/media/music-india/hamdard.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Main Yahaan Hoon": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/d139ab49a7316706ab60e71f36fa6c49/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/198977792",
+    "credit": "Deezer ? album artwork",
+    "album": "Veer - Zaara",
+    "artist": "Udit Narayan",
+    "path": "/media/music-india/main-yahaan-hoon.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Mercy": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/438af0dc768d63de636c8d1e30b82019/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/15826842",
+    "credit": "Deezer ? album artwork",
+    "album": "Mercy",
+    "artist": "Badshah",
+    "path": "/media/music-india/mercy.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Saturday Saturday": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/eb43db286a91f8b260a36cc7dc359da8/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/7900861",
+    "credit": "Deezer ? album artwork",
+    "album": "Humpty Sharma Ki Dulhania (Original Motion Picture Soundtrack)",
+    "artist": "Sharib Toshi",
+    "path": "/media/music-india/saturday-saturday.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Naah": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/db29540747a55d8f52cb1962a878fbde/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/52592302",
+    "credit": "Deezer ? album artwork",
+    "album": "Naah",
+    "artist": "Harrdy Sandhu",
+    "path": "/media/music-india/naah.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Thodi Jagah": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/51241da2f4bbe8af2cb7df4ce870a387/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/694083501",
+    "credit": "Deezer ? album artwork",
+    "album": "Thodi Jagah (From \"Marjaavaan\")",
+    "artist": "Arijit Singh",
+    "path": "/media/music-india/thodi-jagah.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Ranjha": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/ec5c1f160b3d5b3345cbd9d8788a7307/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/251908012",
+    "credit": "Deezer ? album artwork",
+    "album": "Shershaah",
+    "artist": "Jasleen Royal",
+    "path": "/media/music-india/ranjha.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Bom Diggy": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/211d8c98825eba5783a296e3d335e238/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/46643852",
+    "credit": "Deezer ? album artwork",
+    "album": "Bom Diggy - Single",
+    "artist": "Zack Knight",
+    "path": "/media/music-india/bom-diggy.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Mundian": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/fbfb12b87b70d09447edd4b27af294dc/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/406563747",
+    "credit": "Deezer ? album artwork",
+    "album": "Mundian To Bach Ke",
+    "artist": "Panjabi MC",
+    "path": "/media/music-india/mundian.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Ishqam": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/359517baae95daea665d08e07ce82d98/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/983503581",
+    "credit": "Deezer ? album artwork",
+    "album": "Ishqam",
+    "artist": "Mika Singh",
+    "path": "/media/music-india/ishqam.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Mashallah": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/1c6b9a3ee8098fbeffa72de10911c70c/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/198977702",
+    "credit": "Deezer ? album artwork",
+    "album": "Ek Tha Tiger",
+    "artist": "Shreya Ghoshal",
+    "path": "/media/music-india/mashallah.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Manike Mage Hithe": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/01c20272f58f33c9a20416c3b46f7919/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/235983772",
+    "credit": "Deezer ? album artwork",
+    "album": "Manike Mage Hithe",
+    "artist": "Chamath Sangeeth",
+    "path": "/media/music-india/manike-mage-hithe.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Desi Girl": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/d8711a1611db03f1c7c3c8d441b8f8d4/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/635455381",
+    "credit": "Deezer ? album artwork",
+    "album": "Dostana (Original Motion Picture Soundtrack)",
+    "artist": "Vishal & Shekhar",
+    "path": "/media/music-india/desi-girl.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Cutiepie": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/0b5d74465f965058aea1b66cad7717d2/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/14388582",
+    "credit": "Deezer ? album artwork",
+    "album": "Ae Dil Hai Mushkil (Original Motion Picture Soundtrack)",
+    "artist": "Pritam",
+    "path": "/media/music-india/cutiepie.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Baaki Baatein Peene Baad": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/d8173757e7bb0aac94d400caaf953bb5/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/11257184",
+    "credit": "Deezer ? album artwork",
+    "album": "Baaki Baatein Peene Baad (Shots) (feat. Badshah)",
+    "artist": "Arjun Kanungo",
+    "path": "/media/music-india/baaki-baatein-peene-baad.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Thug Ranjha": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/7fef3c6dfca36ec5e3d140fa8401d60d/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/63868132",
+    "credit": "Deezer ? album artwork",
+    "album": "Thug Ranjha",
+    "artist": "Akasa",
+    "path": "/media/music-india/thug-ranjha.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Beat Juunglee": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/e037c23c67a50ed98d215ec93cacfee0/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/56290112",
+    "credit": "Deezer ? album artwork",
+    "album": "Beat Juunglee (From \"Dil Juunglee\")",
+    "artist": "Tanishk Bagchi",
+    "path": "/media/music-india/beat-juunglee.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Lado Rani": {
+    "artUrl": "https://cdn-images.dzcdn.net/images/cover/f4667631d7b5c4b11e8abd268da03f4b/250x250-000000-80-0-0.jpg",
+    "sourceUrl": "https://www.deezer.com/album/59631432",
+    "credit": "Deezer ? album artwork",
+    "album": "Lado Rani (feat. Mandy Takhar)",
+    "artist": "Dr Zeus",
+    "path": "/media/music-india/lado-rani.webp",
+    "width": 250,
+    "height": 250
+  },
+  "Ramaiya Vastavaiya (Remix)": {
+    "artUrl": "https://musics-fa.com/wp-content/uploads/2025/01/Ramaiya-Vastavaiya-Music-fa.com_.jpg",
+    "sourceUrl": "https://musics-fa.com/download-song/01105606/",
+    "credit": "Musics-Fa",
+    "album": "",
+    "artist": "",
+    "path": "/media/music-india/ramaiya-vastavaiya-remix.webp",
+    "width": 320,
+    "height": 320
+  },
+  "Mere Nishaan": {
+    "artUrl": "https://i1.sndcdn.com/artworks-000119802143-ifp08h-t1080x1080.jpg",
+    "sourceUrl": "https://m.soundcloud.com/star-plus-1/mere-nishan-darshan-raval-badtameez-dil",
+    "credit": "Star Plus ? SoundCloud",
+    "album": "Badtameez Dil",
+    "artist": "Darshan Raval",
+    "path": "/media/music-india/mere-nishaan.webp",
+    "width": 320,
+    "height": 320
+  }
+}

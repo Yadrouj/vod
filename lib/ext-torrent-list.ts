@@ -44,7 +44,41 @@ export function extEntries(links: Iterable<string>, limit = 500) {
 
 export function parseExtListing(text: string) {
   if (text.length > 2_000_000) throw Error("EXT listing too large");
-  return extEntries(text.includes("<") ? torrentAnchors(text) : text.split(/\s+/));
+  const links = [...(text.includes("<") ? torrentAnchors(text) : text.split(/\s+/))];
+  const entries = extEntries(links);
+  const files = new Map<string, Set<string>>();
+  for (const raw of links) {
+    const url = raw.startsWith("/") && !raw.startsWith("//") ? "https://ext.to" + raw : raw;
+    const file = parseTorrentLink(url);
+    if (file?.kind !== "file") continue;
+    const release = /(?:[-_/])(\d+)\.torrent$/i.exec(file.url)?.[1];
+    if (!release) continue;
+    const urls = files.get(release) ?? new Set<string>();
+    urls.add(file.url); files.set(release, urls);
+  }
+  return entries.map(entry => {
+    const release = /-(\d+)\/$/.exec(entry.url)?.[1];
+    const urls = release ? files.get(release) : undefined;
+    return urls?.size === 1 ? { ...entry, directUrl: [...urls][0] } : entry;
+  });
+}
+
+/** Read public .torrent links advertised on a single canonical details page.
+ * A unique file is required. Never infer a download endpoint from a slug. */
+export function parseExtDirectFile(html: string, pageUrl: string) {
+  if (html.length > 2_000_000 || /cf-chl-|challenge-platform|<title>\s*Just a moment/i.test(html)) return;
+  const page = parseTorrentLink(pageUrl);
+  if (page?.kind !== "ext") return;
+  const candidates = new Set<string>();
+  for (const raw of torrentAnchors(html)) {
+    try {
+      if (raw.startsWith("//") || !/\.torrent$/i.test(raw)) continue;
+      const url = raw.startsWith("/") ? "https://ext.to" + raw : raw;
+      const candidate = parseTorrentLink(url);
+      if (candidate?.kind === "file") candidates.add(candidate.url);
+    } catch { /* Invalid reference. */ }
+  }
+  if (candidates.size === 1) return candidates.values().next().value;
 }
 
 export function searchExtEntries(entries: ImportedTorrent[], query: string, limit = 50) {

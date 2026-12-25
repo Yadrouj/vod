@@ -11,6 +11,7 @@ import { applyCurrentMusicReleases, currentMusicReleaseStamp } from './current-m
 import { groupArtistProfiles } from './music-artist-groups';
 import { loadCreatorProfiles } from './creator-profile-store';
 import type { SingerIdentity } from './music-artist-identity';
+import { indianCatalog } from './indian-catalog';
 
 const unzip=promisify(gunzip);
 export const suggestFile=path.resolve("public/data/music-suggest-v2.json.gz");
@@ -30,8 +31,8 @@ export function projectMusic(index:Pick<MusicIndex,"tracks"|"artists">, stamp:st
     const names=[...new Set([t.title,t.persianTitle,t.album?.title,...t.artists.flatMap(a=>[a.name,a.slug,...a.aliases??[]])].filter((name):name is string=>Boolean(name)))];
     const title=searchText(t.title), localized=searchText(t.persianTitle||t.title), artist=searchText(t.artists.map(a=>a.name).join(' '));
     return {id:t.id,name:t.persianTitle||t.title,artists,artistIds:t.artists.map(a=>a.slug),title,localized,artist,
-      otherText:searchText([t.category,...t.moods??[]].join(' ')),
-      text:searchText([...names,t.category,...t.moods??[]].join(" "),1600),
+      otherText:searchText([t.category,...t.moods??[],...t.searchAliases??[]].join(' '),1600),
+      text:searchText([...names,t.category,...t.moods??[],...t.searchAliases??[]].join(" "),1600),
       ...(t.album?.id && t.album.title ? {album:[t.album.id,t.album.title,t.album.coverUrl] as const} : {}),
       video:t.kind==="video",cover:t.coverUrl,date:t.publishedAt,updated:t.detailCheckedAt??t.publishedAt,folderDate:[t.folder.year,t.folder.month,t.folder.day].filter(Boolean).join("-")};
   });
@@ -67,6 +68,28 @@ export function includeMusicArrivals(data: Snapshot): Snapshot {
     artists: additions.artists.filter(artist => counts.has(artist.slug)),
   }, data.stamp);
   return { ...data, artists: [...artists, ...fresh.artists], tracks: [...fresh.tracks, ...data.tracks] };
+}
+
+// The nightly compressed index may precede the Indian catalogue. Project
+// the small metadata bundle directly, without opening the full music archive.
+export function includeIndianSuggestions(data: Snapshot): Snapshot {
+  const known = new Set(data.tracks.map(track => track.id));
+  const tracks = indianCatalog.tracks.filter(track => !known.has(track.id));
+  if (!tracks.length) return data;
+  const counts = new Map<string, number>();
+  for (const track of tracks) for (const artist of track.artists) {
+    counts.set(artist.slug, (counts.get(artist.slug) ?? 0) + 1);
+  }
+  const artists = data.artists.map(artist => {
+    const added = counts.get(artist.slug);
+    if (!added) return artist;
+    counts.delete(artist.slug);
+    return { ...artist, trackCount: artist.trackCount + added };
+  });
+  const fresh = projectMusic({
+    tracks, artists: indianCatalog.artists.filter(artist => counts.has(artist.slug)),
+  }, data.stamp);
+  return { ...data, tracks: [...fresh.tracks, ...data.tracks], artists: [...artists, ...fresh.artists] };
 }
 
 export function musicSuggestionReader(data:Snapshot,verified:SingerIdentity[]=[]) {
@@ -134,7 +157,7 @@ export async function loadMusicSuggestions(){
         catch{/* Try the packaged snapshot. */}
       }
       if(!data)throw Error('Music suggestion snapshot missing');
-      reader=musicSuggestionReader(includeMusicArrivals(data),(await loadCreatorProfiles()).singers);revision=rev;
+      reader=musicSuggestionReader(includeIndianSuggestions(includeMusicArrivals(data)),(await loadCreatorProfiles()).singers);revision=rev;
     }
     checkAt=Date.now()+30000;return reader;
   })().finally(()=>{pending=undefined;});

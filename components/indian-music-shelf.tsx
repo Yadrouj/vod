@@ -1,9 +1,10 @@
-﻿import Form from "next/form";
+import Form from "next/form";
 import Link from "next/link";
-import { ArrowUpRight, AudioLines, Music2, Play, Search } from "lucide-react";
+import Image from "next/image";
+import { ArrowUpRight, AudioLines, Info, Music2, Play, Search } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
 import {
-  indianMusic, indianMusicHref, indianMusicSources, indianSourceHref, searchIndianMusic,
+  indianArtwork, indianMusic, indianMusicHref, indianMusicSources, indianSourceHref, searchIndianMusic,
   type IndianMusicSource, type IndianTrack,
 } from "@/lib/indian-music";
 import { MusicHorizontalRail } from "./music-horizontal-rail";
@@ -49,14 +50,17 @@ export function IndianMusicShelf({ locale }: { locale: Locale }) {
         {indianMusic.slice(0, 14).map(track => {
           const { title, artist, persianTitle, catalog } = track;
           const source = sourceNames(track);
+          const art = indianArtwork(track);
           return (
             <Link key={title} href={indianMusicHref(track)} prefetch={false} className={styles.card} aria-label={`${title} · ${source} · ${catalog ? text.local : text.open}`}>
               <div className={styles.cover} aria-hidden="true">
-                <span className={styles.disc}><AudioLines size={26} /></span>
-                <b>{title}</b>
-                <i>{catalog ? <Play size={17} fill="currentColor" /> : <ArrowUpRight size={19} />}</i>
+                {art ? <Image className={styles.coverImage} src={art.path} alt="" width={320} height={320} unoptimized loading="lazy" decoding="async" /> : <>
+                  <span className={styles.disc}><AudioLines size={26} /></span><b>{title}</b>
+                </>}
+                <i>{catalog ? <Play size={17} fill="currentColor" /> : <Info size={19} />}</i>
               </div>
-              <span className={styles.artist} dir="auto" title={artist ?? persianTitle}>{artist ?? (locale === "fa" ? persianTitle : title)}</span>
+              <span className={styles.trackTitle} dir="auto">{title}</span>
+              <span className={styles.artist} dir="auto" title={artist ?? art?.artist ?? persianTitle}>{artist ?? art?.artist ?? persianTitle}</span>
               <span className={styles.service} title={source}>{source}</span>
             </Link>
           );
@@ -73,11 +77,13 @@ function IndianTrackList({ tracks, locale, source }: {
   return <ul className={styles.trackList}>
     {tracks.map(track => (
       <li key={track.title} className={styles.track} data-indian-track>
-        <div className={styles.trackArt} aria-hidden="true"><Music2 size={24} /></div>
+        <Link prefetch={false} href={indianMusicHref(track)} className={styles.trackArt} aria-label={track.title}>
+          {indianArtwork(track) ? <Image src={indianArtwork(track)!.path} alt="" width={52} height={52} unoptimized loading="lazy" /> : <Music2 size={24} />}
+        </Link>
         <div className={styles.trackInfo}>
-          <strong dir="auto">{track.title}</strong>
+          <Link prefetch={false} href={indianMusicHref(track)}><strong dir="auto">{track.title}</strong></Link>
           {locale === "fa" && <span>{track.persianTitle}</span>}
-          {track.artist && <span dir="auto">{track.artist}</span>}
+          {(track.artist || indianArtwork(track)?.artist) && <span dir="auto">{track.artist || indianArtwork(track)?.artist}</span>}
         </div>
         <div className={styles.trackActions}>
           {track.catalog && <Link href={indianMusicHref(track)} prefetch={false} className={styles.playLink}>
@@ -120,18 +126,4 @@ export function IndianMusicDirectory({ locale, query, source }: {
       {tracks.length ? <IndianTrackList tracks={tracks} locale={locale} source={source} /> : <p>{text.empty}</p>}
     </section>
   );
-}
-
-export function IndianMusicMatches({ locale, tracks, query }: {
-  locale: Locale; tracks: readonly IndianTrack[]; query: string;
-}) {
-  if (!tracks.length) return null;
-  const text = copy[locale];
-  return <section className={styles.directory} dir={locale === "fa" ? "rtl" : "ltr"} data-indian-matches>
-    <div className={styles.head}>
-      <h2>{text.found} · {tracks.length.toLocaleString(locale)}</h2>
-      <Link prefetch={false} href={`/music?indian=1&q=${encodeURIComponent(query)}`} className={styles.more}>{text.all} <ArrowUpRight size={14} /></Link>
-    </div>
-    <IndianTrackList locale={locale} tracks={tracks.slice(0, 8)} />
-  </section>;
 }

@@ -23,13 +23,14 @@ export function MusicCard({ track, priority = false }: { track: MusicTrack; prio
         {track.coverUrl ? <img src={mirroredImageUrl(track.coverUrl)} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" referrerPolicy="no-referrer" /> : null}
         <i>{playable ? <Play size={15} fill="currentColor" /> : <Info size={15}/>}</i>
         <em>{track.kind === "video" ? "Video" : "Track"}</em>
-        {!playable ? <span className="music-card-fresh">بدون پخش</span> : freshLabel && <span className="music-card-fresh">{freshLabel}</span>}
+        {!playable ? <span className="music-card-fresh">{track.sourcePages?.length ? "منابع اثر" : "بدون پخش"}</span> : freshLabel && <span className="music-card-fresh">{freshLabel}</span>}
         <YaldaOrnament id={track.id} />
       </div>
       <div className="music-card-copy">
         <strong>{track.title}</strong>
         <span>{track.artists.map((artist) => artist.name).join(" • ")}</span>
         {track.album?.title && <small>{track.album.title}</small>}
+        {!!track.sourcePages?.length && <small>{track.sourcePages.map(source => source.name).join(" · ")}</small>}
       </div>
     </Link>
   );

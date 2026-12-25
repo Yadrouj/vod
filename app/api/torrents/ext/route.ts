@@ -8,7 +8,9 @@ import films from "@/lib/data/ext-film-results.json";
 export const runtime = "nodejs";
 
 type Page = { items: ImportedTorrent[]; checkedAt: number };
-const index = extEntries([...films, ...software], Number.MAX_SAFE_INTEGER);
+const filmIndex = extEntries(films, Number.MAX_SAFE_INTEGER);
+const softwareIndex = extEntries(software, Number.MAX_SAFE_INTEGER);
+const index = [...filmIndex, ...softwareIndex];
 const cache = new TtlLruCache<string, Page>(180, 24 * 60 * 60_000);
 const pending = new Map<string, Promise<Page | null>>();
 let retryAfter = 0;
@@ -45,10 +47,17 @@ export async function GET(request: Request) {
   if (!rate.allowed) return rateLimitedResponse(rate);
   const params = new URL(request.url).searchParams;
   const raw = params.get("q") ?? "";
-  if (params.size !== 1 || !validExtSearch(raw) || !/[\p{L}\p{N}]/u.test(raw)) {
+  const type = params.get("type") ?? "all";
+  if ((params.size !== 1 && !(params.size === 2 && params.has("type"))) ||
+    params.getAll("q").length !== 1 || !["all", "movies", "software"].includes(type) ||
+    !validExtSearch(raw) || !/[\p{L}\p{N}]/u.test(raw)) {
     return Response.json({ error: "INVALID_SEARCH", items: [] }, {status: 400});
   }
   const q = normalizeSearchQuery(extQuery(raw));
+  if (type !== "all") {
+    return Response.json({ items: searchExtEntries(type === "movies" ? filmIndex : softwareIndex, q), source: "index" },
+      {headers: {"Cache-Control": "private, max-age=45"}});
+  }
   const previous = cache.get(q);
   const headers = { "Cache-Control": "private, max-age=45" };
   if (previous && Date.now() - previous.checkedAt < 5 * 60_000) {

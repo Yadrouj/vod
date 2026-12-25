@@ -34,6 +34,9 @@ export type MusicTrack = {
   artist: MusicArtistRef;
   artists: MusicArtistRef[];
   coverUrl: string | null;
+  coverCredit?: { name: string; url: string };
+  sourcePages?: { name: string; url: string }[];
+  searchAliases?: string[];
   description: string | null;
   sourceUrl: string;
   matchKey?: string;

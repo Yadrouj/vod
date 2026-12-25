@@ -41,6 +41,8 @@
   box-shadow: inset 0 1px 0 #ffffff45;
   container-type: inline-size;
 }
+.coverImage { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.trackTitle { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:9px 0 2px; font-size:15px; font-weight:750; }
 .disc {
   position: absolute;
   width: 91%;
@@ -81,7 +83,7 @@
   box-shadow: 0 3px 12px #0003;
 }
 .artist, .service { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.artist { margin: 10px 0 2px; font-weight: 700; font-size: 14px; }
+.artist { margin: 0 0 2px; font-size: 13px; font-weight: 500; color:#d5e5dd; }
 .service { color: #b5c5c2; font-size: 12px; }
 .card:focus-visible { outline: 2px solid var(--paper); outline-offset: 1px; }
 @media (prefers-reduced-motion: no-preference) {
@@ -112,6 +114,7 @@
 .trackList { display: grid; gap: 7px; list-style: none; margin: 0; padding: 0; }
 .track { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; background: #121e18; border-radius: 15px; padding: 12px; align-items: center; }
 .trackArt { display: grid; place-items: center; width: 52px; aspect-ratio: 1; background: linear-gradient(145deg, #ffc78b, #b66b50); color: #44291c; border-radius: 12px; }
+.trackArt img { width:100%; height:100%; object-fit:cover; border-radius:10px!important; }
 .track:nth-child(3n+2) .trackArt { background: linear-gradient(145deg, #a9e3cb, #488271); color: #12392e; }
 .track:nth-child(3n+3) .trackArt { background: linear-gradient(145deg, #dcc1fd, #937fb6); color: #38254c; }
 .trackInfo { display: grid; gap: 3px; min-width: 0; }
@@ -121,6 +124,7 @@
 .trackActions .playLink { background: #bce7c9; color: #153023; }
 .playLink span { display: grid; gap: 3px; }
 .playLink small { font-size: 10px; opacity: .8; }
+.directory :is(.search input,.search select,.search button,.publishers a,.trackActions a,.track,.trackArt) { border-radius:12px!important; }
 @media (max-width: 640px) {
   .track { grid-template-columns: 46px minmax(0, 1fr); gap: 8px 11px; }
   .trackArt { width: 46px; }

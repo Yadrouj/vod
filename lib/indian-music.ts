@@ -1,5 +1,7 @@
 ﻿import { searchText } from "./typo-search";
 
+import covers from "./data/indian-cover-art.json";
+
 export const indianMusicSources = {
   upmusics: {
     name: "UpMusics",
@@ -88,7 +90,7 @@ export function searchIndianMusic(query = "", source?: IndianMusicSource) {
   const terms = normalized.split(" ");
   return candidates.filter(track => {
     const text = searchText([
-      track.title, track.persianTitle, track.artist, ...(track.aliases ?? []),
+      track.title, track.persianTitle, track.artist, indianArtwork(track)?.artist, indianArtwork(track)?.album, ...(track.aliases ?? []),
       ...track.sources.map(id => indianMusicSources[id].name), track.catalog?.provider,
     ].filter(Boolean).join(" "), 2000);
     return terms.every(term => text.includes(term));
@@ -97,7 +99,16 @@ export function searchIndianMusic(query = "", source?: IndianMusicSource) {
 
 export function indianMusicHref(track: IndianTrack) {
   return track.catalog ? `/music/${track.catalog.id}?play=1`
-    : `/music?indian=1&q=${encodeURIComponent(track.title)}`;
+    : `/music/${indianTrackId(track)}`;
+}
+
+export function indianTrackId(track: IndianTrack) {
+  return track.catalog?.id ?? "indian-" + track.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+type Artwork = { path: string; sourceUrl: string; credit: string; album: string; artist: string; artUrl: string; width: number; height: number };
+export function indianArtwork(track: IndianTrack) {
+  return (covers as Record<string, Artwork>)[track.title];
 }
 
 export function indianSourceHref(track: IndianTrack, source: IndianMusicSource) {

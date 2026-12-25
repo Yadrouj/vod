@@ -50,16 +50,19 @@ test("mobile torrent search saves an item across reload, opens its exact link an
     return route.fulfill({ status: 404 });
   });
 
-  await page.goto(origin + "/torrents", { waitUntil: "load", timeout: 60000 });
+  await page.goto(origin + "/torrents", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.waitForFunction(()=>Object.keys(document.querySelector('input[name=q]')||{}).some(key=>key.startsWith('__reactProps')));
   await page.locator("input[name=q]:visible").fill("sample");
   await page.locator("[data-torrent-submit]:visible").tap();
+  await page.waitForURL(/q=sample/);
   const result = page.locator("[data-torrent-result]").filter({ hasText: item.title });
   await result.waitFor();
   assert.ok(calls.some(url => url.searchParams.get("q") === "sample" && url.searchParams.has("type")));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await result.locator("[data-torrent-save]").tap();
   await page.waitForFunction(key => Object.values(localStorage).some(value => value.includes(key)), id);
-  await page.reload({ waitUntil: "load" });
+  await page.reload({ waitUntil: "domcontentloaded", timeout:60000 });
+  await page.waitForFunction(()=>Object.keys(document.querySelector('input[name=q]')||{}).some(key=>key.startsWith('__reactProps')));
   await page.locator("[data-torrent-saved]:visible").tap();
   const saved = page.locator("[data-saved-item]").filter({ hasText: item.title });
   await saved.waitFor();
@@ -111,20 +114,30 @@ test("EXT.to renders in SarvNema and supports local import, save and exact shari
         {id: "link:" + target, kind: "ext", title: "debian netinst", url: target, source: "ext.to"},
       ] } });
     }
+    if (url.pathname === "/api/torrents") {
+      calls.push(url.href);
+      return route.fulfill({ json: {items: [item]} });
+    }
+    if (url.pathname === "/api/torrents/ext-file") {
+      calls.push(url.href);
+      return route.fulfill({json: {status:"available",url:"https://ext.to/files/debian-netinst-123456.torrent"}});
+    }
     if (url.pathname.startsWith("/api/torrents")) { calls.push(url.href); return route.abort(); }
     return route.continue();
   });
-  await page.goto(origin + "/torrents", { waitUntil: "load", timeout: 60000 });
-  await page.locator("[data-torrent-ext]:visible").tap();
-  // Both tabs have a q input. Wait for the EXT form after client navigation.
-  await page.locator("form:has([data-ext-submit]) input[name=q]:visible").fill("Debian netinst");
-  await page.locator("[data-ext-submit]:visible").tap();
+  await page.goto(origin + "/torrents", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.waitForFunction(()=>Object.keys(document.querySelector('input[name=q]')||{}).some(key=>key.startsWith('__reactProps')));
+  await page.locator("input[name=q]:visible").fill("Debian netinst");
+  await page.locator("[data-torrent-submit]:visible").tap();
   const listed = page.locator("[data-torrent-result]:visible").filter({ hasText: "debian netinst" });
   await listed.waitFor();
   assert.equal(context.pages().length, 1);
   assert.equal(new URL(page.url()).searchParams.get("q"), "Debian netinst");
   assert.equal(await page.locator("[data-ext-source]:visible").getAttribute("data-ext-source"), "index");
   assert.equal(await listed.locator("[data-torrent-open=ext]").getAttribute("href"), "https://ext.to/debian-netinst-123456/");
+  await page.locator("[data-torrent-result]:visible").filter({hasText:item.title}).waitFor();
+  await listed.locator("[data-torrent-resolve]").tap();
+  assert.equal(await listed.locator("[data-torrent-direct]").getAttribute("href"), "https://ext.to/files/debian-netinst-123456.torrent");
   await listed.locator("[data-torrent-save]").tap();
   await listed.locator("[data-torrent-share]").tap();
   await page.waitForFunction(() => Boolean(window.sharedItem));
@@ -150,7 +163,7 @@ test("EXT.to renders in SarvNema and supports local import, save and exact shari
   await page.waitForFunction(() => Boolean(window.sharedItem));
   const link = origin + "/torrents?view=ext#link=" + encodeURIComponent(magnet);
   assert.equal(await page.evaluate(() => window.sharedItem), link);
-  await page.reload({ waitUntil: "load" });
+  await page.reload({ waitUntil: "domcontentloaded", timeout:60000 });
   await result.waitFor();
   await page.locator("[data-torrent-saved]:visible").tap();
   const saved = page.locator("[data-saved-item]:visible").filter({ hasText: "Test ISO" });
@@ -165,6 +178,8 @@ test("EXT.to renders in SarvNema and supports local import, save and exact shari
   await file.waitFor();
   assert.equal(await file.getAttribute("href"), sample);
   assert.ok(calls.length > 0);
-  assert.ok(calls.every(url=>url === origin + "/api/torrents/ext?q=Debian+netinst"));
+  assert.ok(calls.every(url=>new URL(url).origin === origin));
+  assert.ok(calls.some(url=>new URL(url).pathname === "/api/torrents"));
+  assert.ok(calls.some(url=>new URL(url).pathname === "/api/torrents/ext-file"));
   assert.deepEqual(errors, []);
 });

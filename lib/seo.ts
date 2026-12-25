@@ -6,6 +6,7 @@ import type { VodItem } from "@/lib/types";
 import { localizedTitle } from './title-display';
 import { contentRestriction } from './content-restrictions.mjs';
 import {contentShareImage} from './content-share';
+import {hasMusicPlayback} from './music-availability';
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://sarvnema.ir").replace(/\/$/u, "");
 
@@ -139,6 +140,14 @@ export function musicMetadata(track: MusicTrack): Metadata {
   const primary = track.persianTitle || track.title;
   const title = primary !== track.title ? `${primary} (${track.title})` : primary;
   const kindLabel = track.kind === "video" ? P.musicVideo : P.song;
+  if (track.sourcePages?.length && !hasMusicPlayback(track)) {
+    return titleMetadata({
+      title: `${title}${artistNames ? ` از ${artistNames}` : ""}؛ آهنگ و منابع`,
+      description: `${kindLabel} ${title}؛ کاور و منابع انتشار ${track.sourcePages.map(page => page.name).join("، ")} در ${BRAND_NAME}.`,
+      pathname: `/music/${track.id}`, image: contentShareImage("music", track.id),
+      keywords: uniqueSeoValues([track.title, track.persianTitle, artistNames, track.category, ...(track.searchAliases ?? [])]),
+    });
+  }
   const description = `${kindLabel} ${title} از ${artistNames || P.iranianArtist}; پخش آنلاین، لینک منبع، اطلاعات ${P.album} و ${P.listenTogether} در ${BRAND_NAME}.`;
   const keywords = uniqueSeoValues([
     `${P.downloadSong} ${title}`,

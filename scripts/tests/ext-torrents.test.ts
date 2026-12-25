@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GET } from "../../app/api/torrents/ext/route";
-import { extEntries, parseExtListing, searchExtEntries } from "../../lib/ext-torrent-list";
+import { extEntries, parseExtDirectFile, parseExtListing, searchExtEntries } from "../../lib/ext-torrent-list";
+import { GET as extFile } from "../../app/api/torrents/ext-file/route";
 import { torrentHref, readBookmarks } from "../../lib/torrent-saves";
 import { readTorrentFragment } from "../../lib/torrent-links";
 import software from "../../lib/data/ext-public-results.json";
@@ -44,6 +45,28 @@ test("the localized IMDb banner titles find their indexed releases in EXT.to", (
     "رستگاری در شاوشنک", "پدرخوانده", "شوالیهٔ تاریکی", "ارباب حلقه‌ها · بازگشت پادشاه", "داستان عامه‌پسند",
     "द शॉशैंक रिडेम्प्शन", "द गॉडफ़ादर", "द डार्क नाइट", "द रिटर्न ऑफ़ द किंग", "पल्प फ़िक्शन",
   ]) assert.ok(searchExtEntries(entries, title).length, title);
+});
+
+test("direct torrent links come from advertised metadata, never a guessed download endpoint", async t => {
+  const page = "https://ext.to/debian-netinst-100/";
+  const link = "https://ext.to/files/debian-netinst-100.torrent";
+  const detail = `<html><a href="${link}">Download torrent</a><script><a href="https://ext.to/bad.torrent">bad</a></script></html>`;
+  assert.equal(parseExtDirectFile(detail, page), link);
+  assert.equal(parseExtDirectFile(detail + '<a href="https://other.example/other.torrent">Another file</a>', page), undefined);
+  assert.equal(parseExtDirectFile('<title>Just a moment</title>' + detail, page), undefined);
+  const listing = parseExtListing(`<a href="${page}">Debian</a><a href="${link}">file</a>`);
+  assert.equal(listing[0].directUrl, link);
+  const seen: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    seen.push(String(input));
+    assert.equal(init?.credentials, "omit");
+    assert.equal(init?.redirect, "error");
+    return new Response(detail, {headers: {"content-type": "text/html"}});
+  });
+  const request = (url: string) => extFile(new Request("https://example.org/api/torrents/ext-file?item=" + encodeURIComponent(url)));
+  assert.equal((await request("https://other.example/debian-100/")).status, 400);
+  assert.deepEqual(await (await request(page)).json(), {status: "available", url: link});
+  assert.deepEqual(seen, [page]);
 });
 
 test("EXT.to API uses public search only, backs off on a challenge and distinguishes cached, indexed and empty results", async t => {

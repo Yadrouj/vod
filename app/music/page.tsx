@@ -9,8 +9,8 @@ import { MusicArtistCard } from "@/components/music-artist-card";
 import { MusicArtistPlaylist } from "@/components/music-artist-playlist";
 import { MusicCard } from "@/components/music-card";
 import { MusicHorizontalRail } from "@/components/music-horizontal-rail";
-import { IndianMusicDirectory, IndianMusicMatches, IndianMusicShelf } from "@/components/indian-music-shelf";
-import { isIndianMusicSource, searchIndianMusic } from "@/lib/indian-music";
+import { IndianMusicDirectory, IndianMusicShelf } from "@/components/indian-music-shelf";
+import { isIndianMusicSource } from "@/lib/indian-music";
 import { SearchActions } from "@/components/search-actions";
 import { MusicLandingHero, type MusicArchiveStats, type MusicHeroTrack } from "@/components/music-landing-hero";
 import { YaldaMusicFeature } from "@/components/yalda-playlist-link";
@@ -55,7 +55,7 @@ export const metadata: Metadata = titleMetadata({
 
 export default async function MusicPage({ searchParams }: Props) {
   const params = await searchParams;
-  const { hasFilter, kind, q, album, category, year, fresh, libraryOnly } = musicFilters(params);
+  const { hasFilter, kind, q } = musicFilters(params);
   if (asText(params.indian) === "1") {
     const locale = await getLocale();
     const requestedSource = asText(params.source);
@@ -69,8 +69,6 @@ export default async function MusicPage({ searchParams }: Props) {
   }
   if (hasFilter) {
     const locale = await getLocale();
-    const sourceTracks = q.trim() && (kind === "all" || kind === "track") && !album && !category && !year && !fresh && !libraryOnly
-      ? searchIndianMusic(q).filter(track => track.sources.length > 0) : [];
     return <main className={`shell music-page music-spotify-page ${styles.page}`} dir="rtl">
       <section className="music-landing-shell"><div className="wrap">
         <MusicHeader locale={locale}/>
@@ -78,8 +76,7 @@ export default async function MusicPage({ searchParams }: Props) {
       </div></section>
       <section className="wrap music-content music-landing-content">
         <SearchActions locale={locale} query={q} kind="music" />
-        <IndianMusicMatches locale={locale} tracks={sourceTracks} query={q}/>
-        <Suspense key={JSON.stringify(params)} fallback={<p role="status">در حال پیدا کردن موسیقی…</p>}><FilteredMusic params={params} hasSourceMatches={sourceTracks.length > 0}/></Suspense>
+        <Suspense key={JSON.stringify(params)} fallback={<p role="status">در حال پیدا کردن موسیقی…</p>}><FilteredMusic params={params}/></Suspense>
       </section>
     </main>;
   }
@@ -236,7 +233,7 @@ function MusicHeader({locale}: {locale: Awaited<ReturnType<typeof getLocale>>}) 
           </header>;
 }
 
-async function FilteredMusic({params, hasSourceMatches = false}: {params: MusicParams; hasSourceMatches?: boolean}) {
+async function FilteredMusic({params}: {params: MusicParams}) {
   const { category, q, kind, album, fresh, libraryOnly, year, filterLabel } = musicFilters(params);
   const index = await loadMusicIndex();
   const allMatches = (album ? index.tracks.filter(track=>track.album?.id===album).map(normalizeMusicTrack) : searchMusic(index, q, kind, category))
@@ -273,7 +270,7 @@ async function FilteredMusic({params, hasSourceMatches = false}: {params: MusicP
               <span>صفحهٔ {page.toLocaleString("fa-IR")} از {pageCount.toLocaleString("fa-IR")}</span>
               {page < pageCount && <Link href={pageHref(page + 1)}>بعدی →</Link>}
             </nav>}
-            {!tracks.length && <div className="music-empty">{hasSourceMatches ? "نتایج منابع موسیقی هند در بالا نمایش داده شده‌اند." : "هنوز چیزی برای این جست‌وجو پیدا نشد؛ نام انگلیسی یا فارسی خواننده را امتحان کن."}</div>}
+            {!tracks.length && <div className="music-empty">هنوز چیزی برای این جست‌وجو پیدا نشد؛ نام انگلیسی یا فارسی خواننده را امتحان کن.</div>}
   </>;
 }
 

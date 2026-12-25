@@ -18,6 +18,7 @@ import { groupMusicCatalog } from './music-artist-groups';
 import { loadCreatorProfiles } from './creator-profile-store';
 import { resolveArtistIdentity } from './music-artist-identity';
 import { normalizeMusicCredits } from './music-track-artists';
+import { includeIndianLibrary } from './indian-catalog';
 
 const DATA_FILE = path.join(process.cwd(), "public", "data", "music-index.json");
 const LANDING_DATA_FILE = path.join(process.cwd(), "public", "data", "music-landing.json");
@@ -336,6 +337,7 @@ function musicSearchText(track: MusicTrack) {
     track.album?.title,
     track.category,
     ...(track.moods ?? []),
+    ...(track.searchAliases ?? []),
     ...track.artists.flatMap((artist) => [artist.name, artist.slug]),
     ...track.artists.flatMap((artist) => artist.aliases ?? []),
   ].join(" "), 1600);
@@ -406,7 +408,7 @@ async function loadMusicSnapshot<T extends MusicIndex>(file: string, snapshot: F
 let combined: { base: MusicIndex; hosted: MusicIndex | null; value: MusicIndex } | undefined;
 async function loadMelodifyCatalog(): Promise<MusicIndex> {
   const [base, hosted] = await Promise.all([
-    readFileSnapshot(MELODIFY_DATA_FILE, melodifyCache).catch(() => emptyIndex).then(base => availableMusicLibrary(base)),
+    readFileSnapshot(MELODIFY_DATA_FILE, melodifyCache).catch(() => emptyIndex).then(includeIndianLibrary).then(base => availableMusicLibrary(base)),
     loadHostedMusic(),
   ]);
   if (combined?.base === base && combined.hosted === hosted) return combined.value;
