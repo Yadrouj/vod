@@ -25,7 +25,7 @@ function stop(current: Worker) {
 }
 function idleAfter(current: Worker) {
   clearTimeout(idle);
-  if (!pending.size) { idle = setTimeout(() => stop(current), 120_000); idle.unref(); }
+  if (!pending.size) { idle = setTimeout(() => stop(current), 45_000); idle.unref(); }
 }
 function start() {
   if (worker) return worker;
@@ -49,6 +49,15 @@ export async function searchSemantic(query: string): Promise<SemanticHit[]> {
   if (!key || !semanticSearchAvailable()) return [];
   const previous = cache.get(key);
   if (previous) return previous;
+  // The model's WASM heap and native allocations are outside V8's JS heap.
+  // Leave production enough room for streaming and the large catalogue caches.
+  const reserve=(worker?300:900)*1024*1024;
+  const limit=process.constrainedMemory?.()||0;
+  const available=process.availableMemory?.();
+  if((limit&&process.memoryUsage.rss()+reserve>limit)||(available!==undefined&&available<reserve)){
+    if(worker&&!pending.size)stop(worker);
+    return [];
+  }
   if (pending.size >= 3) return [];
   try {
     const current = start(), id = ++serial;

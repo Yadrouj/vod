@@ -77,6 +77,7 @@
   .actions :global(.language-toggle){min-width:0}
   .entry .request{min-width:36px;padding:0 9px}
   .entry .request span{display:none}
+  .entry .request svg{display:block}
   .intro :global(.brand-mark){width:26px;height:30px}
   .intro :global(.brand-word){font-size:clamp(16px,5vw,25px)}
   .actions>a:nth-child(2){font-size:0;min-width:36px;gap:0;padding:0 9px}

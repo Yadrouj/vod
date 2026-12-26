@@ -3,7 +3,7 @@
 import { AudioLines, ChevronDown, Disc3, Info, Pause, Play, Search, Shuffle, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { artistLibrary, artistQueue, artistTrackMatches, artistTrackTitle } from "@/lib/artist-queue";
 import { mirroredImageUrl } from "@/lib/image-url";
 import type { MusicTrack } from "@/lib/music-types";
@@ -20,35 +20,28 @@ type Props = {
   offset: number;
 };
 
-// Media events also cover keyboard, headset and system controls. Ignore the
-// hidden incoming AutoMix deck and any video playing elsewhere on the page.
-function playingId() {
-  const media = document.querySelector<HTMLMediaElement>("#persistent-music-player [data-analytics-media]");
-  return media && !media.paused && !media.ended ? media.dataset.analyticsId : undefined;
-}
-
-function subscribe(listener: () => void) {
-  const events = ["play", "pause", "ended", "emptied"];
-  for (const event of events) document.addEventListener(event, listener, true);
-  return () => { for (const event of events) document.removeEventListener(event, listener, true); };
-}
-
 export function ArtistLibrary({ artistName, tracks, identity, filters, offset }: Props) {
-  const { play } = useMusicPlayback();
+  const playback = useMusicPlayback();
+  const { play } = playback;
   const library = useMemo(() => artistLibrary(tracks), [tracks]);
   const [kind, setKind] = useState<"audio" | "video">(library.audio.length ? "audio" : "video");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<MusicTrack>();
   const matches = useMemo(() => artistTrackMatches(library[kind], query), [library, kind, query]);
-  const current = useSyncExternalStore(subscribe, playingId, () => undefined);
-  const active = matches.find(track => current === "music:" + track.id && (!selected || selected.kind === track.kind));
-  const first = selected ?? library[kind][0];
+  const current = playback.origin === playback.route ? library[kind].find(track=>track.id===playback.activeId) : undefined;
+  const active = playback.playing ? matches.find(track => current?.id === track.id) : undefined;
+  const first = current ?? selected ?? library[kind][0];
+  useEffect(()=>{
+    if(playback.origin!==playback.route||!playback.activeId)return;
+    if(library.video.some(track=>track.id===playback.activeId))setKind("video");
+    else if(library.audio.some(track=>track.id===playback.activeId))setKind("audio");
+  },[library,playback.origin,playback.route,playback.activeId]);
   const queue = useMemo(() => first ? artistQueue(library[first.kind === "video" ? "video" : "audio"], first).slice(1) : [], [first, library]);
 
   function choose(start?: MusicTrack, shuffle = false) {
-    if (!shuffle && active && (!start || active.id === start.id)) {
+    if (!shuffle && current && (!start || current.id === start.id)) {
       // Let the engine record pause intent and stop both decks during a mix.
-      document.querySelector<HTMLButtonElement>("#persistent-music-player .music-play-toggle")?.click();
+      playback.toggle();
       return;
     }
     const [track, ...rest] = artistQueue(matches, start, shuffle);
@@ -68,7 +61,7 @@ export function ArtistLibrary({ artistName, tracks, identity, filters, offset }:
       {identity}
       {first && <div className={styles.actions}>
         <button type="button" className={styles.primary} data-artist-play disabled={!matches.length}
-          onClick={() => choose(matches.find(track => track.id === selected?.id))}>
+          onClick={() => choose(matches.find(track => track.id === (current??selected)?.id))}>
           {active ? <Pause fill="currentColor" size={21} /> : <Play fill="currentColor" size={21} />}
           {active ? "مکث" : "پخش"}
         </button>

@@ -10,7 +10,7 @@ import type { MusicPlaybackSettings } from "./music-player-engine";
 import styles from "./music-refresh.module.css";
 import playbackStyles from "./music-playback.module.css";
 import {InstalledAppResume} from './installed-app-resume';
-import {MUSIC_SESSION_KEY, markMusicIntent, type SavedMusicSession} from '@/lib/music-session';
+import {MUSIC_SESSION_KEY, type SavedMusicSession} from '@/lib/music-session';
 import {appPageHref} from '@/lib/app-session';
 
 export type MusicPlaybackRequest = { track: MusicTrack; queue?: MusicTrack[]; playRequest?: number; lyricsAutoOpen?: boolean; onTrackPlay?: (track: MusicTrack) => void; settings?: MusicPlaybackSettings; albumMode?: boolean };
@@ -134,11 +134,7 @@ export function MusicPlaybackProvider({ children }: { children: ReactNode }) {
     setActiveId(next.track.id);
   }, []);
   const toggle = useCallback(() => {
-    const media = container.current?.querySelector<HTMLMediaElement>("audio:not([data-automix-incoming]),video");
-    if (!media) return;
-    markMusicIntent(media, media.paused);
-    if (media.paused) void media.play().catch(() => undefined);
-    else media.pause();
+    container.current?.querySelector<HTMLButtonElement>(".music-play-toggle")?.click();
   }, []);
   const restore = useCallback((saved:SavedMusicSession, tracks:MusicTrack[])=>{
     const track=tracks.find(t=>t.id===saved.id);if(!track)return;
