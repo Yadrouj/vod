@@ -102,3 +102,14 @@
   .copyButton { width: 100%; }
   .downloadCta { padding: 12px; gap: 9px; }
 }
+.stage { min-height: 200px; border: 0; }
+.recovery, .issue { position: relative; z-index: 1; margin-block: 12px; }
+.issue { color: #ffdda0; font-size: 14px; line-height: 1.8; }
+.recovery { display: flex; flex-wrap: wrap; gap: 8px; }
+.recovery a, .recovery button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 8px 14px; font: inherit; font-size: 13px;
+  border: 0; border-radius: 14px; background: #193832; color: #b7efda; cursor: pointer;
+}
+.recovery :is(a,button):focus-visible { outline: 2px solid #9deccd; }
+.recovery :is(a,button):hover { background: #255046; }

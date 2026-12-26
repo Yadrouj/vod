@@ -1,4 +1,4 @@
-header a.link {
+a.link {
   display: inline-flex;
   flex: none;
   justify-content: center;
@@ -8,16 +8,17 @@ header a.link {
   padding: 0 12px;
   border: 1px solid transparent;
   border-radius: 12px !important;
-  background: #ebcf88;
-  color: #141309;
+  background: linear-gradient(125deg, #abf6d2, #6ae7bd);
+  color: #06291f;
+  box-shadow: 0 3px 14px #2cecab20;
   font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
   text-decoration: none;
 }
-:global(.music-landing-topbar) a.link { background: #b6e8c5; }
-header a.link:hover { filter: brightness(1.09); }
-header a.link:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+a.link svg { flex: none; }
+a.link:hover { filter: brightness(1.09); }
+a.link:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 @media (max-width: 760px) {
-  header a.link { font-size: 12px; padding-inline: 8px; gap: 4px; }
+  a.link { font-size: 12px; padding-inline: 9px; gap: 5px; }
 }

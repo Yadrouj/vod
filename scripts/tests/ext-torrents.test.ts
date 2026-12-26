@@ -4,7 +4,8 @@ import { GET } from "../../app/api/torrents/ext/route";
 import { extEntries, parseExtDirectFile, parseExtListing, searchExtEntries } from "../../lib/ext-torrent-list";
 import { GET as extFile } from "../../app/api/torrents/ext-file/route";
 import { torrentHref, readBookmarks } from "../../lib/torrent-saves";
-import { readTorrentFragment } from "../../lib/torrent-links";
+import { readTorrentFragment, torrentSearchHref } from "../../lib/torrent-links";
+import { indexedExtResults } from "../../lib/ext-torrent-index";
 import software from "../../lib/data/ext-public-results.json";
 import films from "../../lib/data/ext-film-results.json";
 
@@ -75,6 +76,49 @@ test("swarm counts are only attached to their own explicitly labelled result row
   assert.equal(entries[0].leechers,56);
   assert.equal(entries[1].seeders,undefined);
   assert.equal(entries[1].leechers,undefined);
+});
+
+test("the server can render localized EXT results without contacting another provider", () => {
+  for (const q of ["جدایی نادر از سیمین", "tt3707104", "سریال بریکینگ بد", "इंसेप्शन", "Inception.torrent"]) {
+    const matches = indexedExtResults(q, "movies");
+    assert.ok(matches.length, q);
+    assert.ok(matches.every(row => row.kind === "ext" && row.url.startsWith("https://ext.to/")));
+    assert.deepEqual(indexedExtResults(q, "software"), []);
+  }
+  assert.ok(indexedExtResults("دبیان", "software").length > 0);
+  assert.deepEqual(indexedExtResults("debian", "texts"), []);
+  assert.deepEqual(indexedExtResults("tt33184638"), []);
+  assert.equal(torrentSearchHref("Debian", true), undefined);
+  assert.equal(torrentSearchHref("Debian.torrent", true), "/torrents?q=Debian");
+  assert.equal(torrentSearchHref("EXT.to Harry Potter", true), "/torrents?q=Harry+Potter");
+  assert.equal(torrentSearchHref("فایل تورنت Debian"), "/torrents?q=Debian");
+  assert.equal(torrentSearchHref("torrent"), undefined);
+  assert.equal(torrentSearchHref("torrent", true), "/torrents");
+  assert.equal(torrentSearchHref("torrent https://example.org/private"), undefined);
+});
+
+test("category searches use live rows with EXT's Seeds and Leechs labels, keeping indexed matches if the page is empty", async t => {
+  const listing = `<table>
+    <tr><td><a href="/sample-debian-100/">Debian</a> Posted in <a href="/applications/">Apps</a></td>
+      <td><span>Size</span> 1.35 GB</td><td><span>Seeds</span> 1,201</td><td><span>Leechs</span> 0</td></tr>
+    <tr><td><a href="/sample-film-101/">sample</a> Posted in <a href="/tv/">TV</a></td>
+      <td class="seeds">22</td><td data-label="Leechs">8</td></tr>
+  </table>`;
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    ++calls;
+    return new Response(calls === 1 ? listing : "No results found", {headers: {"content-type": "text/html"}});
+  });
+  const app = await (await request("q=sample&type=software")).json();
+  assert.equal(app.source, "live");
+  assert.deepEqual(app.items.map((row: typeof app.items[number]) => [row.title,row.sizeLabel,row.seeders,row.leechers]), [["sample debian","1.35 GB",1201,0]]);
+  const show = await (await request("q=sample&type=movies")).json();
+  assert.deepEqual(show.items.map((row: typeof show.items[number]) => [row.title,row.seeders,row.leechers]), [["sample film",22,8]]);
+  assert.equal(calls, 1);
+  const empty = await (await request("q=Inception&type=movies")).json();
+  assert.equal(empty.source, "index");
+  assert.ok(empty.items.length > 0);
+  assert.equal(calls, 2);
 });
 
 test("EXT.to API uses public search only, backs off on a challenge and distinguishes cached, indexed and empty results", async t => {

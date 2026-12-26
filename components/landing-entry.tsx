@@ -32,8 +32,8 @@ export function LandingEntry({locale}:{locale:Locale}) {
         <Link className={styles.request} href="/request" prefetch={false} aria-label={fa ? "درخواست اثر" : locale === "hi" ? "फ़रमाइश करें" : "Request a title"}>
           <CirclePlus size={18} aria-hidden /><span>{fa ? "درخواست" : locale === "hi" ? "फ़रमाइश" : "Request"}</span>
         </Link>
-        <AppsLink locale={locale}/>
         <LanguageToggle locale={locale}/>
+        <AppsLink locale={locale}/>
       </div>
     </div>
   </section>;

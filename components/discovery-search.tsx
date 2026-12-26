@@ -9,6 +9,7 @@ import { SearchSuggest } from "./search-suggest";
 import {SearchStart} from './search-start';
 import type { Locale } from "@/lib/i18n";
 import { isDescriptionPrompt, searchActionHref } from "@/lib/discover-links";
+import { torrentSearchHref } from "@/lib/torrent-links";
 import styles from "./discovery-search.module.css";
 
 type Category = "all" | "movie" | "series" | "music";
@@ -47,7 +48,8 @@ export function DiscoverySearchDialog({ locale, onClose, initialCategory = "all"
       <form role="search" action={music ? "/music" : "/browse"} onSubmit={event => {
         event.preventDefault();
         const describe = !exactArtist && isDescriptionPrompt(query);
-        router.push(describe ? searchActionHref("/discover", query, category) : browseHref);
+        const torrent = !music && torrentSearchHref(query, true);
+        router.push(torrent || (describe ? searchActionHref("/discover", query, category) : browseHref));
         onClose();
       }}>
         <SearchSuggest key={`${category}:${exampleVersion}`} filters={categories} defaultValue={query} onQueryChange={setQuery} onNavigate={onClose} onExactArtist={setExactArtist} contained locale={locale} fixedKind={category === "movie" || category === "series" ? category : "all"} includeMusic={category === "all"} endpoint={music ? "/api/music/search" : "/api/suggest"} placeholder={fa ? (music ? "نام آهنگ، خواننده یا آلبوم…" : "نام فیلم، سریال یا خواننده…") : locale === "hi" ? (music ? "गाना, कलाकार या एल्बम…" : "फ़िल्म, सीरीज़ या कलाकार…") : music ? "Song, artist or album…" : "Film, series or artist…"} hrefForItem={music ? item => `/music/${item.imdbCode}` : undefined} viewAllHref={music ? q => `/music?q=${encodeURIComponent(q)}` : undefined} maxItems={16} />

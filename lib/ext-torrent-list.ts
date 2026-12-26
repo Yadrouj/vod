@@ -15,14 +15,42 @@ const aliases = new Map([
   ["द शॉशैंक रिडेम्प्शन", "shawshank redemption"], ["द गॉडफ़ादर", "godfather"],
   ["द डार्क नाइट", "dark knight"], ["द रिटर्न ऑफ़ द किंग", "return of the king"], ["पल्प फ़िक्शन", "pulp fiction"],
   ["دبیان", "debian"], ["اوبونتو", "ubuntu"], ["لینوکس", "linux"],
+  ["جدایی نادر از سیمین", "a separation"], ["بچه‌های آسمان", "children of heaven"],
+  ["طعم گیلاس", "taste of cherry"], ["رنگ خدا", "color of paradise"], ["خانه دوست کجاست", "where is the friend"],
+  ["عنکبوت مقدس", "holy spider"], ["متری شیش و نیم", "just 6"], ["پرونده تهران", "tehran"],
+  ["تهران", "tehran"], ["پرسپولیس", "persepolis"], ["کلوز آپ", "close up"],
+  ["اینسپشن", "inception"], ["تلقین", "inception"], ["آغاز", "inception"], ["مین", "mine"],
+  ["تایتانیک", "titanic"], ["ماتریکس", "matrix"], ["اوپنهایمر", "oppenheimer"],
+  ["باربی", "barbie"], ["تل ماسه", "dune"], ["جان ویک", "john wick"], ["جنگ ستارگان", "star wars"],
+  ["بازی تاج و تخت", "game of thrones"], ["بازی تاج و تخت‌ها", "game of thrones"],
+  ["گیم اف ترونز", "game of thrones"], ["برکینگ بد", "breaking bad"], ["بریکینگ بد", "breaking bad"],
+  ["چیزهای عجیب", "stranger things"], ["اتفاقات عجیب", "stranger things"], ["بازی مرکب", "squid game"],
+  ["آخرین بازمانده از ما", "the last of us"], ["سرقت پول", "money heist"], ["خانه کاغذی", "money heist"],
+  ["ارباب حلقه‌ها", "lord of the rings"], ["مرد عنکبوتی", "spider man"], ["باشگاه مبارزه", "fight club"],
+  ["سه احمق", "3 idiots"], ["سه کله پوک", "3 idiots"], ["جوان", "jawan"], ["پاتان", "pathaan"],
+  ["डंकी", "dunki"], ["जवान", "jawan"], ["पठान", "pathaan"], ["बाहुबली", "baahubali"],
+  ["थ्री इडियट्स", "3 idiots"], ["3 इडियट्स", "3 idiots"], ["मिर्ज़ापुर", "mirzapur"],
+  ["पंचायत", "panchayat"], ["शोले", "sholay"], ["पुष्पा", "pushpa"], ["लगान", "lagaan"],
+  ["हैरी पोटर", "harry potter"], ["इंटरस्टेलर", "interstellar"], ["इंसेप्शन", "inception"],
+  ["tt3707104", "mine 2016"], ["tt1375666", "inception 2010"], ["tt0816692", "interstellar 2014"],
+  ["tt0111161", "shawshank redemption"], ["tt0068646", "godfather 1972"],
+  ["tt0903747", "breaking bad"], ["tt0944947", "game of thrones"], ["tt4574334", "stranger things"],
 ].map(([name, title]) => [searchText(name), title]));
 
 export function extQuery(input: string) {
-  const normalized = searchText(input);
+  const normalized = searchText(input)
+    .replace(/^(?:(?:دانلود|تورنت|فایل|سریال|فیلم|torrent|download|ext to) )+/u, "")
+    .replace(/ (?:torrent(?: file)?|تورنت|ext to)$/, "")
+    .replace(/(?:فصل|season) (\d{1,2})(?: (?:قسمت|episode) (\d{1,3}))?/g, (_, season, episode) =>
+      "s" + season.padStart(2, "0") + (episode ? "e" + episode.padStart(2, "0") : ""));
+  if (!normalized) return input;
+  // Prefer a complete title when one translation is a prefix of another.
+  const exact = aliases.get(normalized);
+  if (exact) return exact;
   for (const [name, title] of aliases) {
-    if (normalized === name || normalized.startsWith(name + " ")) return title + normalized.slice(name.length);
+    if (normalized.startsWith(name + " ")) return title + normalized.slice(name.length);
   }
-  return input;
+  return normalized;
 }
 
 // Parse links, never markup or script content. EXT detail URLs contain their
@@ -46,7 +74,7 @@ export function parseExtListing(text: string) {
   if (text.length > 2_000_000) throw Error("EXT listing too large");
   const links = [...(text.includes("<") ? torrentAnchors(text) : text.split(/\s+/))];
   const entries = extEntries(links);
-  const statistics = new Map<string,{seeders?:number;leechers?:number}>();
+  const statistics = new Map<string, Pick<ImportedTorrent, "seeders" | "leechers" | "category" | "sizeLabel">>();
   const number = (raw:string|undefined) => {
     if(!raw)return;
     const value=raw.trim().replace(/,/g,"");
@@ -57,10 +85,23 @@ export function parseExtListing(text: string) {
   for(const match of text.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)){
     const row=match[1], candidates=extEntries(torrentAnchors(row));
     if(candidates.length!==1)continue;
-    const read=(name:string)=>number(row.match(new RegExp('data-'+name+'=["\']([0-9,]+)["\']','i'))?.[1] ??
-      row.match(new RegExp('<(?:td|span)\\b[^>]*class=["\'][^"\']*\\b'+name+'\\b[^"\']*["\'][^>]*>\\s*([0-9,]+)\\s*<','i'))?.[1]);
-    const seeders=read("seeders"), leechers=read("leechers");
-    if(seeders!==undefined||leechers!==undefined)statistics.set(candidates[0].id,{seeders,leechers});
+    const data: Pick<ImportedTorrent, "seeders" | "leechers" | "category" | "sizeLabel"> = {};
+    for (const [field, names] of [["seeders", "seeders|seeds"], ["leechers", "leechers|leechs|leeches"]] as const) {
+      const count = number(row.match(new RegExp('\\bdata-(?:'+names+')=["\']([0-9,]+)["\']','i'))?.[1] ??
+        row.match(new RegExp('<(?:td|span)\\b[^>]*(?:class|data-label|data-title)=["\'][^"\']*\\b(?:'+names+')\\b[^"\']*["\'][^>]*>\\s*([0-9,]+)\\s*<','i'))?.[1]);
+      if (count !== undefined) data[field] = count;
+    }
+    const plain = row.replace(/<[^>]*>/g, " ").replace(/&nbsp;|\s+/gi, " ");
+    const category = /Posted in\s+(Movies|TV|Apps)\b/i.exec(plain)?.[1];
+    if (category) data.category = /^apps$/i.test(category) ? "software" : "movies";
+    for (const cell of row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td\s*>/gi)) {
+      const label = cell[1].replace(/<[^>]*>/g, " ").replace(/&nbsp;|\s+/gi, " ").trim();
+      const count = /^(Seeds|Seeders|Leechs|Leeches|Leechers)\s+([0-9,]+)$/i.exec(label);
+      if (count) data[/^s/i.test(count[1]) ? "seeders" : "leechers"] = number(count[2]);
+      const size = /^Size\s+([\d.]{1,9}\s+[KMGT]B)$/i.exec(label);
+      if (size) data.sizeLabel = size[1];
+    }
+    statistics.set(candidates[0].id, data);
   }
   const files = new Map<string, Set<string>>();
   for (const raw of links) {

@@ -5,7 +5,9 @@ import { BrandLogo } from "@/components/brand-logo";
 import { LanguageToggle } from "@/components/language-toggle";
 import { getLocale } from "@/lib/server-locale";
 import { archiveTypes } from "@/lib/archive-torrents";
+import { indexedExtResults } from "@/lib/ext-torrent-index";
 import { TorrentSearch } from "@/components/torrent-search";
+import { TorrentTelegram } from "@/components/torrent-telegram";
 import styles from "@/components/torrent-search.module.css";
 
 export const metadata: Metadata = {
@@ -22,8 +24,9 @@ export default async function TorrentsPage({ searchParams }: {
   const item = typeof params.item === "string" ? params.item.trim().slice(0, 101) : "";
   const kind = archiveTypes.find(k => k === params.type) ?? "all";
   const view = params.view === "saved" || params.view === "directory" ? params.view : "search";
+  const indexed = view === "search" && !item ? indexedExtResults(query, kind) : [];
   const Back = fa ? ArrowRight : ArrowLeft;
-  return <main dir={fa ? "rtl" : "ltr"} className={styles.page}>
+  return <main dir={fa ? "rtl" : "ltr"} className={styles.page} data-queried={Boolean(query || item)}>
     <header className={styles.header}>
       <BrandLogo locale={locale} compact />
       <Link href="/discover" prefetch={false}><Back size={16} />{fa ? "جستجوی آثار" : locale === "hi" ? "नाम से खोजें" : "Find a title"}</Link>
@@ -40,8 +43,9 @@ export default async function TorrentsPage({ searchParams }: {
       <Link data-torrent-saved href="/torrents?view=saved" aria-current={view === "saved" ? "page" : undefined}>
         <Bookmark size={15} aria-hidden />{fa ? "ذخیره‌شده‌ها" : locale === "hi" ? "सेव किए गए" : "Saved"}
       </Link>
+      <TorrentTelegram locale={locale} />
     </nav>
-    <TorrentSearch key={JSON.stringify([locale,view,kind,item,query])} {...{locale,view,kind,item,query}} />
-    <p className={styles.foot}>{fa ? "فایل ‎.torrent فقط مشخصات انتقال را دارد. برای دریافت محتوا به برنامهٔ تورنت نیاز دارید. فقط آثاری را به اشتراک بگذارید که اجازهٔ توزیع آن‌ها را دارید." : locale === "hi" ? ".torrent फ़ाइल में ट्रांसफ़र की जानकारी होती है। इसे टॉरेंट ऐप में खोलने पर अलग से ट्रांसफ़र शुरू होता है। सिर्फ़ वही सामग्री शेयर करें जिसे बाँटने की आपको अनुमति है।" : "A .torrent file contains transfer metadata. Opening it in a torrent client starts a separate transfer. Only share material you have permission to distribute."}</p>
+    <TorrentSearch key={JSON.stringify([locale,view,kind,item,query])} {...{locale,view,kind,item,query,indexed}} />
+    <p className={styles.foot}>{fa ? "فایل ‎.torrent فقط اطلاعات انتقال را دارد. برای دریافت محتوا در گفت‌وگوی خصوصی با ربات، گزینهٔ تلگرام را بزنید و فایل را انتخاب کنید. فقط محتوایی را دریافت کنید که اجازهٔ انتقالش را دارید." : locale === "hi" ? ".torrent में सिर्फ़ ट्रांसफ़र की जानकारी होती है। निजी चैट में फ़ाइल पाने के लिए Telegram चुनें। सिर्फ़ वही सामग्री भेजें जिसकी आपको अनुमति है।" : "A .torrent file contains transfer details. Choose Telegram to receive a file in your private bot chat. Only transfer material you have permission to share."}</p>
   </main>;
 }

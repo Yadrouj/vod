@@ -13,7 +13,8 @@ import { findVodItem, normalizeVodType } from "@/lib/catalog";
 import { getDictionary } from "@/lib/i18n";
 import { playbackSourceLabel, playableLinks } from "@/lib/link-labels";
 import { watchSourceSelection } from "@/lib/player-source-memory";
-import { getOldIranianFilmMedia, getOldIranianYouTubeVideos } from "@/lib/old-iranian-media";
+import { getOldIranianFilmMedia, getClassicPlaybackSources } from "@/lib/old-iranian-media";
+import classicPages from "@/lib/data/classic-provider-pages.json";
 import { getLocale } from "@/lib/server-locale";
 import { subzoneSearchUrl } from "@/lib/subtitles";
 import { absoluteUrl, titleMetadata, videoJsonLd } from "@/lib/seo";
@@ -74,8 +75,12 @@ export default async function WatchPage({ params, searchParams }: Props) {
     typeof query?.episode === "string" ? Number(query.episode) : undefined,
   );
   const oldFilmMedia = getOldIranianFilmMedia(item.id) ?? getOldIranianFilmMedia(item.imdbCode);
-  const publisher = !links.length ? validPublisherPlayer(item.publisherPlayer) : null;
-  const youtubeSource = !links.length && !publisher ? oldFilmMedia?.youtubeVideos[0] ?? getOldIranianYouTubeVideos(item.id)?.[0] ?? getOldIranianYouTubeVideos(item.imdbCode)?.[0] ?? item.youtubeVideos?.[0] ?? null : null;
+  const providerPage = (classicPages as Record<string, string>)[item.imdbCode];
+  const uploads = (getClassicPlaybackSources(item.id) ?? getClassicPlaybackSources(item.imdbCode)
+    ?? oldFilmMedia?.youtubeVideos ?? item.youtubeVideos ?? []).filter(source => source.playbackStatus !== "unavailable");
+  const embedded = !links.length ? validPublisherPlayer(item.publisherPlayer) : null;
+  const youtubeSource = ((!links.length && !embedded) || query?.player === "youtube") ? uploads[0] : null;
+  const publisher = youtubeSource ? null : embedded;
   const partySources = links.map((link, index) => ({
     url: link.url,
     label: playbackSourceLabel(link, index, isSeries),
@@ -89,7 +94,7 @@ export default async function WatchPage({ params, searchParams }: Props) {
   const displayOverview = locale === "fa" ? item.persianOverview || item.overview : item.overview;
   const displayGenres = locale === "fa" && item.persianGenres?.length ? item.persianGenres : item.genres;
   const partySource = partySources.find(source => source.url === requested?.url) || partySources[0];
-  const partyMedia = partySource ? {
+  const partyMedia = partySource && !youtubeSource ? {
     itemId: item.imdbCode,
     title: item.title,
     posterUrl: heroImage,
@@ -112,7 +117,15 @@ export default async function WatchPage({ params, searchParams }: Props) {
             <h2>{locale === 'fa' ? 'نسخهٔ کامل برای پخش موجود نیست' : 'No full-length playback source available'}</h2>
             <p>{locale === 'fa' ? 'ممکن است صفحهٔ ناشر فقط تریلر داشته باشد. تریلر را به‌جای فیلم کامل پخش نمی‌کنیم.' : 'The publisher may only have a trailer. Previews are not presented as full releases.'}</p>
             <Link href={`/${item.imdbCode}`}>{locale === 'fa' ? 'بازگشت به اطلاعات اثر و منابع ناشر' : 'Back to title details and publisher sources'}</Link>
-          </div> : publisher ? <PublisherFilmPlayer locale={locale} source={publisher} title={displayTitle} poster={mirroredImageUrl(heroImage)} /> : youtubeSource ? <YouTubePlayer source={youtubeSource} title={displayTitle} /> : <VodPlayer itemId={item.imdbCode} initialSource={initialSource} resumeFromHistory={query?.history === "1"} autoPlay={query?.play==='1'} title={item.title} posterUrl={heroImage} links={links} isSeries={isSeries} locale={locale} />}
+          </div> : publisher ? <PublisherFilmPlayer locale={locale} source={publisher} title={displayTitle} poster={mirroredImageUrl(heroImage)} /> : youtubeSource ? <YouTubePlayer source={youtubeSource} alternatives={uploads.slice(1)} title={displayTitle} locale={locale} /> : <VodPlayer itemId={item.imdbCode} initialSource={initialSource} resumeFromHistory={query?.history === "1"} autoPlay={query?.play==='1'} title={item.title} posterUrl={heroImage} links={links} isSeries={isSeries} locale={locale} />}
+          {!!uploads.length && (!!links.length || !!embedded) && <Link prefetch={false} className={styles.downloadLink}
+            href={"/watch/" + item.imdbCode + (youtubeSource ? "" : "?player=youtube")}>
+            {youtubeSource ? (locale === "fa" ? "بازگشت به پخش آرشیو" : locale === "hi" ? "संग्रह पर वापस" : "Back to archive player")
+              : locale === "fa" ? "پخش از یوتیوب" : locale === "hi" ? "YouTube पर चलाएँ" : "Use YouTube player"}
+          </Link>}
+          {providerPage && <a className={styles.downloadLink} target="_blank" rel="noopener noreferrer" href={providerPage}>
+            IMVBox · {locale === "fa" ? "ممکن است نیاز به اشتراک باشد" : locale === "hi" ? "सदस्यता ज़रूरी हो सकती है" : "Membership may be required"} ↗
+          </a>}
           <div className={styles.titleRow}>
             <ContentShare kind="video" id={item.imdbCode} title={displayTitle} season={requested?.season} episode={requested?.episode}/>
             <div><h1>{displayTitle}</h1><p>{item.year} · {isSeries ? t.common.series : t.common.films}{item.imdbRating ? ` · IMDb ${item.imdbRating.toFixed(1)}` : ""}</p></div>

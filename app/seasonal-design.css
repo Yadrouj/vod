@@ -3,7 +3,7 @@
 html[data-season="christmas"] {
   --feature-accent: #ffdf9d;
   --winter-sky: url("/brand/winter-village.svg");
-  --winter-height: clamp(98px, 9.5vw, 144px);
+  --winter-height: clamp(46px, 4.2vw, 64px);
 }
 html[data-season="christmas"] section[aria-labelledby="sarvnema-intro"] {
   position: relative;
@@ -55,7 +55,7 @@ html[data-season="christmas"] [data-site-footer] {
 }
 html[data-season="christmas"] .app-mobile-nav { background: linear-gradient(135deg,#153733fa,#0b181bf7); }
 @media (max-width: 760px), (max-height: 620px) {
-  html[data-season="christmas"] { --winter-height: 88px; }
+  html[data-season="christmas"] { --winter-height: 42px; }
 }
 html[data-season="christmas"] .brand-logo .brand-mark { position: relative; color: #92e1c1; overflow: visible; }
 html[data-season="christmas"] .brand-logo .brand-mark::before {

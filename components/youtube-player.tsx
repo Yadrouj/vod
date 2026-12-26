@@ -4,6 +4,8 @@ import { ChevronDown, Copy, Download, ExternalLink, Play, Radio } from "lucide-r
 import { useId, useRef, useState } from "react";
 import { contentRestriction, restrictionMessage } from "@/lib/content-restrictions.mjs";
 import type { YouTubeSource } from "@/lib/old-iranian-media";
+import type { Locale } from "@/lib/i18n";
+import { YouTubeEmbed, type YouTubeState } from "./youtube-embed";
 import { canonicalYouTubeUrl, youtubeDownloadGuide, YOINKS_REPOSITORY, YOINKS_VERSION } from "./youtube-download-guide";
 import styles from "./youtube-player.module.css";
 import { mirroredImageUrl } from "@/lib/image-url";
@@ -68,61 +70,77 @@ function YouTubeDownloadGuidance({ source, title }: { source: YouTubeSource; tit
   );
 }
 
-export function YouTubePlayer({ source, title }: { source: YouTubeSource; title: string }) {
-  const [started, setStarted] = useState(false);
-  const embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(source.videoId)}?rel=0&playsinline=1&autoplay=1`;
+type PlayerProps = { source: YouTubeSource; alternatives?: YouTubeSource[]; title: string; locale?: Locale };
+export function YouTubePlayer(props: PlayerProps) {
+  return <FilmPlayer key={props.source.videoId} {...props} />;
+}
+
+function FilmPlayer({ source: first, alternatives = [], title, locale = "fa" }: PlayerProps) {
+  const sources = [first, ...alternatives.filter(v => v.playbackStatus !== "unavailable" && canonicalYouTubeUrl(v.videoId)
+    && !contentRestriction({ title, source: v }))];
+  const [selected, setSelected] = useState(0);
+  const source = sources[selected] || first;
+  const [attempt, setAttempt] = useState(0);
+  const [standard, setStandard] = useState(false);
+  const [state, setState] = useState<YouTubeState>("starting");
+  const t = (fa: string, en: string, hi: string) => locale === "fa" ? fa : locale === "hi" ? hi : en;
+  const start = (index: number, normal: boolean) => {
+    setSelected(index);
+    setStandard(normal);
+    setState("starting");
+    setAttempt(n => n + 1);
+  };
 
   if (contentRestriction({ title, source })) {
-    return <section className="youtube-player-card" aria-label={title}><h2>{title}</h2><p>{restrictionMessage("fa")}</p></section>;
+    return <section className="youtube-player-card" aria-label={title}><h2>{title}</h2><p>{restrictionMessage(locale)}</p></section>;
   }
   const sourceUrl = canonicalYouTubeUrl(source.videoId);
   if (!sourceUrl) return <section className="youtube-player-card" aria-label={title}><h2>{title}</h2><p className={styles.unavailable}>شناسهٔ این ویدیوی YouTube معتبر نیست؛ منبع دیگری را انتخاب کنید.</p></section>;
-
+  const unavailable = source.playbackStatus === "unavailable";
+  const issue = unavailable || state === "missing" ? t("این ویدیو در دسترس نیست یا خصوصی است.", "This video is private or unavailable.", "यह वीडियो निजी है या उपलब्ध नहीं है।")
+    : state === "restricted" ? t("ناشر پخش در این صفحه را نمی‌پذیرد. فیلم را در یوتیوب باز کنید.", "The publisher disables embedding. Open this film on YouTube.", "प्रकाशक ने यहाँ प्लेबैक बंद किया है। YouTube पर खोलें।")
+    : state === "slow" ? t("اگر پخش شروع نشد، دوباره تلاش کنید یا فیلم را در یوتیوب باز کنید.", "If playback hasn’t started, retry or open YouTube.", "अगर वीडियो नहीं चला तो फिर कोशिश करें या YouTube खोलें।")
+    : state === "failed" ? t("اتصال به پخش‌کننده برقرار نشد.", "Couldn’t load the player.", "प्लेयर लोड नहीं हो सका।")
+    : state === "manual" ? t("برای شروع، پخش را در ویدیو بزنید.", "Press Play inside the video.", "वीडियो में प्ले दबाएँ।") : "";
+  const request = "/request?kind=film&q=" + encodeURIComponent(title) + "&source=" + encodeURIComponent(sourceUrl);
   return (
-    <section id="youtube-player" className="youtube-player-card" aria-label={`${title} YouTube player`}>
+    <section id="youtube-player" className="youtube-player-card" aria-label={title + " YouTube player"}>
       <div className="youtube-player-heading">
         <div>
-          <span className="youtube-player-kicker"><Radio size={15} /> منبع ویدیوی عمومی</span>
-          <h2>تماشای آنلاین {title}</h2>
-          <p>این نسخه از یک ویدیوی عمومی YouTube پخش می‌شود؛ بدون دانلود واسطه‌ای و با کنترل‌های کامل خود YouTube.</p>
+          <span className="youtube-player-kicker"><Radio size={15} /> <bdi>{source.channel}</bdi></span>
+          <h2>{title}</h2>
         </div>
-        <a href={sourceUrl} target="_blank" rel="noreferrer" className="youtube-source-link">
-          <ExternalLink size={15} /> YouTube
+        <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="youtube-source-link">
+          <ExternalLink size={15} /> {t("باز کردن در یوتیوب", "Open YouTube", "YouTube खोलें")}
         </a>
       </div>
-
-      {source.playbackStatus !== "unavailable" && <a className="youtube-source-link" href={`/classics?video=${source.videoId}#lookup`}>
-        <Download size={16} aria-hidden /> جستجوی نسخهٔ مستقیم در آرشیو ایران
-      </a>}
-      <YouTubeDownloadGuidance key={source.videoId} source={source} title={title} />
-
-      <div className="youtube-player-stage">
-        {started ? (
-          <iframe
-            title={`${title} — ${source.title}`}
-            src={embedUrl}
-            referrerPolicy="strict-origin-when-cross-origin"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-          />
+      {!unavailable && <div className={"youtube-player-stage " + styles.stage}>
+        {attempt ? (
+          <YouTubeEmbed key={attempt} id={source.videoId} title={title + " — " + source.title} standard={standard} onState={setState} />
         ) : (
-          <button
-            type="button"
-            className="youtube-player-poster"
-            style={{ backgroundImage: `url(${JSON.stringify(mirroredImageUrl(source.thumbnailUrl))})` }}
-            onClick={() => setStarted(true)}
-            aria-label={`Play ${title} on YouTube`}
-          >
+          <button type="button" className="youtube-player-poster"
+            style={{ backgroundImage: "url(" + JSON.stringify(mirroredImageUrl(source.thumbnailUrl)) + ")" }}
+            onClick={() => start(selected, false)} aria-label={`Play ${title} on YouTube`}>
             <span className="youtube-play-control" aria-hidden="true"><Play size={30} fill="currentColor" /></span>
-            <span className="youtube-poster-copy"><strong>شروع تماشا</strong><small>{source.channel} · {source.title}</small></span>
+            <span className="youtube-poster-copy"><strong>{t("شروع تماشا", "Watch now", "अभी देखें")}</strong><small>{source.title}</small></span>
           </button>
         )}
+      </div>}
+      {issue && <p role="alert" className={styles.issue}>{issue}</p>}
+      <div className={styles.recovery}>
+        {sources.map((item, index) => index !== selected && item.playbackStatus !== "unavailable" &&
+          <button key={item.videoId} onClick={() => start(index, false)}><Play size={15} />{t("نسخهٔ دیگر", "Another upload", "दूसरी कॉपी")} · {item.channel}</button>)}
+        {!!attempt && !unavailable && state !== "playing" && state !== "restricted" && state !== "missing" && <>
+          <button onClick={() => start(selected, !standard)}>{standard ? t("پخش خصوصی", "Privacy-enhanced player", "निजता वाला प्लेयर") : t("پخش‌کنندهٔ معمولی یوتیوب", "Standard YouTube player", "सामान्य YouTube प्लेयर")}</button>
+          {issue && <button onClick={() => start(selected, standard)}>{t("تلاش دوباره", "Retry", "फिर प्रयास करें")}</button>}
+        </>}
+        {(!attempt || issue) && <a href={request}>{t("درخواست منبع دیگر", "Request another source", "दूसरा स्रोत माँगें")}</a>}
+        <a href={"/classics?video=" + source.videoId + "#lookup"}>{t("بررسی آرشیو ایران", "Check archive", "संग्रह देखें")}</a>
       </div>
-
       <footer className="youtube-player-footer">
-        <span><Radio size={14} /> {source.channel}</span>
-        <small>اگر YouTube ورود به حساب می‌خواهد، ویدیو را با دکمهٔ YouTube باز کنید. محدودیت سنی، منطقه‌ای یا تأیید حساب را خود YouTube تعیین می‌کند و سرونما نمی‌تواند آن را حذف کند.{source.evidenceUrl && <> · <a href={source.evidenceUrl} target="_blank" rel="noopener noreferrer">منبع شناسایی فیلم</a></>}</small>
+        <small>{t("اگر یوتیوب ورود می‌خواهد، فیلم را در برنامهٔ یوتیوب با حساب خود باز کنید.", "If sign-in is required, open the film in your YouTube app.", "अगर साइन इन की ज़रूरत है, तो फ़िल्म YouTube ऐप में खोलें।")}{source.evidenceUrl && <> · <a href={source.evidenceUrl} target="_blank" rel="noopener noreferrer">{t("منبع شناسایی فیلم", "Source", "स्रोत")}</a></>}</small>
       </footer>
+      {locale === "fa" && <YouTubeDownloadGuidance key={source.videoId} source={source} title={title} />}
     </section>
   );
 }

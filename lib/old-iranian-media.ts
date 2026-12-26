@@ -1,4 +1,5 @@
 import type { VodCard, VodItem } from "./types";
+import newUploads from "./data/classic-uploads.json";
 
 export type YouTubeSource = NonNullable<VodItem["youtubeVideos"]>[number];
 
@@ -568,7 +569,6 @@ const BATCH_ONE_HUNDRED_SIXTY_NINE_YOUTUBE_BY_ID: Record<string, YouTubeSource[]
 // 2026-09-30 research batch: exact title matches for full-length YouTube uploads.
 const BATCH_ONE_HUNDRED_SEVENTY_YOUTUBE_BY_ID: Record<string, YouTubeSource[]> = {
   "old-iranian-1352084": [publicYouTubeVideo("fGv6HEaZEBg", "Do Kabootar (1973) - full film", "Shouka Film", undefined, "2026-09-30")],
-  "old-iranian-1351082": [publicYouTubeVideo("exaAONTMEh8", "The Insurgent (1972) - full film", "Iranian Movies", undefined, "2026-09-30")],
   "old-iranian-1350072": [publicYouTubeVideo("3dVo_8s1ICQ", "The Interim Husband (1971) - full film", "YouTube archive", undefined, "2026-09-30")],
   "old-iranian-1351049": [publicYouTubeVideo("gGsa_Q84cP0", "Fataneh (1972) - full film", "Film Ghadimi", undefined, "2026-09-30")],
 };
@@ -709,7 +709,6 @@ const BATCH_ONE_YOUTUBE_BY_ID: Record<string, YouTubeSource[]> = {
   // User-confirmed full-length replacement. The previous research candidate was a trailer.
   "old-iranian-1353020": [publicYouTubeVideo("mSzgo6SRnBs", "فیلم صمد آرتیست میشود", "Pars Video", 6509)],
   "old-iranian-1358034": [publicYouTubeVideo("gyFhRQJ3RtM", "فیلم مفسدین (۱۳۵۹)", "Pedram M")],
-  "old-iranian-1332003": [publicYouTubeVideo("BhbP3qnOkww", "فیلم کامل گلنسا در پاریس", "Cinema Rex - سینما رکس")],
   "old-iranian-1332007": [publicYouTubeVideo("CRwDIfsNWD4", "فیلم مشهدی عباد | ۱۳۳۲", "فیلم قدیمی رنگی")],
   "old-iranian-1332019": [publicYouTubeVideo("iDFo_VjrTOk", "فیلم زیبای بی پناه - نسخه کامل و باکیفیت", "Shouka Film")],
   "old-iranian-1333004": [publicYouTubeVideo("ShDh2WjQD-w", "فیلم کامل دختری از شیراز", "Cinema Rex - سینما رکس")],
@@ -1891,7 +1890,26 @@ export function getOldIranianFilmMedia(id: string | null | undefined) {
   return id ? MEDIA_BY_ID[id.toLowerCase()] ?? null : null;
 }
 
+// Public watch metadata checked 2026-12-26. The player reported a feature
+// duration and allowed embeds. Accounts and territories can differ at playback.
+const additional = new Map(Object.entries(newUploads).map(([id, entries]) => [
+  id, entries.map(([video, title, channel, seconds]) =>
+    publicYouTubeVideo(String(video), String(title), String(channel), Number(seconds), "2026-12-26")),
+]));
+
+/** Old shared links still identify their film when the original upload disappears. */
 export function getOldIranianYouTubeVideos(id: string | null | undefined) {
+  const original = archiveReferences(id);
+  const current = additional.get(id?.toLowerCase() ?? "");
+  return original && current ? [...original, ...current] : original ?? current ?? null;
+}
+
+/** When the original no longer returns public metadata, prefer the reviewed replacements. */
+export function getClassicPlaybackSources(id: string | null | undefined) {
+  return additional.get(id?.toLowerCase() ?? "") ?? archiveReferences(id);
+}
+
+function archiveReferences(id: string | null | undefined) {
   if (!id) return null;
   const key = id.toLowerCase();
   if (BATCH_ONE_HUNDRED_NINETY_FIVE_YOUTUBE_BY_ID[key]) return BATCH_ONE_HUNDRED_NINETY_FIVE_YOUTUBE_BY_ID[key];
@@ -2022,7 +2040,7 @@ export function enrichOldIranianFilm(item: VodItem): VodItem {
   const media = getOldIranianFilmMedia(item.id) ?? getOldIranianFilmMedia(item.imdbCode);
   // Curated mappings are checked first so a newly verified full-film upload
   // can replace a stale trailer that was already persisted in a title cache.
-  const curatedYouTubeVideos = getOldIranianYouTubeVideos(item.id) ?? getOldIranianYouTubeVideos(item.imdbCode);
+  const curatedYouTubeVideos = getClassicPlaybackSources(item.id) ?? getClassicPlaybackSources(item.imdbCode);
   const youtubeVideos = curatedYouTubeVideos?.length ? curatedYouTubeVideos : item.youtubeVideos?.length ? item.youtubeVideos : undefined;
   if (!media) return youtubeVideos ? { ...item, youtubeVideos } : item;
 
@@ -2048,7 +2066,7 @@ export function enrichOldIranianFilm(item: VodItem): VodItem {
 }
 
 export function enrichOldIranianCard(item: VodCard): VodCard {
-  const youtubeReferences = getOldIranianYouTubeVideos(item.id) ?? getOldIranianYouTubeVideos(item.imdbCode);
+  const youtubeReferences = getClassicPlaybackSources(item.id) ?? getClassicPlaybackSources(item.imdbCode);
   if (youtubeReferences?.some(video => video.playbackStatus !== 'unavailable')) {
     item = { ...item, fullLengthLinksCount: Math.max(item.linksCount, 1) };
   }

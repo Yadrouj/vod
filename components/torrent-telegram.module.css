@@ -1,0 +1,88 @@
+button.open[data-torrent-telegram] {
+  color: #b5e5ff;
+  background: #193744;
+}
+.dialog[data-responsive-dialog] {
+  --panel-accent: #9ce8cb;
+  background: #0c1c19;
+  color: #f0faf8;
+}
+@media (min-width: 761px) and (min-height: 601px) {
+  .dialog[data-responsive-dialog] { height: fit-content; }
+}
+.body, .files, .status, .signin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  line-height: 1.7;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.body p { margin: 0; color: #c1d5ce; }
+.body p[role="alert"] { color: #ffcd9d; }
+.body button, .picker, .chat, .message, .consent {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.body button, .picker, .chat {
+  justify-content: center;
+  border: none;
+  border-radius: 14px !important;
+  color: #9ce8cb;
+  background: #1a3932;
+  min-height: 46px;
+  padding: 8px 12px;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+.chat { background: #173543; color: #b5e5ff; }
+.chat bdi, .picker bdi { font-size: 12px; font-weight: 500; }
+.body :is(button, .picker, .chat):hover { filter: brightness(1.15); }
+.message { color: var(--panel-accent); }
+.body svg { flex: none; }
+.picker { position: relative; }
+.picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.picker:focus-within { outline: 2px solid var(--panel-accent); outline-offset: 3px; }
+.caps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.caps > div, .status {
+  border-radius: 14px !important;
+  background: #ffffff09;
+  padding: 12px;
+  color: #c1d5ce;
+  font-size: 13px;
+}
+.caps bdi { display: block; font-size: 17px; font-weight: 700; color: #fff; }
+.files, .status, .signin { gap: 7px; }
+.files select {
+  width: 100%;
+  font: inherit;
+  color: #f0faf8;
+  background: #192f2a;
+  padding-inline: 12px;
+  border: none;
+  border-radius: 12px !important;
+  text-overflow: ellipsis;
+}
+.files bdi { color: #9ce8cb; font-size: 13px; }
+.signin iframe { max-width: 100%; }
+.consent { cursor: pointer; min-height: 44px; }
+.consent input { flex: none; margin: 0; width: 20px; height: 20px; accent-color: var(--panel-accent); }
+.status { padding: 16px; }
+.status strong { font-size: 17px; }
+.status progress { width: 100%; height: 10px; accent-color: var(--panel-accent); }
+.status bdi { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .spin { animation: turn .9s linear infinite; }
+}
+@keyframes turn { to { transform: rotate(360deg); } }

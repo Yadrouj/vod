@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { discoverKinds, discoveryPrompts, searchActionHref, type DiscoverKind } from "@/lib/discover-links";
 import type { Locale } from "@/lib/i18n";
 import { CinemaLoader } from "@/components/cinema-loader";
+import { torrentSearchHref } from "@/lib/torrent-links";
 import styles from "./finder.module.css";
 
 type Item = { kind: Exclude<DiscoverKind, "all">; title: string; href: string; image: string | null; subtitle: string; reason: string };
@@ -43,6 +44,7 @@ export function Finder({ locale, query, kind }: { locale: Locale; query: string;
   const showExamples = query.length < 2 || !results?.length && (error || results !== null);
   const example = discoveryPrompts.find(item => item.kind === kind) ?? discoveryPrompts[0];
   const regular = kind === "music" ? "/music" : "/browse";
+  const torrent = kind !== "music" && torrentSearchHref(input);
   const regularParams = new URLSearchParams({ q:query });
   if (kind === "series" || kind === "film") regularParams.set("type", kind === "film" ? "movie" : kind);
   return <section className={styles.inner}>
@@ -95,6 +97,9 @@ export function Finder({ locale, query, kind }: { locale: Locale; query: string;
     </div>}
     <div className={styles.fallback}>
       {query && <Link href={regular + "?" + regularParams} prefetch={false}><Search size={16} aria-hidden/>{fa ? "جستجو با نام" : hi ? "नाम से खोजें" : "Search by name"}</Link>}
+      {torrent && <Link href={torrent} prefetch={false}>
+        {fa ? "تورنت در EXT.to" : hi ? "EXT.to पर टॉरेंट" : "EXT.to torrents"}
+      </Link>}
       <Link href={searchActionHref("/request",input,kind)} prefetch={false}>
         <CirclePlus size={17} aria-hidden/>{fa ? "درخواست افزودن به آرشیو" : hi ? "अपनी पसंद का अनुरोध करें" : "Request an addition"}
       </Link>

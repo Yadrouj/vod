@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Clapperboard, Tv, Music2, Sparkles, Trophy, Film, ArrowLeft } from "lucide-react";
+import { Clapperboard, Tv, Music2, Sparkles, Trophy, Film, ArrowLeft, Download } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { SearchSuggest } from "@/components/search-suggest";
 import styles from "./mini-app.module.css";
@@ -14,6 +14,7 @@ const sections = [
   { title: "انیمیشن", subtitle: "دنیای خیال و داستان", href: "/browse?section=animation", icon: Sparkles },
   { title: "برترین‌های IMDb", subtitle: "فیلم‌های ماندگار", href: "/browse?section=top-imdb", icon: Trophy },
   { title: "سینمای قدیم ایران", subtitle: "قصه‌های خاطره‌انگیز", href: "/browse?section=old-iranian-films", icon: Film },
+  { title: "تورنت", subtitle: "جست‌وجو و دریافت در تلگرام", href: "/torrents", icon: Download },
 ];
 
 export default function MiniAppPage() {

@@ -1,16 +1,12 @@
 import { boundedText } from "@/lib/archive-torrents";
-import { extEntries, extQuery, parseExtListing, searchExtEntries } from "@/lib/ext-torrent-list";
+import { extQuery, parseExtListing, searchExtEntries } from "@/lib/ext-torrent-list";
+import { indexedExtResults } from "@/lib/ext-torrent-index";
 import { validExtSearch, type ImportedTorrent } from "@/lib/torrent-links";
 import { checkRateLimit, clientIp, normalizeSearchQuery, rateLimitedResponse, TtlLruCache } from "@/lib/runtime-cache";
-import software from "@/lib/data/ext-public-results.json";
-import films from "@/lib/data/ext-film-results.json";
 
 export const runtime = "nodejs";
 
 type Page = { items: ImportedTorrent[]; checkedAt: number };
-const filmIndex = extEntries(films, Number.MAX_SAFE_INTEGER);
-const softwareIndex = extEntries(software, Number.MAX_SAFE_INTEGER);
-const index = [...filmIndex, ...softwareIndex];
 const cache = new TtlLruCache<string, Page>(180, 24 * 60 * 60_000);
 const pending = new Map<string, Promise<Page | null>>();
 let retryAfter = 0;
@@ -54,14 +50,19 @@ export async function GET(request: Request) {
     return Response.json({ error: "INVALID_SEARCH", items: [] }, {status: 400});
   }
   const q = normalizeSearchQuery(extQuery(raw));
-  if (type !== "all") {
-    return Response.json({ items: searchExtEntries(type === "movies" ? filmIndex : softwareIndex, q), source: "index" },
-      {headers: {"Cache-Control": "private, max-age=45"}});
-  }
   const previous = cache.get(q);
   const headers = { "Cache-Control": "private, max-age=45" };
+  const response = (page?: Page, source: "live" | "cache" | "index" = "index") => {
+    const items = page?.items.filter(entry => type === "all" || entry.category === type) ?? [];
+    if (items.length) return Response.json({ items, checkedAt: page?.checkedAt, source }, {headers});
+    // A public page can be valid but unrelated or missing category labels.
+    // Never let an empty response erase real matches from the local index.
+    const indexed = indexedExtResults(q, type);
+    return Response.json({ items: indexed, source: page && !indexed.length ? source : "index",
+      ...(page ? { checkedAt: page.checkedAt } : {}) }, { headers });
+  };
   if (previous && Date.now() - previous.checkedAt < 5 * 60_000) {
-    return Response.json({ ...previous, source: "live" }, {headers});
+    return response(previous, "live");
   }
   let page = pending.get(q);
   if (!page && Date.now() >= retryAfter && checkRateLimit("ext-upstream", 25, 60_000).allowed) {
@@ -69,7 +70,7 @@ export async function GET(request: Request) {
     pending.set(q, page);
   }
   const result = await page;
-  if (result) return Response.json({ ...result, source: "live" }, {headers});
-  if (previous) return Response.json({ ...previous, source: "cache" }, {headers});
-  return Response.json({ items: searchExtEntries(index, q), source: "index" }, {headers});
+  if (result) return response(result, "live");
+  if (previous) return response(previous, "cache");
+  return response();
 }

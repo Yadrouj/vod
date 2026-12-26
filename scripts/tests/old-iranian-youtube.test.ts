@@ -1,7 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { enrichOldIranianFilm, getOldIranianFilmMedia, getOldIranianYouTubeVideos } from "../../lib/old-iranian-media";
+import { enrichOldIranianFilm, getClassicPlaybackSources, getOldIranianFilmMedia, getOldIranianYouTubeVideos } from "../../lib/old-iranian-media";
+import uploads from "../../lib/data/classic-uploads.json";
 import { OLD_IRANIAN_YOUTUBE_COLLECTIONS, OLD_IRANIAN_YOUTUBE_REVIEW_CHANNELS } from "../../lib/old-iranian-youtube-collections";
+
+test("the classic player prefers reviewed uploads and still resolves historical links", () => {
+  const seen = new Set<string>();
+  for (const [id, rows] of Object.entries(uploads)) {
+    const sources = getClassicPlaybackSources(id);
+    assert.ok(sources);
+    assert.equal(sources.length, rows.length);
+    for (const source of sources) {
+      assert.match(source.videoId, /^[A-Za-z0-9_-]{11}$/);
+      assert.ok(!seen.has(source.videoId));
+      seen.add(source.videoId);
+      assert.ok(source.channel && source.title && (source.durationSeconds ?? 0) >= 3600);
+    }
+  }
+  assert.ok(getOldIranianYouTubeVideos("old-iranian-1350072")?.some(v => v.videoId === "3dVo_8s1ICQ"));
+  assert.equal(getClassicPlaybackSources("old-iranian-1350072")?.[0].videoId, "6xIu9F-CkqE");
+});
 
 test("exact old-Iranian record exposes an attributed, embeddable YouTube reference", () => {
   const item = getOldIranianFilmMedia("old-iranian-1359010");
@@ -2232,10 +2250,17 @@ test("one-hundred-sixty-ninth review batch exposes four exact classic-film uploa
   assert.equal(getOldIranianYouTubeVideos("old-iranian-1350005")?.[0].durationSeconds, 5400);
 });
 
-test("one-hundred-seventieth review batch exposes four exact classic-film uploads", () => {
+test("the classic index excludes duplicate uploads that belong to a different film", () => {
+  assert.ok(!getOldIranianYouTubeVideos("old-iranian-1351082")?.some(v => v.videoId === "exaAONTMEh8"));
+  assert.ok(!getOldIranianYouTubeVideos("old-iranian-1332003")?.some(v => v.videoId === "BhbP3qnOkww"));
+  const choices = getOldIranianYouTubeVideos("old-iranian-1342005");
+  assert.ok(choices && choices.length >= 2 && choices.every(v => (v.durationSeconds ?? 0) > 3600));
+  assert.equal(getOldIranianYouTubeVideos("old-iranian-1349038")?.[0].videoId, "MCZw9f8XNQs");
+});
+
+test("one-hundred-seventieth review batch retains three exact classic-film uploads", () => {
   for (const [id, videoId, title] of [
     ["old-iranian-1352084", "fGv6HEaZEBg", "Do Kabootar"],
-    ["old-iranian-1351082", "exaAONTMEh8", "The Insurgent"],
     ["old-iranian-1350072", "3dVo_8s1ICQ", "The Interim Husband"],
     ["old-iranian-1351049", "gGsa_Q84cP0", "Fataneh"],
   ] as const) {

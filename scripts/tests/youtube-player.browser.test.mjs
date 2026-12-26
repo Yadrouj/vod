@@ -58,6 +58,13 @@ test("YouTube guidance: responsive keyboard UI, safe clipboard fallback and offi
           // No real clipboard is read/written; no external media is fetched.
           await context.addInitScript(() => {
             window.clipboardMode = "success";
+            window.YT = {Player: class {
+              constructor(frame, { events }) {
+                window.playerEvents = events;
+                events.onReady();
+              }
+              destroy() {}
+            }};
             Object.defineProperty(navigator, "clipboard", { configurable: true, get: () => window.clipboardMode === "missing" ? undefined : {
               writeText: async text => {
                 if (window.clipboardMode === "reject") throw new Error("Test clipboard permission denial");
@@ -126,8 +133,17 @@ test("YouTube guidance: responsive keyboard UI, safe clipboard fallback and offi
           assert.equal(await sourceField.evaluate(node => document.activeElement === node && node.selectionStart === 0 && node.selectionEnd === node.value.length), true);
           await page.getByRole("button", { name: "Play Big Buck Bunny on YouTube", exact: true }).click();
           await page.locator("iframe").waitFor();
-          assert.equal(await page.locator("iframe").getAttribute("src"), "https://www.youtube-nocookie.com/embed/YE7VzlLtp-4?rel=0&playsinline=1&autoplay=1");
+          const embed = new URL(await page.locator("iframe").getAttribute("src"));
+          assert.equal(embed.origin + embed.pathname, "https://www.youtube-nocookie.com/embed/YE7VzlLtp-4");
+          assert.deepEqual(Object.fromEntries(embed.searchParams), {rel:"0",playsinline:"1",autoplay:"1",enablejsapi:"1",origin});
           assert.equal(await page.locator("iframe").getAttribute("referrerpolicy"), "strict-origin-when-cross-origin");
+          await page.evaluate(() => window.playerEvents.onAutoplayBlocked());
+          await page.getByText("برای شروع، پخش را در ویدیو بزنید.").waitFor();
+          await page.getByRole("button",{name:"پخش‌کنندهٔ معمولی یوتیوب"}).click();
+          await page.locator('iframe[src^="https://www.youtube.com/embed/"]').waitFor();
+          await page.evaluate(() => window.playerEvents.onError({data:101}));
+          await page.getByText(/ناشر پخش در این صفحه/).waitFor();
+          assert.equal(await page.locator('a[href^="/request?kind=film"]').count(),1);
           await page.evaluate(() => window.renderSource({ ...window.fixtureSource, videoId: "aqz-KE-bpKQ" }, "Blender alternate version"));
           await page.waitForFunction(() => document.querySelector("textarea")?.value.includes("aqz-KE-bpKQ"));
           // A new video's keyed guidance intentionally starts collapsed.
@@ -138,6 +154,7 @@ test("YouTube guidance: responsive keyboard UI, safe clipboard fallback and offi
           assert.equal(await page.locator("textarea, iframe, [data-youtube-download-guidance]").count(), 0);
           await page.evaluate(() => window.renderSource({ ...window.fixtureSource, playbackStatus: "unavailable" }, "Big Buck Bunny"));
           await page.getByText(/دستور دانلود ارائه نمی‌شود/).waitFor();
+          assert.equal(await page.locator(".youtube-player-poster,iframe").count(),0);
           assert.equal(await page.locator("textarea, [data-youtube-download-guidance]").count(), 0);
           assert.deepEqual(errors, []);
           assert.deepEqual(downloads, []);

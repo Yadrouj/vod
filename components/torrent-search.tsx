@@ -10,13 +10,15 @@ import { readTorrentDirectory } from "@/lib/torrent-directory";
 import { parseTorrentLink, readTorrentFragment, validExtSearch, type ImportedTorrent } from "@/lib/torrent-links";
 import { parseExtListing, searchExtEntries } from "@/lib/ext-torrent-list";
 import { readBookmarks, torrentHref, torrentStorage, type Bookmark as Saved } from "@/lib/torrent-saves";
+import { TorrentTelegram } from "./torrent-telegram";
 import styles from "./torrent-search.module.css";
 
 const labels = {
   all: ["همه", "All", "सभी"], movies: ["فیلم", "Films", "फ़िल्में"], software: ["نرم‌افزار", "Software", "सॉफ़्टवेयर"],
   texts: ["متن", "Texts", "पाठ"], data: ["داده", "Data", "डेटा"], image: ["تصویر", "Images", "तस्वीरें"], web: ["وب", "Web", "वेब"],
 };
-type Props = { query:string; item:string; kind:ArchiveType; locale:Locale; view:"search"|"saved"|"directory" };
+type Props = { query:string; item:string; kind:ArchiveType; locale:Locale; view:"search"|"saved"|"directory"; indexed: ImportedTorrent[] };
+type SearchState = "idle" | "loading" | "done" | "error" | "limit" | "invalid";
 
 function Result({ entry, locale, saved, toggle }: {
   entry:ArchiveTorrent | ImportedTorrent; locale: Locale; saved:boolean; toggle:() => void;
@@ -26,7 +28,8 @@ function Result({ entry, locale, saved, toggle }: {
   const [manual, setManual] = useState("");
   const [loading, setLoading] = useState(false);
   const [shareable, setShareable] = useState<File | null>(null);
-  const [directUrl, setDirectUrl] = useState("kind" in entry && entry.directUrl && parseTorrentLink(entry.directUrl)?.kind === "file" ? entry.directUrl : "");
+  const [resolvedUrl, setDirectUrl] = useState("");
+  const directUrl = resolvedUrl || ("kind" in entry && entry.directUrl && parseTorrentLink(entry.directUrl)?.kind === "file" ? entry.directUrl : "");
   const external = entry.id.startsWith("dir-") || entry.id.startsWith("distro-");
   const label = fa ? "دریافت فایل" : locale === "hi" ? "डाउनलोड करें" : "Download";
   const href = torrentHref(entry.id);
@@ -76,11 +79,20 @@ function Result({ entry, locale, saved, toggle }: {
       setMessage(fa ? "بررسی پیوند انجام نشد. دوباره تلاش کنید." : locale === "hi" ? "लिंक की जाँच नहीं हो सकी।" : "Unable to check the file link. Try again.");
     } finally { setLoading(false); }
   }
-  return <article className={styles.result} data-torrent-result>
+  return <article className={styles.result} data-torrent-result data-source={"kind" in entry ? entry.kind : "publisher"}>
     <div className={styles.meta}>
       <h2 dir="auto">{entry.title}</h2>
       <div>
-        {"kind" in entry ? <><span dir="ltr">{entry.source}</span><span className={styles.seed} title={fa?"تعداد منتشرشده توسط منبع":"Source-reported seeders"}>↑ {entry.seeders?.toLocaleString(locale)??"—"} <small>{fa?"سید":"Seeds"}</small></span><span className={styles.leech} title={fa?"تعداد منتشرشده توسط منبع":"Source-reported leechers"}>↓ {entry.leechers?.toLocaleString(locale)??"—"} <small>{fa?"لیچ":"Peers"}</small></span>{entry.directUrl&&<span className={styles.direct}>.torrent</span>}</> : <>
+        {"kind" in entry ? <>
+          <span dir="ltr" className={styles.source}>{entry.source}</span>
+          {entry.sizeLabel && <span dir="ltr">{entry.sizeLabel}</span>}
+          {entry.kind === "ext" && <>
+            <span className={styles.seed}>↑ {entry.seeders?.toLocaleString(locale) ?? "—"} <small>{fa ? "سید" : "Seeds"}</small></span>
+            <span className={styles.leech}>↓ {entry.leechers?.toLocaleString(locale) ?? "—"} <small>{fa ? "لیچ" : "Leechers"}</small></span>
+            {entry.snapshotDate && <span>{fa ? "آمار ثبت‌شده در" : locale === "hi" ? "आँकड़ों की तारीख" : "Counts from"} <time dir="ltr" dateTime={entry.snapshotDate}>{entry.snapshotDate}</time></span>}
+          </>}
+          {directUrl && <span className={styles.direct}>.torrent</span>}
+        </> : <>
         <a dir="ltr" href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">{new URL(entry.sourceUrl).hostname}<ArrowUpRight size={13} /></a>
         {entry.year && <span>{entry.year}</span>}
         {!external && <a dir="ltr" href={entry.licenseUrl} target="_blank" rel="noopener noreferrer">{entry.license}</a>}
@@ -99,7 +111,8 @@ function Result({ entry, locale, saved, toggle }: {
       {"kind" in entry && entry.kind === "ext" && (directUrl
         ? <a className={styles.primary} data-torrent-direct href={directUrl} target="_blank" rel="noopener noreferrer" download><Download size={17}/>{label} .torrent</a>
         : <button className={styles.primary} data-torrent-resolve disabled={loading} onClick={resolveDirectFile}>{loading ? <LoaderCircle size={17} className={styles.spin}/> : <Download size={17}/>}
-          {fa ? "فایل تورنت" : locale === "hi" ? "टॉरेंट फ़ाइल" : "Get .torrent"}</button>)}
+          {fa ? "بررسی فایل" : locale === "hi" ? "फ़ाइल जाँचें" : "Check .torrent"}</button>)}
+      <TorrentTelegram entry={entry} locale={locale} directUrl={directUrl} />
       <button data-torrent-save onClick={toggle} aria-pressed={saved}>{saved ? <Check size={16}/> : <Bookmark size={16}/>}
         {saved ? (fa ? "ذخیره شد" : locale === "hi" ? "सेव हो गया" : "Saved") : (fa ? "ذخیره" : locale === "hi" ? "सेव करें" : "Save")}</button>
       <button data-torrent-share onClick={share}><Share2 size={16}/>{fa ? "ارسال" : locale === "hi" ? "शेयर करें" : "Share"}</button>
@@ -118,22 +131,25 @@ function listenToFragment(onChange: () => void) {
   return () => window.removeEventListener("hashchange", onChange);
 }
 
-function ExtSearch({ locale, query, kind, saved, toggle }: Pick<Props, "locale" | "query" | "kind"> & {
-  saved: Saved[]; toggle: (entry: Saved) => void;
+function CombinedResults({ locale, query, kind, saved, toggle, indexed, publishers, state }: Pick<Props, "locale" | "query" | "kind" | "indexed"> & {
+  saved: Saved[]; toggle: (entry: Saved) => void; publishers: ArchiveTorrent[]; state: SearchState;
 }) {
   const fa = locale === "fa", hi = locale === "hi";
   const [invalid, setInvalid] = useState<"link" | null>(null);
   const fragment = useSyncExternalStore(listenToFragment, () => location.hash, () => "");
   const imported = readTorrentFragment(fragment);
-  const [list, setList] = useState<{ items: ImportedTorrent[]; source: "live" | "cache" | "index" }>();
+  const [list, setList] = useState<{ items: ImportedTorrent[]; source: "live" | "cache" | "index"; checkedAt?: number }>();
+  const [source, setSource] = useState<"all" | "ext" | "publishers">("all");
+  const [limit, setLimit] = useState(12);
   const [failed, setFailed] = useState(false);
   const [local, setLocal] = useState<ImportedTorrent[]>([]);
   const [fileError, setFileError] = useState(false);
   const [filter, setFilter] = useState("");
   const [sort,setSort]=useState<"relevance"|"seeds"|"peers"|"direct">("relevance");
   const fileRevision = useRef(0);
+  const searchExt = Boolean(query && validExtSearch(query) && ["all", "movies", "software"].includes(kind));
   useEffect(() => {
-    if (!query || !validExtSearch(query) || !["all", "movies", "software"].includes(kind)) return;
+    if (!searchExt) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ q: query });
     if (kind !== "all") params.set("type",kind);
@@ -141,13 +157,14 @@ function ExtSearch({ locale, query, kind, saved, toggle }: Pick<Props, "locale" 
       .then(async response => {
         if (!response.ok) throw Error();
         const page = await response.json();
+        if (!Array.isArray(page.items)) throw Error();
         if (!controller.signal.aborted) setList(page);
       }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [query, kind]);
+  }, [query, kind, searchExt]);
   async function readList(file: globalThis.File) {
     const revision = ++fileRevision.current;
-    setLocal([]); setFilter(""); setFileError(false);
+    setLocal([]); setFilter(""); setFileError(false); setLimit(12); setSource("all");
     try {
       if (file.size > 2_000_000 || !/\.(?:html?|txt)$/i.test(file.name)) throw Error();
       const entries = parseExtListing(await file.text());
@@ -155,8 +172,26 @@ function ExtSearch({ locale, query, kind, saved, toggle }: Pick<Props, "locale" 
       if (revision === fileRevision.current) setLocal(entries);
     } catch { if (revision === fileRevision.current) setFileError(true); }
   }
-  const matches = local.length ? (filter.trim() ? searchExtEntries(local, filter, 500) : local) : list?.items ?? [];
-  const visible=sort==="relevance"?matches:[...matches].sort((a,b)=>sort==="seeds"?(b.seeders??-1)-(a.seeders??-1):sort==="peers"?(b.leechers??-1)-(a.leechers??-1):Number(!!b.directUrl)-Number(!!a.directUrl));
+  const matches = local.length ? (filter.trim() ? searchExtEntries(local, filter, 500) : local)
+    : list?.items.length ? list.items : indexed;
+  const ext = matches.filter(entry => entry.id !== imported?.id);
+  const visible: (ArchiveTorrent | ImportedTorrent)[] = [];
+  // Alternate providers so neither a long archive list nor many releases of a
+  // single title push the other source off the first screen.
+  for (let i = 0; i < Math.max(ext.length, publishers.length); i++) {
+    if (source !== "publishers" && ext[i]) visible.push(ext[i]);
+    if (source !== "ext" && !local.length && publishers[i]) visible.push(publishers[i]);
+  }
+  if (sort !== "relevance") {
+    const weight = (entry: ArchiveTorrent | ImportedTorrent) => {
+      if (sort === "direct") return Number(!("kind" in entry) || !!entry.directUrl);
+      if (!("kind" in entry)) return -1;
+      return (sort === "seeds" ? entry.seeders : entry.leechers) ?? -1;
+    };
+    visible.sort((a, b) => weight(b) - weight(a));
+  }
+  const waiting = searchExt && !list && !failed;
+  const extSource = local.length ? "file" : list?.source ?? (indexed.length ? "index" : undefined);
   function preview(raw: string) {
     const entry = parseTorrentLink(raw);
     if (!entry) { setInvalid("link"); return; }
@@ -164,7 +199,6 @@ function ExtSearch({ locale, query, kind, saved, toggle }: Pick<Props, "locale" 
     window.location.hash = torrentHref(entry.id).split("#")[1];
   }
   return <div className={styles.ext}>
-    {(query && ["all", "movies", "software"].includes(kind) || local.length > 0) && <h2 className={styles.providerHeading}>EXT.to</h2>}
     <details className={styles.importBox} open={imported || invalid === "link" ? true : undefined}>
     <summary>{fa ? "افزودن پیوند یا فهرست نتایج" : hi ? "लिंक या नतीजों की फ़ाइल जोड़ें" : "Add a link or a results file"}</summary>
     <form className={styles.search} onSubmit={event => {
@@ -192,21 +226,53 @@ function ExtSearch({ locale, query, kind, saved, toggle }: Pick<Props, "locale" 
       <label className={styles.filter}><Search size={18}/><input value={filter} dir="auto" onChange={e=>setFilter(e.target.value)} placeholder={fa?"جستجو در فایل":hi?"फ़ाइल में खोजें":"Filter this file"}/></label>
       <button type="button" onClick={()=>setLocal([])}>{fa ? "بستن فایل" : hi ? "फ़ाइल बंद करें" : "Close file"}</button>
     </div>}
-    <div className={styles.extStatus} aria-live="polite" data-ext-source={local.length ? "file" : list?.source}>
-      {!local.length && query && validExtSearch(query) && ["all", "movies", "software"].includes(kind) && !failed && !list && <div className={styles.loading}><LoaderCircle className={styles.spin} size={22}/>{fa ? "در حال جستجو…" : hi ? "खोज जारी है…" : "Searching…"}</div>}
-      {!local.length && failed && <p role="alert">{fa ? "جستجو انجام نشد. کمی بعد دوباره تلاش کنید." : hi ? "खोज पूरी नहीं हुई। फिर कोशिश करें।" : "Search unavailable. Try again shortly."}</p>}
-      {!local.length && list && list.source !== "live" && <p>{kind !== "all"
-        ? (fa ? "نتایج دسته‌بندی‌شده از فهرست ثبت‌شدهٔ EXT.to" : hi ? "EXT.to की सेव की हुई श्रेणी के नतीजे" : "Category results from indexed EXT.to listings")
-        : (fa ? "ارتباط زنده با EXT.to برقرار نشد. جستجو به فهرست ذخیره‌شدهٔ سرونما محدود است." : hi ? "EXT.to से सीधा संपर्क नहीं हुआ। खोज SarvNema की सेव की हुई सूची तक सीमित है।" : "EXT.to is unavailable. Searching SarvNema’s saved EXT.to listings only.")}</p>}
-      {(local.length > 0 || list) && <p>{visible.length ? (fa ? visible.length.toLocaleString("fa") + " نتیجه از EXT.to" : hi ? "EXT.to के " + visible.length + " नतीजे" : visible.length + " EXT.to results")
-        : fa ? "در این فهرست نتیجه‌ای پیدا نشد." : hi ? "इस सूची में कोई नतीजा नहीं मिला।" : "No matches in this listing."}</p>}
+    {!local.length && searchExt && <div className={styles.providers} role="group" aria-label={fa ? "منبع نتایج" : hi ? "स्रोत" : "Sources"}>
+      {([
+        ["all", fa ? "همه" : hi ? "सभी" : "All", ext.length + publishers.length],
+        ["ext", "EXT.to", waiting && !ext.length ? "…" : ext.length],
+        ["publishers", fa ? "سایر منابع" : hi ? "अन्य स्रोत" : "Other sources", state === "loading" ? "…" : publishers.length],
+      ] as const).map(([id, name, count]) => <button key={id} type="button" aria-pressed={source === id} data-provider={id}
+        onClick={() => { setSource(id); setLimit(12); }}>{name} <b>{typeof count === "number" ? count.toLocaleString(locale) : count}</b></button>)}
+    </div>}
+    <div className={styles.extStatus} aria-live="polite" data-ext-source={extSource}>
+      {!local.length && searchExt && source !== "publishers" && <p>
+        {waiting && <LoaderCircle aria-hidden size={15} className={styles.spin}/>}
+        {waiting ? (fa ? "در حال بررسی نتایج زندهٔ EXT.to…" : hi ? "EXT.to से ताज़ा नतीजे खोज रहे हैं…" : "Checking live EXT.to listings…")
+          : extSource === "live" ? (fa ? "نتایج زندهٔ EXT.to" : hi ? "EXT.to के ताज़ा नतीजे" : "Live EXT.to results")
+          : extSource === "cache" ? (fa ? "آخرین نتایج ذخیره‌شدهٔ EXT.to" : hi ? "EXT.to के पिछले नतीजे" : "Last available EXT.to results")
+          : matches.length ? (fa ? "نتایج از فهرست ذخیره‌شدهٔ EXT.to است. آمار ممکن است تغییر کرده باشد." : hi ? "EXT.to की सेव की गई सूची। आँकड़े बदल सकते हैं।" : "Saved EXT.to listings. Counts may have changed.")
+          : (fa ? "در فهرست EXT.to موردی پیدا نشد." : hi ? "EXT.to की सूची में कोई नतीजा नहीं मिला।" : "No match in the EXT.to index.")}
+        {!waiting && !matches.length && !list?.checkedAt && (fa ? " جستجوی زنده در دسترس نیست." : hi ? " लाइव खोज उपलब्ध नहीं है।" : " Live search is unavailable.")}
+      </p>}
+      {!local.length && query && source !== "ext" && <>
+        {state === "loading" && <p><LoaderCircle aria-hidden size={15} className={styles.spin}/>{fa ? "در حال جستجو در منابع دیگر…" : hi ? "अन्य स्रोतों में खोज रहे हैं…" : "Searching other sources…"}</p>}
+        {state === "done" && !publishers.length && (!ext.length || source === "publishers") &&
+          <p>{fa ? "در منابع دیگر نتیجه‌ای نبود." : hi ? "अन्य स्रोतों से कोई नतीजा नहीं मिला।" : "No matches from other sources."}</p>}
+        {state === "limit" && <p>{fa ? "برای جستجو در منابع دیگر یک دقیقه صبر کنید." : hi ? "अन्य स्रोतों के लिए एक मिनट बाद कोशिश करें।" : "Try other sources in a minute."}</p>}
+        {state === "error" && <p>{fa ? "منابع دیگر در دسترس نیستند." : hi ? "अन्य स्रोत उपलब्ध नहीं हैं।" : "Other sources are unavailable."}</p>}
+        {state === "invalid" && <p>{fa ? "برای منابع دیگر نام کوتاه‌تری وارد کنید." : hi ? "छोटे नाम से खोजें।" : "Try a shorter title for the other sources."}</p>}
+      </>}
+      {!!local.length && <p>{visible.length
+        ? (fa ? "نتایج فایل محلی" : hi ? "फ़ाइल के नतीजे" : "Matches in this file") + " · " + visible.length.toLocaleString(locale)
+        : fa ? "موردی پیدا نشد." : hi ? "कोई नतीजा नहीं मिला।" : "No matches in this file."}</p>}
     </div>
-    {visible.length>0&&<div className={styles.resultTools}><label>{fa?"مرتب‌سازی":hi?"क्रम":"Sort"} <select value={sort} onChange={event=>setSort(event.target.value as typeof sort)}><option value="relevance">{fa?"ارتباط":hi?"प्रासंगिकता":"Relevance"}</option><option value="seeds">{fa?"بیشترین سید":hi?"सबसे ज़्यादा सीड":"Most seeds"}</option><option value="peers">{fa?"بیشترین لیچ":hi?"सबसे ज़्यादा लीच":"Most leechers"}</option><option value="direct">{fa?"لینک مستقیم":hi?"सीधा लिंक":"Direct files"}</option></select></label><small>{fa?"— یعنی آمار در منبع موجود نیست":hi?"— आँकड़े स्रोत में नहीं हैं":"— means the source has no count"}</small></div>}
-    {visible.filter(entry => entry.id !== imported?.id).map(entry => <Result key={entry.id} entry={entry} locale={locale} saved={saved.some(s=>s.id===entry.id)} toggle={()=>toggle(entry)}/>)}
+    {visible.length > 0 && source !== "publishers" && !!ext.length && <div className={styles.resultTools}>
+      <label>{fa ? "مرتب‌سازی" : hi ? "क्रम" : "Sort"} <select value={sort} onChange={event => { setSort(event.target.value as typeof sort); setLimit(12); }}>
+        <option value="relevance">{fa ? "ارتباط" : hi ? "प्रासंगिकता" : "Relevance"}</option>
+        <option value="seeds">{fa ? "بیشترین سید" : hi ? "सबसे ज़्यादा सीड" : "Most seeds"}</option>
+        <option value="peers">{fa ? "بیشترین لیچ" : hi ? "सबसे ज़्यादा लीच" : "Most leechers"}</option>
+        <option value="direct">{fa ? "لینک مستقیم" : hi ? "सीधा लिंक" : "Direct files"}</option>
+      </select></label>
+      <small>{fa ? "— یعنی آمار موجود نیست" : hi ? "— आँकड़े उपलब्ध नहीं हैं" : "— means no count available"}</small>
+    </div>}
+    {visible.slice(0, limit).map(entry => <Result key={entry.id} entry={entry} locale={locale} saved={saved.some(s=>s.id===entry.id)} toggle={()=>toggle(entry)}/>)}
+    {visible.length > limit && <button className={styles.more} onClick={() => setLimit(n => n + 12)}>
+      {fa ? "نتایج بیشتر" : hi ? "और नतीजे" : "Show more"} · {(visible.length - limit).toLocaleString(locale)}
+    </button>}
   </div>;
 }
 
-export function TorrentSearch({ query, item, kind, locale, view }: Props) {
+export function TorrentSearch({ query, item, kind, locale, view, indexed }: Props) {
   const fa = locale === "fa";
   const [saved, setSaved] = useState<Saved[]>([]);
   const [ready, setReady] = useState(false);
@@ -214,7 +280,7 @@ export function TorrentSearch({ query, item, kind, locale, view }: Props) {
   const [results, setResults] = useState<ArchiveTorrent[]>([]);
   const [filter,setFilter] = useState("");
   const requested = view === "search" && Boolean(query || item);
-  const [state,setState] = useState<"idle"|"loading"|"done"|"error"|"limit"|"invalid">(requested ? "loading" : "idle");
+  const [state,setState] = useState<SearchState>(requested ? "loading" : "idle");
   const active = useRef<AbortController|null>(null);
 
   useEffect(() => {
@@ -276,11 +342,10 @@ export function TorrentSearch({ query, item, kind, locale, view }: Props) {
           <option key={id} value={id}>{names[fa ? 0 : locale === "hi" ? 2 : 1]}</option>)}</select>
         <button className={styles.primary} data-torrent-submit type="submit">{fa ? "جستجو" : locale === "hi" ? "खोजें" : "Search"}</button>
       </Form>
-      <p>{fa ? "جستجوی همزمان EXT.to، Internet Archive، اوبونتو و دبیان" : locale === "hi" ? "EXT.to, Internet Archive, Ubuntu और Debian में एक साथ खोजें" : "Search EXT.to, Internet Archive, Ubuntu and Debian together"}</p>
+      {!requested && <p>{fa ? "جستجوی همزمان EXT.to، Internet Archive، اوبونتو، دبیان و آرچ" : locale === "hi" ? "EXT.to, Internet Archive, Ubuntu, Debian और Arch में एक साथ खोजें" : "Search EXT.to, Internet Archive, Ubuntu, Debian and Arch Linux together"}</p>}
       {state==="idle" && <div className={styles.examples}>
         {["Big Buck Bunny","Ubuntu","Debian","Arch Linux"].map(q=><Link key={q} href={"/torrents?q="+encodeURIComponent(q)} prefetch={false} dir="ltr">{q}<ArrowUpRight size={15}/></Link>)}
       </div>}
-      {requested && <h2 className={styles.providerHeading}>Internet Archive · Ubuntu · Debian · Arch Linux</h2>}
     </>}
     {view === "directory" && <>
       <form className={styles.search} onSubmit={openFolder}>
@@ -301,7 +366,9 @@ export function TorrentSearch({ query, item, kind, locale, view }: Props) {
       </div>)}
     </>}
     {storageError && <p role="alert">{fa ? "ذخیره‌سازی مرورگر در دسترس نیست." : locale === "hi" ? "ब्राउज़र में सेव करने की सुविधा उपलब्ध नहीं है।" : "Browser storage is unavailable."}</p>}
-    <div aria-live="polite">
+    {view==="search" && !item
+      ? <CombinedResults key={query+"|"+kind} {...{locale,query,kind,saved,toggle,indexed,state}} publishers={visible}/>
+      : <><div aria-live="polite">
       {state==="loading" && <div className={styles.loading}><LoaderCircle className={styles.spin} size={22}/>{fa ? "در حال بررسی فایل‌ها…" : locale === "hi" ? "फ़ाइलें जाँची जा रही हैं…" : "Checking files…"}</div>}
       {state==="done" && !visible.length && <p>{item ? (fa ? "این فایل دیگر در دسترس نیست." : locale === "hi" ? "यह फ़ाइल अब उपलब्ध नहीं है।" : "This file is no longer available.")
         : (fa ? "فایلی پیدا نشد. نام کوتاه‌تر یا املای دیگری را امتحان کنید." : locale === "hi" ? "कोई फ़ाइल नहीं मिली। छोटा नाम या अलग वर्तनी आज़माएँ।" : "No files found. Try a shorter title or another spelling.")}</p>}
@@ -311,6 +378,6 @@ export function TorrentSearch({ query, item, kind, locale, view }: Props) {
       {state==="limit" && <p>{fa ? "یک دقیقه صبر کنید و دوباره جستجو کنید." : locale === "hi" ? "एक मिनट बाद फिर कोशिश करें।" : "Please wait a minute and try again."}</p>}
     </div>
     {visible.map(entry=><Result key={entry.id} entry={entry} locale={locale} saved={saved.some(x=>x.id===entry.id)} toggle={()=>toggle(entry)} />)}
-    {view==="search"&&!item&&<ExtSearch key={query+"|"+kind} {...{locale,query,kind,saved,toggle}}/>}
+    </>}
   </section>;
 }

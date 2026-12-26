@@ -5,6 +5,8 @@
 .actions a:is(:focus-visible,:hover) { border-color:currentColor; background:#ffffff12; }
 .actions[data-compact=true] { flex:none; flex-wrap:nowrap; padding:0; font-size:13px; }
 .actions[data-compact=true] a { flex:1; min-width:0; padding:0 4px; line-height:1.2; }
+.actions a[dir=ltr] { color:#baddff; border-color:#baddff26; background:#5095e014; }
+.actions[data-compact=true] a[dir=ltr] { flex:0 0 56px; padding:0; }
 @media(max-width:560px) {
  .actions {font-size:13px; gap:6px;}
  .actions > span {width:100%}

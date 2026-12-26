@@ -9,6 +9,9 @@ export type ImportedTorrent = {
   directUrl?: string;
   seeders?: number;
   leechers?: number;
+  sizeLabel?: string;
+  snapshotDate?: string;
+  category?: "movies" | "software";
 };
 
 const unsafe = /[\p{Cc}\p{Bidi_Control}\uFFFD]/u;
@@ -20,6 +23,20 @@ export function validExtSearch(raw: string) {
   const q = raw.trim();
   return q.length >= 2 && q.length <= 120 && !unsafe.test(q)
     && !/^(?:magnet:|https?:)/i.test(q) && allowedTorrentTitle(q);
+}
+
+// Keep explicit torrent searches in SarvNema. Do not send regular suggestions
+// or pasted URLs to a third party while the user is still typing.
+export function torrentSearchHref(raw = "", explicitOnly = false) {
+  const query = raw.trim();
+  const stripped = query
+    .replace(/^(?:(?:download\s+)?torrents?(?:\s+files?)?|ext\.to|فایل تورنت|تورنت|टॉरेंट)(?:\s*[:：]\s*|\s+|$)/i, "")
+    .replace(/(?:\s+(?:torrent(?:\s+file)?|ext\.to|تورنت|टॉरेंट)|\.torrent)$/i, "")
+    .trim();
+  if (explicitOnly && query === stripped) return;
+  if (!stripped) return explicitOnly && query ? "/torrents" : undefined;
+  if (!validExtSearch(stripped) || !/[\p{L}\p{N}]/u.test(stripped)) return;
+  return "/torrents?" + new URLSearchParams({ q: stripped });
 }
 
 function imported(kind: ImportedTorrent["kind"], url: string, title: string, source: string): ImportedTorrent {

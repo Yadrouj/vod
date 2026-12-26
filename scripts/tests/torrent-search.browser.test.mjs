@@ -136,6 +136,13 @@ test("EXT.to renders in SarvNema and supports local import, save and exact shari
   assert.equal(await page.locator("[data-ext-source]:visible").getAttribute("data-ext-source"), "index");
   assert.equal(await listed.locator("[data-torrent-open=ext]").getAttribute("href"), "https://ext.to/debian-netinst-123456/");
   await page.locator("[data-torrent-result]:visible").filter({hasText:item.title}).waitFor();
+  assert.equal(await page.locator("[data-torrent-result]").first().getAttribute("data-source"), "ext");
+  await page.locator('[data-provider="ext"]').tap();
+  assert.equal(await page.locator('[data-torrent-result][data-source="publisher"]').count(), 0);
+  await page.locator('[data-provider="publishers"]').tap();
+  assert.equal(await listed.count(), 0);
+  await page.locator('[data-provider="all"]').tap();
+  await listed.waitFor();
   await listed.locator("[data-torrent-resolve]").tap();
   assert.equal(await listed.locator("[data-torrent-direct]").getAttribute("href"), "https://ext.to/files/debian-netinst-123456.torrent");
   await listed.locator("[data-torrent-save]").tap();

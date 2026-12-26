@@ -9,6 +9,7 @@ import { Server } from "socket.io";
 import { loadVodHomeIndex, loadVodIndex } from "./lib/vod-index";
 import { warmVodSearch } from './lib/search-service';
 import { warmDiscovery } from './lib/catalog-discovery';
+import { sweepTransfers } from './lib/torrent-temporary';
 import type { PartyCapability, PartyChatMessage, PartyLiveCaption, PartyMedia, PartyParticipant, PartyPermissions, PartyPlayback, PartyProfile, PartyPublicRoom, PartyQueueItem, PartyRoomVisibility, PartySharedAudio, PartySnapshot } from "./lib/watch-party-types";
 import { DEFAULT_PARTY_PERMISSIONS } from "./lib/watch-party-types";
 import { contentRestriction, restrictionMessage } from './lib/content-restrictions.mjs';
@@ -313,6 +314,11 @@ function roomForSocket(roomId: string, socketId: string) {
 
 async function start() {
 await Promise.all([app.prepare(), initializeTempPartyMediaStore()]);
+if (!dev) {
+  const sweep = (before?: number) => sweepTransfers(undefined, before).catch(() => console.warn("Torrent cleanup failed"));
+  await sweep(Date.now());
+  setInterval(() => void sweep(), 15 * 60_000).unref();
+}
 const httpServer = createServer((request, response) => admission.run(request, response, () => {
   if (redirectPublicPage(request, response)) return;
   const pathname = request.url?.split("?", 1)[0];

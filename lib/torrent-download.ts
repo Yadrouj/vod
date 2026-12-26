@@ -19,9 +19,10 @@ function allowedLocation(url: URL, id: string) {
 // data) as opaque. Never resolve trackers, web seeds or file paths.
 type Value = number | Buffer | Value[] | Map<string, Value>;
 
-export function isTorrentMetadata(bytes: Buffer) {
-  if (!bytes.length || bytes.length > maxBytes || bytes[0] !== 100) return false;
+export function decodeTorrent(bytes: Buffer) {
+  if (!bytes.length || bytes.length > maxBytes || bytes[0] !== 100) throw Error("Invalid torrent");
   let cursor = 0, values = 0;
+  let info: Buffer | undefined;
   function invalid(): never { throw Error("Invalid torrent metadata"); }
 
   function decimal(delimiter: number) {
@@ -65,15 +66,23 @@ export function isTorrentMetadata(bytes: Buffer) {
     while (bytes[cursor] !== 101) {
       const key = string().toString("latin1");
       if (dict.has(key)) invalid();
+      const start = cursor;
       dict.set(key, read(depth + 1));
+      // Hash the original wire encoding, including every unknown info key.
+      if (!depth && key === "info") info = bytes.subarray(start, cursor);
     }
     cursor++;
     return dict;
   }
 
+  const root = read(0);
+  if (cursor !== bytes.length || !(root instanceof Map)) invalid();
+  return { root, info };
+}
+
+export function isTorrentMetadata(bytes: Buffer) {
   try {
-    const root = read(0);
-    if (cursor !== bytes.length || !(root instanceof Map)) return false;
+    const { root } = decodeTorrent(bytes);
     const info = root.get("info");
     if (!(info instanceof Map)) return false;
     const name = info.get("name"), pieces = info.get("pieces"), block = info.get("piece length");
@@ -90,7 +99,7 @@ export function isTorrentMetadata(bytes: Buffer) {
   } catch { return false; }
 }
 
-async function readTorrent(response: Response, expected: number | null) {
+export async function readTorrent(response: Response, expected: number | null) {
   const size = Number(response.headers.get("content-length"));
   const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (response.status !== 200 || !response.body || size > maxBytes ||

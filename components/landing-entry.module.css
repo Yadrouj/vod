@@ -64,7 +64,8 @@
   .find input::placeholder {font-size:11px;}
   .entry .request svg {display:none;}
 }
-.actions{display:flex;align-items:center;gap:8px;min-width:0}
+.actions{display:flex;align-items:center;gap:8px;min-width:max-content}
+.actions :global(.language-toggle){border-radius:12px!important}
 .entry .intro{min-width:0;display:flex;align-items:center}
 .intro :global(.brand-logo){gap:7px;min-width:0;white-space:nowrap}
 .intro :global(.brand-mark){width:32px;height:36px}
@@ -72,7 +73,7 @@
 .band .entry{padding-block:8px;gap:12px}
 .find input{box-shadow:none!important;border:0!important;outline:0!important}
 @media(max-width:810px){
-  .band .entry{grid-template-columns:1fr auto;gap:6px;padding:8px 12px}
+  .band .entry{grid-template-columns:1fr auto;gap:5px;padding:5px 12px 7px}
   .actions{gap:5px}
   .actions :global(.language-toggle){min-width:0}
   .entry .request{min-width:36px;padding:0 9px}
@@ -80,7 +81,9 @@
   .entry .request svg{display:block}
   .intro :global(.brand-mark){width:26px;height:30px}
   .intro :global(.brand-word){font-size:clamp(16px,5vw,25px)}
-  .actions>a:nth-child(2){font-size:0;min-width:36px;gap:0;padding:0 9px}
-  .actions>a:nth-child(2) svg{width:17px}
   .find{border-radius:15px!important}
+}
+@media(max-width:360px) {
+  .band .entry { padding-inline:8px; }
+  .intro :global(.brand-logo.brand-logo-compact .brand-mark) { width:30px; height:30px; }
 }
