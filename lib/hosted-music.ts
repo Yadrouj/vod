@@ -1,12 +1,27 @@
 import path from "node:path";
 import { readFileSnapshot, type FileSnapshot } from "./file-snapshot";
 import type { MusicIndex, MusicTrack } from "./music-types";
+import hostedMatches from "./data/hosted-melodify-matches.json";
 
 const cache: FileSnapshot<MusicIndex> = {};
 export const HOSTED_MUSIC_FILE = path.join(process.cwd(), "public/data/hosted-music.json");
 export async function loadHostedMusic(): Promise<MusicIndex | null> {
   try { return await readFileSnapshot(HOSTED_MUSIC_FILE, cache); }
   catch { return null; }
+}
+
+/** Reuse exact identities from the existing connected archive while keeping
+ * the original track ID and playlist/bookmark history. */
+export function withHostedRecovery(base:MusicIndex,hosted:MusicIndex|null){
+  if(!hosted?.tracks.length||!process.env.SARVNEMA_MUSIC_TOKEN?.trim())return base;
+  const tracks=new Map(hosted.tracks.map(track=>[track.id,track]));
+  const matches:Record<string,string>=hostedMatches;
+  return {...base,tracks:base.tracks.map(track=>{
+    if(track.sources.some(source=>source.available!==false&&source.playback!==false))return track;
+    const candidate=tracks.get(matches[track.id]);
+    const sources=candidate?.sources.filter(source=>source.provider==="sarvnema-hosted"&&source.available!==false&&source.playback!==false&&isHostedFileUrl(source.url));
+    return sources?.length?{...track,sources:[...sources,...track.sources]}:track;
+  })};
 }
 
 /** Library snapshots are combined BEFORE merging so counts aren't subtracted twice. */

@@ -64,3 +64,22 @@
   .find input::placeholder {font-size:11px;}
   .entry .request svg {display:none;}
 }
+.actions{display:flex;align-items:center;gap:8px;min-width:0}
+.entry .intro{min-width:0;display:flex;align-items:center}
+.intro :global(.brand-logo){gap:7px;min-width:0;white-space:nowrap}
+.intro :global(.brand-mark){width:32px;height:36px}
+.entry .request{border:0;box-shadow:0 4px 16px #0002;min-height:40px}
+.band .entry{padding-block:8px;gap:12px}
+.find input{box-shadow:none!important;border:0!important;outline:0!important}
+@media(max-width:810px){
+  .band .entry{grid-template-columns:1fr auto;gap:6px;padding:8px 12px}
+  .actions{gap:5px}
+  .actions :global(.language-toggle){min-width:0}
+  .entry .request{min-width:36px;padding:0 9px}
+  .entry .request span{display:none}
+  .intro :global(.brand-mark){width:26px;height:30px}
+  .intro :global(.brand-word){font-size:clamp(16px,5vw,25px)}
+  .actions>a:nth-child(2){font-size:0;min-width:36px;gap:0;padding:0 9px}
+  .actions>a:nth-child(2) svg{width:17px}
+  .find{border-radius:15px!important}
+}

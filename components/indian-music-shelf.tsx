@@ -8,6 +8,7 @@ import {
   type IndianMusicSource, type IndianTrack,
 } from "@/lib/indian-music";
 import { MusicHorizontalRail } from "./music-horizontal-rail";
+import { MusicCardPlay } from "./music-card-play";
 import styles from "./indian-music-shelf.module.css";
 
 const copy = {
@@ -47,22 +48,22 @@ export function IndianMusicShelf({ locale }: { locale: Locale }) {
         <Link prefetch={false} href="/music?indian=1" className={styles.more}>{text.all} <ArrowUpRight size={14} /></Link>
       </div>
       <MusicHorizontalRail label={text.title} className={styles.row}>
-        {indianMusic.slice(0, 14).map(track => {
+        {[...indianMusic.filter(track=>track.catalog),...indianMusic.filter(track=>!track.catalog)].slice(0, 14).map(track => {
           const { title, artist, persianTitle, catalog } = track;
           const source = sourceNames(track);
           const art = indianArtwork(track);
           return (
-            <Link key={title} href={indianMusicHref(track)} prefetch={false} className={styles.card} aria-label={`${title} · ${source} · ${catalog ? text.local : text.open}`}>
+            <div className={styles.cardFrame} key={title}><Link href={indianMusicHref(track)} prefetch={false} className={styles.card} aria-label={`${title} · ${source} · ${catalog ? text.local : text.open}`}>
               <div className={styles.cover} aria-hidden="true">
                 {art ? <Image className={styles.coverImage} src={art.path} alt="" width={320} height={320} unoptimized loading="lazy" decoding="async" /> : <>
                   <span className={styles.disc}><AudioLines size={26} /></span><b>{title}</b>
                 </>}
-                <i>{catalog ? <Play size={17} fill="currentColor" /> : <Info size={19} />}</i>
+                {!catalog&&<i><Info size={19} /></i>}
               </div>
               <span className={styles.trackTitle} dir="auto">{title}</span>
               <span className={styles.artist} dir="auto" title={artist ?? art?.artist ?? persianTitle}>{artist ?? art?.artist ?? persianTitle}</span>
               <span className={styles.service} title={source}>{source}</span>
-            </Link>
+            </Link>{catalog&&<MusicCardPlay id={catalog.id} title={title}/>}</div>
           );
         })}
       </MusicHorizontalRail>

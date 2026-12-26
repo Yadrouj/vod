@@ -26,6 +26,7 @@ export type IndianTrack = {
   aliases?: readonly string[];
   sources: readonly IndianMusicSource[];
   catalog?: { id: string; provider: string };
+  coverKey?: string;
 };
 
 const both = ["upmusics", "musics-fa"] as const;
@@ -68,6 +69,13 @@ export const indianMusic: readonly IndianTrack[] = [
   { title: "Thug Ranjha", persianTitle: "تاگ رنجها", sources: ["sevilmusics"] },
   { title: "Beat Juunglee", persianTitle: "بیت جنگلی", sources: ["sevilmusics"] },
   { title: "Lado Rani", persianTitle: "لادو رانی", sources: all },
+  { title: "O... Saya", persianTitle: "او سایا", artist:"A.R. Rahman", aliases:["Slumdog Millionaire","ओ साया"], sources:[],catalog:{id:"worldofmusic-69823",provider:"World of Music"},coverKey:"Jai Ho" },
+  { title: "Mausam & Escape", persianTitle: "موسم و فرار", artist:"A.R. Rahman", aliases:["Slumdog Millionaire"], sources:[],catalog:{id:"worldofmusic-69825",provider:"World of Music"},coverKey:"Jai Ho" },
+  { title: "Liquid Dance", persianTitle: "لیکوئید دنس", artist:"A.R. Rahman", aliases:["Slumdog Millionaire"], sources:[],catalog:{id:"worldofmusic-69829",provider:"World of Music"},coverKey:"Jai Ho" },
+  { title: "Millionaire", persianTitle: "میلیونر", artist:"A.R. Rahman", aliases:["Slumdog Millionaire","Madhumitha"], sources:[],catalog:{id:"worldofmusic-69832",provider:"World of Music"},coverKey:"Jai Ho" },
+  { title: "Gangsta Blues", persianTitle: "گانگستا بلوز", artist:"A.R. Rahman", aliases:["Slumdog Millionaire","BlaaZe"], sources:[],catalog:{id:"worldofmusic-69833",provider:"World of Music"},coverKey:"Jai Ho" },
+  { title: "Dreams on Fire", persianTitle: "دریمز آن فایر", artist:"A.R. Rahman", aliases:["Slumdog Millionaire","Suzanne"], sources:[],catalog:{id:"worldofmusic-69834",provider:"World of Music"},coverKey:"Jai Ho" },
+  { title: "Riots", persianTitle: "شورش‌ها", artist:"A.R. Rahman", aliases:["Slumdog Millionaire"], sources:[],catalog:{id:"worldofmusic-69824",provider:"World of Music"},coverKey:"Jai Ho" },
 ];
 
 const countryQueries = new Set([
@@ -108,7 +116,7 @@ export function indianTrackId(track: IndianTrack) {
 
 type Artwork = { path: string; sourceUrl: string; credit: string; album: string; artist: string; artUrl: string; width: number; height: number };
 export function indianArtwork(track: IndianTrack) {
-  return (covers as Record<string, Artwork>)[track.title];
+  return (covers as Record<string, Artwork>)[track.coverKey??track.title];
 }
 
 export function indianSourceHref(track: IndianTrack, source: IndianMusicSource) {

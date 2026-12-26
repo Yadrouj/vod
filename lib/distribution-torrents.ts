@@ -14,6 +14,19 @@ const distributions = [
 
 type Distribution = typeof distributions[number];
 const suffix = ".iso.torrent";
+const archSource="https://archlinux.org/download/";
+const archId=/^distro-archlinux-(20\d{2}\.\d{2}\.\d{2})$/;
+
+async function archDirectory(fetcher:typeof fetch){
+  const response=await fetcher(archSource,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5000),headers:{Accept:"text/html","User-Agent":"SarvNema/1.0 (+https://sarvnema.ir) metadata search"}});
+  const html=await boundedText(response,512000);
+  const files=new Map<string,ArchiveTorrent>();
+  for(const match of html.matchAll(/href=["'](\/releng\/releases\/(20\d{2}\.\d{2}\.\d{2})\/torrent\/)["']/g)){
+    const release=match[2],id="distro-archlinux-"+release;
+    files.set(id,{id,title:"Arch Linux "+release,type:"software",year:Number(release.slice(0,4)),size:null,license:"Publisher",licenseUrl:archSource,sourceUrl:archSource,downloadUrl:new URL(match[1],archSource).href});
+  }
+  return [...files.values()];
+}
 
 // The two publisher directories contain filenames relative to a fixed path.
 // Never follow links, accept arbitrary hosts, or derive URLs from a search.
@@ -47,14 +60,16 @@ function queryWords(query: string) {
 export async function searchTorrents(input: TorrentSearch, fetcher: typeof fetch = fetch): Promise<ArchiveTorrent[]> {
   if ("item" in input) {
     if (!input.item.startsWith("distro-")) return archiveTorrents(input, fetcher);
+    if(archId.test(input.item))return (await archDirectory(fetcher)).filter(file=>file.id===input.item);
     const source = distributions.find(value => value.filename.test(input.item.slice(7) + suffix));
     if (!source) return [];
     return (await directory(source, fetcher)).filter(file => file.id === input.item);
   }
   if (contentRestriction(input.query)) return [];
   const words = queryWords(input.query);
+  const arch=words.includes("archlinux")||words.includes("arch");
   const publishers = distributions.filter(source => words.includes(source.key));
-  if (!publishers.length || input.type !== "all" && input.type !== "software") return archiveTorrents(input, fetcher);
+  if ((!publishers.length&&!arch) || input.type !== "all" && input.type !== "software") return archiveTorrents(input, fetcher);
 
   const filters = words.filter(word => !publishers.some(source => source.key === word));
   const requests = publishers.map(async source => {
@@ -64,7 +79,8 @@ export async function searchTorrents(input: TorrentSearch, fetcher: typeof fetch
       return filters.every(word => parts.includes(word));
     });
   });
-  const settled = await Promise.allSettled([...requests, archiveTorrents(input, fetcher)]);
+  const archRequest=arch?[archDirectory(fetcher).then(files=>files.filter(file=>words.filter(word=>!["arch","archlinux"].includes(word)).every(word=>archiveQuery(file.title).split(" ").includes(word))))]:[];
+  const settled = await Promise.allSettled([...requests,...archRequest, archiveTorrents(input, fetcher)]);
   const results = settled.flatMap(result => result.status === "fulfilled" ? result.value : []);
   if (!results.length && settled.some(result => result.status === "rejected")) throw new Error("Torrent directory unavailable");
   return results;

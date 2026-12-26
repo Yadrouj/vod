@@ -63,3 +63,9 @@
 .page .result,.page .saved{border-radius:22px!important}
 .page :is(.tabs a,.examples a,.actions a,button,select){border-radius:16px!important}
 .page input:focus{outline:none!important;box-shadow:none!important}
+.seed,.leech,.direct{display:inline-flex!important;align-items:center;gap:4px;padding:3px 8px;border-radius:8px;font-variant-numeric:tabular-nums;background:#071b15}
+.seed{color:#8fe5ac!important}.leech{color:#f9c48e!important}.direct{color:#a7e4ff!important}
+.resultTools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0;color:#b9d1c6}
+.resultTools label{display:flex;align-items:center;gap:8px}
+.resultTools select{border:0;border-radius:10px;background:#1e3631;color:#f4f5eb;padding:9px 12px;font:inherit}
+.resultTools small{font-size:12px}

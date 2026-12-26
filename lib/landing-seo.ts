@@ -64,6 +64,9 @@ export const FILM_LANDING_SEO: LandingSeoContent = {
       question: "آیا زیرنویس فیلم و سریال در دسترس است؟",
       answer: "در صفحه پخش، زیرنویس‌های موجود را انتخاب کنید یا فایل زیرنویس خودتان را به پلیر اضافه کنید.",
     },
+    { question: "اسم فیلم را فراموش کرده‌ام، چطور پیدایش کنم؟", answer: "در جستجوی سرونما داستان، بازیگر، زمان، مکان یا صحنه‌ای را که به یاد دارید بنویسید. جستجوی معنایی آثار مشابه را از فهرست فیلم و سریال پیشنهاد می‌کند." },
+    { question: "چطور فیلم یا سریال رایگان برای تماشا یا دانلود پیدا کنم؟", answer: "جستجوی سرونما رایگان است. صفحهٔ هر اثر منابع ثبت‌شده، کیفیت و وضعیت پخش را نشان می‌دهد. دسترسی، هزینه و شرایط دانلود به منبع و خود اثر بستگی دارد." },
+    { question: "اگر فیلم یا آهنگ مورد نظرم پیدا نشد چه کار کنم؟", answer: "از فرم درخواست اثر استفاده کنید و در صورت امکان نام هنرمند، سال انتشار یا نشانی منبع را وارد کنید." },
   ],
   about: ["Movies", "TV series", "Online video"],
 };
@@ -72,7 +75,7 @@ const filmContent: Record<Locale, LandingSeoContent> = {
   fa: FILM_LANDING_SEO,
   hi: {
     id: "film-faq", locale: "hi", title: "SarvNema · फ़िल्में, सीरीज़ और संगीत",
-    metaTitle: "SarvNema | भारतीय फ़िल्में, सीरीज़ और संगीत खोजें",
+    metaTitle: "SarvNema | फ़िल्म, सीरीज़ और संगीत सर्च इंजन",
     description: "नई भारतीय फ़िल्में, ज़्यादा रेटिंग वाली फ़िल्में और गाने खोजें। साल, शैली या देश चुनें और उपलब्ध वीडियो और संगीत के स्रोत देखें।",
     eyebrow: "फ़िल्में, सीरीज़ और संगीत", heading: "आज क्या देखना या सुनना चाहेंगे?",
     intro: "किसी फ़िल्म का नाम, याद रह गया कोई सीन या अपने पसंदीदा गायक का नाम लिखें। नतीजों में साल, भाषा और उपलब्ध स्रोत देखकर अपनी पसंद चुनें।",
@@ -85,12 +88,14 @@ const filmContent: Record<Locale, LandingSeoContent> = {
     faqs: [
       { question: "क्या सभी फ़िल्में हिंदी में हैं?", answer: "हर फ़िल्म की मूल भाषा अलग हो सकती है। चलाने से पहले ऑडियो और सबटाइटल के विकल्प देखें।" },
       { question: "मनपसंद गाना या फ़िल्म नहीं मिली?", answer: "फ़रमाइश में नाम लिखें। अगर कोई लिंक या वेबसाइट याद हो तो वह भी जोड़ें।" },
+      { question: "फ़िल्म का नाम भूल गए हैं?", answer: "कहानी, कलाकार, जगह, समय या याद रह गया दृश्य लिखें। मिलती-जुलती फ़िल्मों और सीरीज़ के नतीजे देखें।" },
+      { question: "क्या फ़िल्में मुफ़्त डाउनलोड कर सकते हैं?", answer: "SarvNema पर खोज मुफ़्त है। उपलब्ध स्रोत, गुणवत्ता और पहुँच की जानकारी हर शीर्षक पर देखें। डाउनलोड या देख पाने की शर्तें स्रोत पर निर्भर हैं।" },
     ],
     about: ["Indian cinema", "TV series", "Music"],
   },
   en: {
     id: "film-faq", locale: "en", title: "SarvNema · Films, series and music",
-    metaTitle: "SarvNema | Find films, series and music from around the world",
+    metaTitle: "SarvNema | Film, TV series & music search engine",
     description: "Explore international cinema, new series and music. Search by title or description, compare playback sources and find available subtitles.",
     eyebrow: "Films, series and music", heading: "What would you like to watch or hear?",
     intro: "Try a title, a scene you remember or an artist’s name. Browse by country, year or genre, then check the available sources and audio languages.",
@@ -101,8 +106,11 @@ const filmContent: Record<Locale, LandingSeoContent> = {
       { href: "/music", label: "Music" }, { href: "/request", label: "Request a title" },
     ],
     faqs: [
-      { question: "How can I find a film if I forgot its name?", answer: "Describe a scene in the search box. Add the country or genre if you remember it." },
+      { question: "How can I find a film if I forgot its name?", answer: "Describe the plot, a scene, the setting, a cast member, country or approximate release year. SarvNema compares your clues with its film and series catalogue." },
       { question: "Can I request a missing title?", answer: "Choose Request a title and enter the film, series or song. A link to a possible source can help us find it." },
+      { question: "Where can I search for free movie downloads?", answer: "SarvNema is free to search. Each title lists known sources, formats and available viewing options. Download access and any charges depend on the source and the work." },
+      { question: "How do I look up Indian or Iranian films?", answer: "Browse the Indian or Iranian cinema collections, choose a year or genre, or enter a title in the search box." },
+      { question: "Can I search for singers and albums?", answer: "Yes. Search by artist, track or album name. Artist and collection pages show related tracks and playback options when available." },
     ],
     about: ["World cinema", "TV series", "Music"],
   },
@@ -166,8 +174,8 @@ export function siteJsonLd() {
         alternateName: ['SarvNema', 'سرو‌نما'],
         url: SITE_URL,
         logo: absoluteUrl("/brand/sarvnema-mark.svg"),
-        areaServed: { "@type": "Country", name: "Iran" },
-        availableLanguage: ["fa", "en"],
+        areaServed: ["Iran","India"],
+        availableLanguage: ["fa", "en", "hi"],
       },
       {
         "@type": "WebSite",
@@ -180,7 +188,7 @@ export function siteJsonLd() {
         publisher: { "@id": `${SITE_URL}/#organization` },
         potentialAction: {
           "@type": "SearchAction",
-          target: `${absoluteUrl("/browse")}?q={search_term_string}`,
+          target: `${absoluteUrl("/discover")}?q={search_term_string}`,
           "query-input": "required name=search_term_string",
         },
       },

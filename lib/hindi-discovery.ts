@@ -13,6 +13,10 @@ const phrases = [
   ["सीरीज़", "series"], ["सीरीज", "series"], ["गाने", "songs"], ["संगीत", "music"],
   ["रोमांटिक", "romance"], ["एक्शन", "action"], ["कॉमेडी", "comedy"], ["डरावनी", "horror"],
   ["नई", "new"], ["नया", "new"], ["बच्चों के लिए", "for children"],
+  ["बैंक लूटने", "bank robbery"], ["बैंक डकैती", "bank robbery"], ["बैंक", "bank"],
+  ["लाल सूट", "red jumpsuits"], ["लाल कपड़े", "red clothes"], ["मास्क", "masks"], ["नकाब", "masks"],
+  ["प्रोफेसर", "professor"], ["अंतरिक्ष यात्री", "astronauts"], ["अंतरिक्ष", "space"],
+  ["सपने", "dreams"], ["दिमाग", "mind"], ["जेल", "prison"], ["सुरंग", "tunnel"], ["भागने", "escape"],
 ].map(([from,to])=>[from.normalize("NFC"),to]);
 
 export function hindiDiscoveryQuery(input:string) {

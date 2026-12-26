@@ -1,6 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { combineMusicLibraries, loadHostedMusic } from "./hosted-music";
+import { combineMusicLibraries, loadHostedMusic, withHostedRecovery } from "./hosted-music";
 import { readFileSnapshot, type FileSnapshot } from "./file-snapshot";
 import { compareMusicPopularityYear, exactMusicArtist, matchingMusicArtists, musicTextMatches } from "./music-search-ranking";
 import { mergeMelodifyCatalog, withRecoveredMusicSources } from "./music-library-merge";
@@ -412,7 +412,7 @@ async function loadMelodifyCatalog(): Promise<MusicIndex> {
     loadHostedMusic(),
   ]);
   if (combined?.base === base && combined.hosted === hosted) return combined.value;
-  const value = combineMusicLibraries(combineMusicLibraries(base, hosted), sousanLibrary);
+  const value = combineMusicLibraries(combineMusicLibraries(withHostedRecovery(base,hosted), hosted), sousanLibrary);
   combined = { base, hosted, value };
   return value;
 }

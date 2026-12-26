@@ -28,6 +28,7 @@ export function SiteSectionLinks({ locale }: { locale: Locale }) {
       <Link href="/updates">{fa ? "تازه‌های آرشیو" : hi ? "संग्रह में नया" : "Archive updates"}</Link>
       <Link href="/apps">{fa ? "اپلیکیشن‌ها و Android TV" : hi ? "ऐप और Android TV" : "Apps and Android TV"}</Link>
       <Link href="/developers">{fa ? "MCP و توسعه‌دهندگان" : hi ? "MCP और डेवलपर" : "MCP and developers"}</Link>
+      <Link href={"/search-guide/"+locale}>{fa ? "راهنمای جستجو و پرسش‌ها" : hi ? "खोज गाइड और सवाल" : "Search guide and FAQs"}</Link>
     </nav>
     <YaldaPlaylistLink locale={locale} />
     <CommunityLinks locale={locale} alternate={APP_WEB_ORIGIN} instagram={instagramProfile()} />

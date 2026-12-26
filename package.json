@@ -107,12 +107,14 @@
     "enrich-vod-images": "node scripts/enrich-vod-images.mjs"
   },
   "dependencies": {
+    "@huggingface/tokenizers": "0.3.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "busboy": "^1.6.0",
     "fflate": "^0.8.2",
     "libav-wasm": "0.8.21",
     "lucide-react": "^1.24.0",
     "next": "16.4.6",
+    "onnxruntime-web": "1.22.0",
     "proper-lockfile": "^4.1.2",
     "react": "19.2.4",
     "react-dom": "19.2.4",

@@ -20,7 +20,7 @@ test("Indian music covers all three publisher collections and preserves existing
     if (isIndianMusicSource(id)) assert.ok(searchIndianMusic("", id).length >= 10);
   }
   assert.ok(indianMusic.some(track => track.title === "Jai Ho" && indianMusicHref(track) === "/music/worldofmusic-69835?play=1"));
-  assert.equal(indianMusic.filter(track => track.catalog).length, 4);
+  assert.equal(indianMusic.filter(track => track.catalog).length, 11);
   assert.equal(isIndianMusicSource("__proto__"), false);
 });
 

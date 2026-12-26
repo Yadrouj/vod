@@ -36,12 +36,14 @@ export function GradientMenu({
   locale,
   menuSections = [],
   activity = false,
+  homeCompact = false,
 }: {
   totalTitles?: number;
   locale: Locale;
   menuSections?: MegaMenuSection[];
   featuredItems?: MegaMenuItem[];
   activity?: boolean;
+  homeCompact?: boolean;
 }) {
   const t = getDictionary(locale);
   const pathname = usePathname();
@@ -49,8 +51,8 @@ export function GradientMenu({
   const menuItems = PRIMARY_SECTIONS.map((item) => ({ href: item.href, label: sectionLabel(item, locale) }));
 
   return (
-    <header className={`gradient-menu wrap ${styles.header}`}>
-      <BrandLogo className={`gradient-brand ${styles.brand}`} locale={locale} />
+    <header className={`gradient-menu wrap ${styles.header} ${homeCompact ? styles.homeCompact : ""}`}>
+      {!homeCompact && <BrandLogo className={`gradient-brand ${styles.brand}`} locale={locale} />}
       <CategoryExplorer sections={menuSections} locale={locale} />
       <nav className={`gradient-nav ${styles.navigation}`} aria-label={locale === "fa" ? "ناوبری اصلی" : locale === "hi" ? "मुख्य मेन्यू" : "Primary navigation"}>
         {menuItems.map((item) => (
@@ -59,7 +61,7 @@ export function GradientMenu({
           </Link>
         ))}
       </nav>
-      <LandingSearchLauncher
+      {!homeCompact && <><LandingSearchLauncher
         locale={locale}
         className={styles.search}
         text={<><span className={`sr-only ${styles.searchLabel}`}>{locale === "fa" ? "جستجو" : locale === "hi" ? "खोजें" : "Search"}</span><kbd aria-hidden="true" className={styles.searchKey}>/</kbd></>}
@@ -69,7 +71,7 @@ export function GradientMenu({
       <Link className={`hover-button ${styles.archive}`} href="/browse" aria-current={isCurrent("/browse") ? "page" : undefined}>
         <span>{t.nav.browse}</span>
         {totalTitles ? <> <span className={styles.count}>{formatNumber(totalTitles, locale)}</span></> : null}
-      </Link>
+      </Link></>}
       {activity && <LandingActivity locale={locale} />}
     </header>
   );

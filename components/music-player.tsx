@@ -7,14 +7,14 @@ import styles from "./music-playback.module.css";
 import {recordMusicHistory} from '@/lib/music-history';
 
 export function MusicPlayer(props: MusicPlaybackRequest) {
-  const { play, attach, attachedId } = useMusicPlayback();
+  const { play, attach, attachedId, route } = useMusicPlayback();
   const pathname = usePathname();
   const slot = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   useLayoutEffect(() => { latest.current = props; });
   useLayoutEffect(() => {
-    if (slot.current) return attach(slot.current, pathname, latest.current);
-  }, [attach, pathname, props.track.id]);
+    if (slot.current) return attach(slot.current, route, latest.current);
+  }, [attach, route, props.track.id]);
   useEffect(() => {
     if (props.playRequest) play(latest.current);
   }, [props.playRequest, play]);

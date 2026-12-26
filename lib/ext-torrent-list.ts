@@ -46,6 +46,22 @@ export function parseExtListing(text: string) {
   if (text.length > 2_000_000) throw Error("EXT listing too large");
   const links = [...(text.includes("<") ? torrentAnchors(text) : text.split(/\s+/))];
   const entries = extEntries(links);
+  const statistics = new Map<string,{seeders?:number;leechers?:number}>();
+  const number = (raw:string|undefined) => {
+    if(!raw)return;
+    const value=raw.trim().replace(/,/g,"");
+    if(!/^\d{1,9}$/.test(value))return;
+    return Number(value);
+  };
+  // Only accept explicitly labelled numbers in the same result row.
+  for(const match of text.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)){
+    const row=match[1], candidates=extEntries(torrentAnchors(row));
+    if(candidates.length!==1)continue;
+    const read=(name:string)=>number(row.match(new RegExp('data-'+name+'=["\']([0-9,]+)["\']','i'))?.[1] ??
+      row.match(new RegExp('<(?:td|span)\\b[^>]*class=["\'][^"\']*\\b'+name+'\\b[^"\']*["\'][^>]*>\\s*([0-9,]+)\\s*<','i'))?.[1]);
+    const seeders=read("seeders"), leechers=read("leechers");
+    if(seeders!==undefined||leechers!==undefined)statistics.set(candidates[0].id,{seeders,leechers});
+  }
   const files = new Map<string, Set<string>>();
   for (const raw of links) {
     const url = raw.startsWith("/") && !raw.startsWith("//") ? "https://ext.to" + raw : raw;
@@ -59,7 +75,7 @@ export function parseExtListing(text: string) {
   return entries.map(entry => {
     const release = /-(\d+)\/$/.exec(entry.url)?.[1];
     const urls = release ? files.get(release) : undefined;
-    return urls?.size === 1 ? { ...entry, directUrl: [...urls][0] } : entry;
+    return { ...entry, ...statistics.get(entry.id), ...(urls?.size === 1 ? {directUrl:[...urls][0]}:{}) };
   });
 }
 

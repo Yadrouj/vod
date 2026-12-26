@@ -45,6 +45,10 @@ async function allEntries(): Promise<SitemapEntry[]> {
     entry("/documentaries", vodUpdatedAt, 0.8, "daily"),
     ...Object.values(CATALOG_HUBS).map(hub => entry(hub.href, vodUpdatedAt, 0.9, 'daily')),
     entry('/developers', vodUpdatedAt, 0.6, 'monthly'),
+    entry('/discover', undefined, 0.9, 'weekly'),
+    entry('/classics', vodUpdatedAt, 0.85, 'weekly'),
+    entry('/torrents', undefined, 0.75, 'weekly'),
+    ...['fa','en','hi'].map(locale=>entry('/search-guide/'+locale,undefined,0.8,'monthly')),
     entry('/apps', vodUpdatedAt, 0.7, 'monthly'),
     entry("/kids", vodUpdatedAt, 0.8, "weekly"),
     entry("/kids/learn", vodUpdatedAt, 0.75, "weekly"),
@@ -71,7 +75,7 @@ async function allEntries(): Promise<SitemapEntry[]> {
     });
   }
   for (const track of music.tracks) {
-    if (!track.sources.some((source) => source.available !== false)) continue;
+    if (!track.sources.some((source) => source.available !== false) && !track.sourcePages?.length) continue;
     entries.push({
       url: `${SITE_URL}/music/${encodeURIComponent(track.id)}`,
       lastModified: validDate(track.addedAt) ?? validDate(track.publishedAt) ?? musicUpdatedAt,

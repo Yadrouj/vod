@@ -120,6 +120,7 @@ async function HomeShelves({locale}:{locale:Locale}) {
       <StructuredData data={landingJsonLd(content, "/")} />
       <section className="film-landing-shell">
         <GradientMenu
+          homeCompact
           activity
           totalTitles={index.totalTitles}
           locale={locale}

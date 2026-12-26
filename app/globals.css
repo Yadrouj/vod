@@ -13977,3 +13977,14 @@ html[dir="rtl"] .mega-menu-shell:focus-within .mega-panel {
     padding-top: 12px;
   }
 }
+
+/* A separate real transport button keeps the title link keyboard-accessible. */
+.music-card-frame{position:relative;min-width:0;scroll-snap-align:start}
+.music-card-frame>.music-card{height:100%;width:100%}
+.music-horizontal-track>.music-card-frame{flex:0 0 clamp(150px,15.2vw,194px)}
+.music-card-direct-play{position:absolute;z-index:5;top:15px;right:15px;display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:50%!important;box-shadow:0 5px 16px #0006;background:#c4f1b6;color:#122519;cursor:pointer;transition:background .15s,transform .15s}
+.music-card-direct-play:hover{background:#e2ffd7;transform:scale(1.05)}
+.music-card-direct-play:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.music-card-spin{animation:music-card-spin 1s linear infinite}
+@keyframes music-card-spin{to{transform:rotate(360deg)}}
+@media(max-width:760px){.music-horizontal-track>.music-card-frame{flex-basis:min(42vw,174px)}.music-card-direct-play{top:12px;right:12px;width:40px;height:40px}}

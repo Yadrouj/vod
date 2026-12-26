@@ -143,6 +143,7 @@ export default async function DetailPage({ params }: Props) {
               )}
               <div className={styles.externalLinks}>
                 <ContentShare kind="video" id={item.imdbCode} title={title}/>
+                {/^tt\d+$/.test(item.imdbCode)&&<a href={`https://www.imdb.com/title/${item.imdbCode}/reviews/`} target="_blank" rel="noopener noreferrer">{fa?"دیدگاه تماشاگران در IMDb":locale==="hi"?"IMDb दर्शक समीक्षाएँ":"IMDb audience reviews"}<ArrowUpLeft size={14} aria-hidden/></a>}
                 <Link prefetch={false} href={"/torrents?" + new URLSearchParams({ q:item.title.slice(0,120), type:"movies" })}>{fa ? "جستجوی تورنت" : "Search torrents"}<ArrowUpLeft size={14} aria-hidden /></Link>
                 <a href={subzoneSearchUrl(item.title, item.year)} target="_blank" rel="noreferrer">{t.title.subzoneSubtitles}<ArrowUpLeft size={14} aria-hidden="true" /></a>
                 {item.sourcePageUrl && <a href={item.sourcePageUrl} target="_blank" rel="noreferrer">{fa ? "صفحه منبع" : "Source page"}<ArrowUpLeft size={14} aria-hidden="true" /></a>}

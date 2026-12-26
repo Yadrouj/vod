@@ -64,7 +64,10 @@ export function FilmLookup({items, locale, video}: { items:VodCard[]; locale:Loc
               <Link href={"/watch/"+match.item.imdbCode}><Play size={15}/>{text.play}</Link> : null}
             {!files && <Link href={"/request?kind=film&q="+encodeURIComponent(title)}>{text.request}</Link>}
           </div>
-        </> : <p>{id ? text.miss : text.invalid}</p>}
+        </> : <><p>{id ? text.miss : text.invalid}</p>{id&&<div className={styles.fileRow}>
+          <a href={"https://www.youtube.com/watch?v="+id} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>YouTube</a>
+          <Link href={"/request?kind=film&source="+encodeURIComponent("https://www.youtube.com/watch?v="+id)}>{text.request}</Link>
+        </div>}</>}
         {id && !files && <div className={styles.fileRow}>
           <small>{text.own}</small><a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">{text.studio}<ExternalLink size={14}/></a>
           <a href="https://support.google.com/youtube/answer/56100" target="_blank" rel="noopener noreferrer">{text.guide}</a>

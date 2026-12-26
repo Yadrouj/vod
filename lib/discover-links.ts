@@ -28,5 +28,7 @@ export function isDescriptionPrompt(query: string) {
   const words = query.trim().slice(0, 160).toLowerCase().replace(/\u200c/g, " ").replace(/\s+/g, " ");
   return /(?:फ़िल्म|फिल्म|सीरीज़|सीरीज|संगीत|गाने).*(?:जिसमें|के बारे में|के लिए|वाली)|(?:की|का|वाली) (?:फ़िल्म|फिल्म|सीरीज़|सीरीज|संगीत)/u.test(words) ||
     /^(?:یه |یک |اون )?(?:فیلم|سریال|آهنگ|اهنگ|موزیک|موسیقی)(?:ی|ه)? .*(?:که |توش |درباره |برای |زیر )/.test(words) ||
-    /\b(?:movie|series|show|film|song|music|track)s? (?:.* )?(?:where|about|for|under|without)\b/.test(words);
+    /\b(?:movie|series|show|film|song|music|track)s? (?:.* )?(?:where|about|for|under|without)\b/.test(words) ||
+    (words.split(" ").length >= 5 && /\b(?:who|where|when|about|becomes|finds|travels|played|starring|set in|a man|a woman|a boy|a girl)\b|(?:داستان|بازیگر|صحنه|مردی|زنی|پسری|دختری|می رود|می شود|میره|میشه|که )|(?:जिसमें|कहानी|अभिनेता|लड़का|लड़की|आदमी|महिला)/u.test(words)) ||
+    words.split(" ").length >= 9;
 }

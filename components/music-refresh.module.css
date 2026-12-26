@@ -147,3 +147,5 @@
 .dock.compact.compact :global(.music-player-source-issue){max-height:22px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0;border:0;background:transparent;font-size:10px;line-height:22px}
 .dock.compact.compact :global(.music-player-actions),.dock.compact.compact :global(details){display:none!important}
 @media(max-width:360px){.dock.compact{padding-inline-start:6px;padding-inline-end:88px}.dock.compact>header>button{width:38px}.dock.compact.compact :global(.music-player-art){width:30px;height:30px;flex-basis:30px}.dock.compact.compact :global(.music-player-now strong){font-size:11px}}
+
+.dock > header a {display:inline-flex;align-items:center;gap:4px;white-space:nowrap;min-height:34px;padding-inline:5px}

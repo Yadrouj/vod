@@ -389,3 +389,9 @@
   :global(.film-landing-shell) header.header:global(.gradient-menu) .search { width: auto; }
   :global(.film-landing-shell) header.header:global(.gradient-menu) .count { display: none; }
 }
+@media(min-width:761px){
+  header.header.homeCompact:global(.gradient-menu){grid-template-columns:auto minmax(0,1fr) auto;min-height:54px;padding-block:6px}
+}
+@media(max-width:760px){
+  header.header.homeCompact:global(.gradient-menu){display:none!important}
+}

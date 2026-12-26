@@ -69,6 +69,14 @@ test("direct torrent links come from advertised metadata, never a guessed downlo
   assert.deepEqual(seen, [page]);
 });
 
+test("swarm counts are only attached to their own explicitly labelled result row", () => {
+  const entries=parseExtListing('<table><tr><td><a href="/debian-netinst-100/">Debian</a></td><td class="seeders">1,234</td><td class="leechers">56</td></tr><tr><td><a href="/ubuntu-101/">Ubuntu</a></td><td>12</td></tr></table>');
+  assert.equal(entries[0].seeders,1234);
+  assert.equal(entries[0].leechers,56);
+  assert.equal(entries[1].seeders,undefined);
+  assert.equal(entries[1].leechers,undefined);
+});
+
 test("EXT.to API uses public search only, backs off on a challenge and distinguishes cached, indexed and empty results", async t => {
   const requests:string[] = [];
   let now = Date.now();

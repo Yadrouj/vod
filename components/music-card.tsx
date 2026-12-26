@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Info, Music2, Play } from "lucide-react";
+import { Info, Music2 } from "lucide-react";
 import type { MusicTrack } from "@/lib/music-types";
 import { mirroredImageUrl } from "@/lib/image-url";
 import { YaldaOrnament } from "./yalda-ornament";
 import { hasMusicPlayback } from "@/lib/music-availability";
+import { MusicCardPlay } from "./music-card-play";
 
 export function MusicCard({ track, priority = false }: { track: MusicTrack; priority?: boolean }) {
   const playable = hasMusicPlayback(track);
@@ -17,11 +18,12 @@ export function MusicCard({ track, priority = false }: { track: MusicTrack; prio
   const recentlyAdded = Number.isFinite(arrivalAge) && arrivalAge >= 0 && arrivalAge <= 7 * 86400_000;
   const freshLabel = recentlyAdded ? "تازه در آرشیو" : releasedThisWeek ? "تازه این هفته" : isFresh ? `NEW ${year}` : null;
   return (
+    <div className="music-card-frame">
     <Link prefetch={false} href={`/music/${track.id}`} className={`music-card${freshLabel ? " music-card-is-fresh" : ""}`} dir="auto">
       <div className="music-card-cover">
         <span className="music-card-fallback" aria-hidden="true"><Music2 /><b>{(track.persianTitle || track.title).slice(0, 1)}</b></span>
         {track.coverUrl ? <img src={mirroredImageUrl(track.coverUrl)} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" referrerPolicy="no-referrer" /> : null}
-        <i>{playable ? <Play size={15} fill="currentColor" /> : <Info size={15}/>}</i>
+        {!playable && <i><Info size={15}/></i>}
         <em>{track.kind === "video" ? "Video" : "Track"}</em>
         {!playable ? <span className="music-card-fresh">{track.sourcePages?.length ? "منابع اثر" : "بدون پخش"}</span> : freshLabel && <span className="music-card-fresh">{freshLabel}</span>}
         <YaldaOrnament id={track.id} />
@@ -33,5 +35,7 @@ export function MusicCard({ track, priority = false }: { track: MusicTrack; prio
         {!!track.sourcePages?.length && <small>{track.sourcePages.map(source => source.name).join(" · ")}</small>}
       </div>
     </Link>
+    {playable && <MusicCardPlay id={track.id} title={track.persianTitle||track.title}/>}
+    </div>
   );
 }

@@ -21,10 +21,11 @@ function validSource(value: string) {
   } catch { return false; }
 }
 
-export function MediaRequestForm({ locale, initialKind, initialTitle }: {
+export function MediaRequestForm({ locale, initialKind, initialTitle, initialSource = "" }: {
   locale: Locale;
   initialKind: Kind;
   initialTitle: string;
+  initialSource?:string;
 }) {
   const fa = locale === "fa";
   const [kind, setKind] = useState(initialKind);
@@ -140,7 +141,7 @@ export function MediaRequestForm({ locale, initialKind, initialTitle }: {
       </label>
       <label className={styles.field}>
         <span>{fa ? "لینک صفحهٔ اثر" : locale === "hi" ? "शीर्षक का लिंक" : "Link to the title"} <small>{optional}</small></span>
-        <input type="url" name="sourceUrl" dir="ltr" ref={sourceInput} readOnly={sending} maxLength={600} autoComplete="off"
+        <input type="url" name="sourceUrl" dir="ltr" ref={sourceInput} readOnly={sending} maxLength={600} autoComplete="off" defaultValue={!fresh&&validSource(initialSource)?initialSource:""}
           autoCapitalize="none" spellCheck={false} placeholder="https://…"
           aria-invalid={problem?.field === "sourceUrl"} aria-describedby={problem?.field === "sourceUrl" ? "request-error" : undefined} />
       </label>

@@ -17,7 +17,7 @@ const plots = [
   ["Escape", "فرار", "escapes|escaping|break out|breaks out|فراری"],
   ["Bank", "بانک", "banker|bankers|بانکدار|بانکداری"],
   ["Astronauts", "فضانورد", "astronaut|فضانوردان|فضانوردا"],
-  ["Space", "فضا", "spaceship|spacecraft|interstellar|فضایی|سفینه|کهکشان"],
+  ["Space", "فضا", "spaceship|spacecraft|interstellar|wormhole|wormholes|فضایی|سفینه|کهکشان|کرم چاله|کرمچاله"],
   ["Earth", "زمین", "planet earth|کره زمین|کره ی زمین"],
   ["Aliens", "آدم فضایی", "alien|extraterrestrial|extraterrestrials|آدم فضایی ها|موجودات فضایی|فرازمینی"],
   ["Robots", "ربات", "robot|android|ربات‌ها|روبات"],

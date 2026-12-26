@@ -19,6 +19,8 @@ import { searchText } from "./typo-search";
 import { loadVodSearchIndex } from "./vod-index";
 import { loadSearchMetadata, type SearchMetadata } from "./vod-search-metadata";
 import { winterCollections, winterTracks } from "./winter-music";
+import { searchSemantic } from "./semantic-search";
+import plotClues from "./data/discovery-plot-clues.json";
 
 type Intent = ReturnType<typeof discoverIntent>;
 type Entry = {
@@ -66,7 +68,7 @@ export async function videoEntries(items: VodCard[], metadata: SearchMetadata = 
       if (!id || isAwaitingTitleLinks(card)) continue;
       const meta = metadata[id];
       const localized = card.persianOverview?.startsWith("دانلود فیلم بدون سانسور") ? "" : card.persianOverview;
-      const description = padded(card.overview && card.overview === localized ? card.overview : [card.overview, localized].join(" "));
+      const description = padded([(plotClues as Record<string,string>)[id],card.overview && card.overview === localized ? card.overview : [card.overview, localized].join(" ")].filter(Boolean).join(" "));
       const title = padded([card.title, card.persianTitle].join(" "));
       vectors.add(result.length, extractPlot(title + description).features);
       result.push({
@@ -297,13 +299,69 @@ async function loadVideoRows() {
   return videoEntries(index.items, await loadSearchMetadata());
 }
 
-async function discoverCatalog(query: string, kind: DiscoverKind, locale: Locale) {
+const semanticRows = new WeakMap<Entry[], Map<string, Entry>>();
+function semanticLookup(rows: Entry[]) {
+  let lookup = semanticRows.get(rows);
+  if (!lookup) {
+    lookup = new Map(rows.map(row => [row.id, row]));
+    semanticRows.set(rows, lookup);
+  }
+  return lookup;
+}
+
+async function discoverCatalog(query: string, kind: DiscoverKind, locale: Locale, originalQuery = query, allowModel = true) {
   const intent = discoverIntent(query, kind);
+  const words = searchText(originalQuery).split(" ").filter(Boolean);
+  const modelEligible = allowModel && kind !== "music" && intent.kind !== "music" &&
+    (intent.video || !intent.music && words.length >= 4);
   const [video, music] = await Promise.all([
-    intent.video ? loadVideoRows() : [],
+    intent.video || modelEligible ? loadVideoRows() : [],
     intent.music ? loadMusicRows().catch(error => { if (!intent.video) throw error; return []; }) : [],
   ]);
-  return rankDiscoveries(video, intent, locale, music);
+  const literal = rankDiscoveries(video, intent, locale, music);
+  // Titles and short cast-name searches keep their exact matches immediately.
+  const description = words.length >= 4 || intent.plot.length > 0;
+  if (!modelEligible || !description && (literal.length > 0 || words.length < 2)) return literal;
+  const hits = await searchSemantic(originalQuery);
+  if (!hits.length) return literal;
+  const lookup = semanticLookup(video);
+  const eligible = hits.flatMap(hit => {
+    const row = lookup.get(hit.id);
+    return row?.video && !contentRestriction(row.video) && fits(row, intent) ? [{row, score:hit.score}] : [];
+  });
+  const best = eligible[0]?.score ?? 0;
+  const byHit = new Map(eligible.map(hit=>[hit.row.id,hit]));
+  const sparse = intent.plot.length ? spaces.get(video)?.nearest(intent.plot) : null;
+  // Metadata constraints and established plot concepts supplement cross-language
+  // embedding retrieval, especially when a publisher provides a short synopsis.
+  for(const [position,match] of sparse??[]){
+    const row=video[position];
+    if(match.evidence.length===intent.plot.length&&!byHit.has(row.id)&&row.video&&!contentRestriction(row.video)&&fits(row,intent)){
+      byHit.set(row.id,{row,score:Math.max(.69,best-.058)});
+    }
+  }
+  // E5 embeddings are normalized. Use a minimum similarity and limit the
+  // distance from the best match to avoid padding weak, unrelated guesses.
+  const clueWords=intent.terms.filter(term=>term.length>=3&&!/^(?:a|the|and|man|woman|team|directed|find|movie|film|about|شود|مردی|زنی|داستان)$/.test(term));
+  const confidence = (hit: typeof eligible[number]) => {
+    const features=extractPlot(hit.row.names+hit.row.text).features;
+    const overlap=intent.plot.length?intent.plot.filter(feature=>features.includes(feature)).length/intent.plot.length:0;
+    const names=clueWords.filter(word=>hit.row.names.includes(" "+word+" ")).length;
+    const text=clueWords.filter(word=>hit.row.text.includes(" "+word+" ")).length;
+    return hit.score+.012*Math.log10(1+(hit.row.video?.imdbVotes??0))+.065*overlap+.025*Math.min(3,names)+.025*Math.min(4,text);
+  };
+  const semantic = [...byHit.values()].filter(hit => hit.score >= Math.max(.69, best - .065))
+    .sort((a,b)=>confidence(b)-confidence(a)).slice(0, 6).map(hit => ({
+    ...present({row:hit.row, named:false, score:hit.score, weights:[], evidence:[]}, intent, locale),
+    reason: locale === "fa" ? "شباهت معنایی داستان یا عوامل" : locale === "hi" ? "कहानी या कलाकारों से मिलता-जुलता" : "Semantic match to story or credits",
+  }));
+  if (!semantic.length) return literal;
+  const exact = literal.filter(item => {
+    const row = lookup.get(decodeURIComponent(item.href.slice(1)));
+    return row?.video && [row.video.title, row.video.persianTitle].some(title => title && searchText(title) === searchText(originalQuery));
+  });
+  const combined=[...exact,...literal.slice(0,3),...semantic,...literal.slice(3)];
+  return combined.filter((item,index)=>combined.findIndex(other=>other.href===item.href)===index).slice(0,6);
 }
 
 // The custom server and Next's route bundle have separate module caches.
@@ -314,6 +372,6 @@ export async function warmDiscovery() {
   await loadVideoRows();
 }
 
-export function discover(query: string, kind: DiscoverKind, locale: Locale) {
-  return (runtime.sarvnemaDiscovery ?? discoverCatalog)(query, kind, locale);
+export function discover(query: string, kind: DiscoverKind, locale: Locale, originalQuery = query, allowModel = true) {
+  return (runtime.sarvnemaDiscovery ?? discoverCatalog)(query, kind, locale, originalQuery, allowModel);
 }

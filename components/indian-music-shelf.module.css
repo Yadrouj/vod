@@ -131,3 +131,6 @@
   .trackActions { grid-column: 1 / -1; justify-content: flex-start; }
   .trackActions a { flex: 1 1 auto; }
 }
+.cardFrame{position:relative;min-width:0;flex:0 0 clamp(146px,15vw,192px);scroll-snap-align:start}
+.cardFrame>.card{width:100%;height:100%;min-width:0}
+@media(max-width:760px){.cardFrame{flex-basis:min(42vw,174px)}}

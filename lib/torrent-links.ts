@@ -7,6 +7,8 @@ export type ImportedTorrent = {
   url: string;
   source: string;
   directUrl?: string;
+  seeders?: number;
+  leechers?: number;
 };
 
 const unsafe = /[\p{Cc}\p{Bidi_Control}\uFFFD]/u;

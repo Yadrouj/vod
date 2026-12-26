@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { Minimize2, Maximize2, Expand, X } from "lucide-react";
+import { Minimize2, Maximize2, Expand, X, ListMusic } from "lucide-react";
 import { createContext, lazy, Suspense, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useMobilePlayer } from "./responsive-dialog";
 import type { MusicTrack } from "@/lib/music-types";
@@ -10,7 +10,8 @@ import type { MusicPlaybackSettings } from "./music-player-engine";
 import styles from "./music-refresh.module.css";
 import playbackStyles from "./music-playback.module.css";
 import {InstalledAppResume} from './installed-app-resume';
-import {MUSIC_SESSION_KEY, type SavedMusicSession} from '@/lib/music-session';
+import {MUSIC_SESSION_KEY, markMusicIntent, type SavedMusicSession} from '@/lib/music-session';
+import {appPageHref} from '@/lib/app-session';
 
 export type MusicPlaybackRequest = { track: MusicTrack; queue?: MusicTrack[]; playRequest?: number; lyricsAutoOpen?: boolean; onTrackPlay?: (track: MusicTrack) => void; settings?: MusicPlaybackSettings; albumMode?: boolean };
 const Engine = lazy(() => import("./music-player-engine").then(module => ({ default: module.MusicPlayerEngine })));
@@ -19,6 +20,11 @@ const PlaybackContext = createContext<{
   play: (request: MusicPlaybackRequest) => void;
   attach: (node: HTMLDivElement, pathname: string, request: MusicPlaybackRequest) => () => void;
   attachedId: string | null;
+  activeId: string;
+  origin: string | null;
+  playing: boolean;
+  toggle: () => void;
+  route: string;
 } | null>(null);
 export function useMusicPlayback() {
   const context = useContext(PlaybackContext);
@@ -26,23 +32,35 @@ export function useMusicPlayback() {
   return context;
 }
 
+function RouteIdentity({onChange}:{onChange:(href:string)=>void}) {
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+  useLayoutEffect(() => {
+    const href=pathname+(search?"?"+search:"");
+    onChange(appPageHref(href)||href);
+  }, [pathname, search, onChange]);
+  return null;
+}
+
 export function MusicPlaybackProvider({ children }: { children: ReactNode }) {
   const mobile = useMobilePlayer();
   const pathname = usePathname();
-  const path = useRef(pathname);
-  useLayoutEffect(() => { path.current = pathname; }, [pathname]);
+  const [route, setRoute] = useState(pathname);
   const [request, setRequest] = useState<(MusicPlaybackRequest & { origin: string; serial: number; started: boolean }) | null>(null);
   const [slot, setSlot] = useState<PlayerSlot | null>(null);
   const slotNode = useRef<HTMLDivElement | null>(null);
   const [expandedPath, setExpandedPath] = useState<string | null>(null);
   const [activeId, setActiveId] = useState("");
+  const [playing, setPlaying] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const [immersive, setImmersive] = useState(false);
   const [ready, setReady] = useState(false);
   const markReady = useCallback(() => setReady(true), []);
   const container = useRef<HTMLDialogElement>(null);
   const hasRequest = Boolean(request);
   const currentId = request?.started ? activeId : request?.track.id;
-  const inline = Boolean(ready && request && slot && slot.pathname === pathname && (request.origin === pathname || slot.trackId === currentId));
+  const canInline = Boolean(ready && request && slot && slot.pathname === route && (request.origin === route || slot.trackId === currentId));
+  const inline = canInline && !minimized;
 
   const attach = useCallback((node: HTMLDivElement, slotPath: string, next: MusicPlaybackRequest) => {
     const entry = { pathname: slotPath, trackId: next.track.id };
@@ -109,9 +127,18 @@ export function MusicPlaybackProvider({ children }: { children: ReactNode }) {
     dialog.open = true;
   }, [immersive, hasRequest]);
   const play = useCallback((next: MusicPlaybackRequest) => {
-    setRequest(previous => ({ ...next, origin: path.current, serial: (previous?.serial ?? 0) + 1, started: true }));
+    const origin = appPageHref(window.location.pathname + window.location.search) || window.location.pathname;
+    setRequest(previous => ({ ...next, origin, serial: (previous?.serial ?? 0) + 1, started: true }));
     setExpandedPath(null); // Floating playback starts as a thin bar; expansion is explicit.
+    setMinimized(false);
     setActiveId(next.track.id);
+  }, []);
+  const toggle = useCallback(() => {
+    const media = container.current?.querySelector<HTMLMediaElement>("audio:not([data-automix-incoming]),video");
+    if (!media) return;
+    markMusicIntent(media, media.paused);
+    if (media.paused) void media.play().catch(() => undefined);
+    else media.pause();
   }, []);
   const restore = useCallback((saved:SavedMusicSession, tracks:MusicTrack[])=>{
     const track=tracks.find(t=>t.id===saved.id);if(!track)return;
@@ -122,26 +149,33 @@ export function MusicPlaybackProvider({ children }: { children: ReactNode }) {
       settings:{trackId:track.id,position:saved.position,resumePlaying:saved.playing,sourceUrl:source?.url,volume:saved.volume,muted:saved.muted,rate:saved.rate,shuffle:saved.shuffle,repeat:saved.repeat}});
     setActiveId(previous=>previous||track.id);
   },[]);
-  const compact = !inline && !immersive && expandedPath !== pathname;
+  const compact = !inline && !immersive && expandedPath !== route;
   const close = () => {
     container.current?.querySelectorAll("audio,video").forEach(node => { const media = node as HTMLMediaElement; media.pause(); media.removeAttribute("src"); media.load(); });
     setRequest(null);
     setReady(false);
     setImmersive(false);
+    setMinimized(false);
+    setPlaying(false);
+    setActiveId("");
     try{localStorage.removeItem(MUSIC_SESSION_KEY);}catch{}
   };
-  return <PlaybackContext.Provider value={{ play, attach, attachedId: inline ? slot!.trackId : null }}>
+  const returnHref = request?.origin && appPageHref(request.origin);
+  return <PlaybackContext.Provider value={{ play, attach, attachedId: canInline ? slot!.trackId : null, activeId: request?.started ? activeId : "", origin: request?.started ? request.origin : null, playing, toggle, route }}>
+    <Suspense fallback={null}><RouteIdentity onChange={setRoute}/></Suspense>
     <Suspense fallback={null}><InstalledAppResume onMusic={restore}/></Suspense>
     {children}
     {request && typeof document !== "undefined" && createPortal(<dialog ref={container} id="persistent-music-player" open={!immersive}
       hidden={!ready || !inline && !request.started && !immersive} role={inline && !immersive ? "region" : "dialog"}
       onCancel={event => { event.preventDefault(); setImmersive(false); }}
+      onPlay={event => { if (!(event.target as HTMLElement).hasAttribute("data-automix-incoming")) setPlaying(true); }}
+      onPause={event => { if (!(event.target as HTMLElement).hasAttribute("data-automix-incoming")) setPlaying(false); }}
       className={`${styles.dock} ${compact ? styles.compact : ""} ${immersive ? styles.immersive : ""} ${inline && !immersive ? playbackStyles.inlineHost : ""}`}
       data-music-player-host data-music-inline={inline && !immersive || undefined} data-music-dock={!inline || immersive || undefined}
       data-music-compact={compact || undefined} data-immersive={immersive || undefined} data-media-theme="music" dir="rtl" aria-label="پخش‌کنندهٔ موسیقی">
-      <header><Link href={`/music/${currentId}`} onClick={() => setImmersive(false)}>صفحهٔ آهنگ ↗</Link><span />
+      <header>{returnHref && returnHref !== `/music/${currentId}` && <Link href={returnHref} data-music-return onClick={() => {setImmersive(false);setMinimized(false);setExpandedPath(null);}} aria-label="بازگشت به فهرست پخش"><ListMusic size={17}/> فهرست پخش</Link>}<Link href={`/music/${currentId}`} onClick={() => {setImmersive(false);setMinimized(false);}}>آهنگ ↗</Link><span />
         {!immersive && <button type="button" onClick={() => setImmersive(true)} aria-label="نمای تمام‌صفحهٔ موسیقی و متن"><Expand size={18} /></button>}
-        {(!inline || immersive) && <button type="button" onClick={() => { setImmersive(mobile && compact); setExpandedPath(compact ? pathname : null); }} aria-label={immersive ? "بازگشت به پلیر" : compact ? "بزرگ کردن پلیر" : "کوچک کردن پلیر"}>{compact ? <Maximize2 size={16} /> : <Minimize2 size={16} />}</button>}
+        {(request.started || immersive) && <button type="button" onClick={() => { if (immersive) {setImmersive(false);return;} if (compact) {setMinimized(false);setImmersive(mobile && !canInline);setExpandedPath(route);} else {setMinimized(true);setExpandedPath(null);} }} aria-label={immersive ? "بازگشت به پلیر" : compact ? "بزرگ کردن پلیر" : "کوچک کردن پلیر"}>{compact ? <Maximize2 size={16} /> : <Minimize2 size={16} />}</button>}
         {!inline && <button type="button" onClick={close} aria-label="بستن و قطع موسیقی"><X size={18} /></button>}
       </header>
       <Suspense fallback={null}><Engine {...request} compact={compact} playbackOrigin={request.origin} onReady={markReady} inline={inline && !immersive} immersive={immersive} playRequest={request.serial} onTrackPlay={track => {

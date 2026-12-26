@@ -18,7 +18,10 @@ export async function GET(request: Request) {
   }
   if (query.length < 2) return Response.json({ items: [] });
   const key = JSON.stringify([query, kind, locale]);
-  const pending = queries.get(key) ?? queries.set(key, discover(locale === "hi" ? hindiDiscoveryQuery(query) : query, kind, locale));
+  const previous = queries.get(key);
+  const allowModel = !previous && kind !== "music" && checkRateLimit(`discover-model:${clientIp(request)}`, 20, 60_000).allowed &&
+    checkRateLimit("discover-model-global", 100, 60_000).allowed;
+  const pending = previous ?? queries.set(key, discover(locale === "hi" ? hindiDiscoveryQuery(query) : query, kind, locale, query, allowModel));
   try {
     return Response.json({ items: await pending }, { headers: { "Cache-Control": "private, max-age=30" } });
   } catch {

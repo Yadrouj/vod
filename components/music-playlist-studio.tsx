@@ -2,7 +2,8 @@
 
 import { Check, Globe2, Link2, ListMusic, LockKeyhole, Plus, Search, Shuffle, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { MusicPlayer } from "@/components/music-player";
+import { MusicArtistPlaylist } from "@/components/music-artist-playlist";
+import { useMusicPlayback } from "@/components/music-playback-provider";
 import { getMusicCommunityProfile, postPlaylistAction } from "@/lib/music-community-client";
 import type { CommunityPlaylistSummary } from "@/lib/community-playlist-types";
 import type { MusicTrack } from "@/lib/music-types";
@@ -24,6 +25,7 @@ type Result = { imdbCode: string; title: string; posterUrl: string | null; type:
 type SharedPlaylist = Pick<Playlist, "title" | "description" | "trackIds"> & { source?: string };
 
 export function MusicPlaylistStudio() {
+  const {route}=useMusicPlayback();
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [activeId, setActiveId] = useState("");
   const [query, setQuery] = useState("");
@@ -48,9 +50,8 @@ export function MusicPlaylistStudio() {
       }
       if (!mounted) return;
       setPlaylists(next);
-      setActiveId(next[0]?.id ?? "");
-
       const params = new URLSearchParams(window.location.search);
+      setActiveId(next.find(playlist=>playlist.id===params.get("playlist"))?.id ?? next[0]?.id ?? "");
       const encoded = params.get("share");
       const publicId = params.get("public");
       if (encoded) {
@@ -81,6 +82,17 @@ export function MusicPlaylistStudio() {
   useEffect(() => {
     if (playlists.length) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(playlists));
   }, [playlists]);
+  useEffect(() => {
+    if (!active?.id) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("playlist") === active.id) return;
+    url.searchParams.set("playlist", active.id);
+    window.history.replaceState(null, "", url);
+  }, [active?.id]);
+  useEffect(()=>{
+    const id=new URLSearchParams(route.split("?")[1]||"").get("playlist");
+    if(id)setActiveId(id);
+  },[route]);
 
   useEffect(() => {
     const normalized = query.trim();
@@ -243,7 +255,7 @@ export function MusicPlaylistStudio() {
         <label className="music-playlist-search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="نام آهنگ، خواننده یا بخشی از عنوان را جست‌وجو کن…" /></label>
         {results.length > 0 && <div className="music-playlist-results">{results.map((result) => <button type="button" onClick={() => addTrack(result.imdbCode)} key={result.imdbCode}>{result.posterUrl ? <img src={mirroredImageUrl(result.posterUrl)} alt="" /> : <span />}<i><strong>{result.title}</strong><small>{result.artists?.join(" · ") || result.type}</small></i><Plus size={16} /></button>)}</div>}
         {notice && <p className="music-playlist-notice" role="status">{notice}</p>}
-        {playerTrack ? <MusicPlayer key={`${active.id}:${playerTrack.id}`} track={playerTrack} queue={tracks.slice(1)} /> : <div className="music-playlist-empty"><Shuffle size={22} /><strong>پلی‌لیستت آمادهٔ ساختن است.</strong><span>آهنگ‌ها را جست‌وجو و اضافه کن؛ پخش پشت‌سرهم، shuffle و repeat داخل پلیر در دسترس‌اند.</span></div>}
+        {playerTrack ? <MusicArtistPlaylist key={active.id} artistName={active.title} tracks={tracks}/> : <div className="music-playlist-empty"><Shuffle size={22} /><strong>پلی‌لیستت آمادهٔ ساختن است.</strong><span>آهنگ‌ها را جست‌وجو و اضافه کن؛ پخش پشت‌سرهم، shuffle و repeat داخل پلیر در دسترس‌اند.</span></div>}
         {tracks.length > 0 && <ol className="music-playlist-tracks">{tracks.map((track, index) => <li key={track.id}>{track.coverUrl ? <img src={mirroredImageUrl(track.coverUrl)} alt="" /> : <span />}<em>{String(index + 1).padStart(2, "0")}</em><div><strong>{track.persianTitle || track.title}</strong><small>{track.artists.map((artist) => artist.name).join(" · ")}</small></div><button type="button" onClick={() => updateActive({ trackIds: active.trackIds.filter((id) => id !== track.id) })} aria-label="حذف از پلی‌لیست"><Trash2 size={15} /></button></li>)}</ol>}
         {active.visibility === "public" && active.publicId && <a className="music-playlist-public-link" href={`/music/playlists/${active.publicId}`}><Globe2 size={15} /> صفحهٔ عمومی پلی‌لیست <Check size={15} /></a>}
       </>}

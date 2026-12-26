@@ -20,13 +20,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RequestPage({ searchParams }: {
-  searchParams: Promise<{ kind?: string | string[]; q?: string | string[] }>;
+  searchParams: Promise<{ kind?: string | string[]; q?: string | string[]; source?: string | string[] }>;
 }) {
-  const [locale, { kind, q }] = await Promise.all([getLocale(), searchParams]);
+  const [locale, { kind, q, source }] = await Promise.all([getLocale(), searchParams]);
   const fa = locale === "fa";
   const Back = fa ? ArrowRight : ArrowLeft;
   const initialKind = kind === "series" || kind === "music" ? kind : "film";
   const initialTitle = typeof q === "string" ? q.trim().slice(0, 160) : "";
+  const initialSource=typeof source==="string"?source.slice(0,600):"";
   return (
     <main className={styles.page} dir={fa ? "rtl" : "ltr"}>
       <header className={styles.header}>
@@ -46,6 +47,7 @@ export default async function RequestPage({ searchParams }: {
             : locale === "hi" ? "SarvNema पर नहीं मिला? बस नाम लिखें। अगर आप जानते हैं कि यह कहाँ उपलब्ध है, तो हमें बताइए। इससे खोजने में मदद मिलेगी।" : "Couldn’t find it on SarvNema? A title is enough. If you know where it’s available, a hint can help us find it."}</p>
         </div>
         <MediaRequestForm
+          initialSource={initialSource}
           key={initialKind + "/" + initialTitle}
           locale={locale}
           initialKind={initialKind}
