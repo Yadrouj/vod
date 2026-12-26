@@ -2,7 +2,7 @@
 export const APP_PAGE_KEY = 'sarvnema:app-page:v1';
 export const APP_SESSION_TTL = 7 * 86400_000;
 export type SavedAppPage = {version: 1; href: string; x: number; y: number; at: number};
-const allowedQuery = new Set(['q','type','genre','year','minYear','maxYear','minScore','sort','tab','section','artist','album','category','country','language','page','season','episode','quality','playlist','indian']);
+const allowedQuery = new Set(['q','type','genre','year','minYear','maxYear','minScore','sort','tab','section','collection','artist','album','category','country','language','page','season','episode','quality','playlist','indian']);
 export function appPageHref(raw: string): string | null {
   if (!raw.startsWith('/') || raw.startsWith('//') || /[\\\u0000-\u0020]/.test(raw) || raw.length > 4000) return null;
   try {

@@ -19,7 +19,7 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.rail { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; }
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: max(150px, calc((100% - 84px) / 8)); gap: 12px; padding: 3px 0 8px; }
 .card { min-width: 0; display: block; text-decoration: none; color: inherit; scroll-snap-align: start; }
 .art {
   position: relative;
@@ -73,16 +73,7 @@
 .card:is(:hover, :focus-visible) .play { background: #fff3cc; }
 @media (max-width: 1120px) {
   .rail {
-    grid-template-columns: none;
-    grid-auto-flow: column;
     grid-auto-columns: clamp(127px, 28vw, 155px);
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scroll-snap-type: x proximity;
-    scrollbar-width: thin;
-    scrollbar-color: #ffffff36 transparent;
-    padding: 4px 4px 10px;
-    margin-inline: -4px;
   }
 }
 @media (max-width: 600px) {

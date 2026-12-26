@@ -17,10 +17,13 @@ export const metadata: Metadata = titleMetadata({
   keywords: ["فیلم جدید", "سریال جدید", "قسمت جدید سریال", "اخبار فیلم", "اخبار سریال", "انتشار جدید"],
 });
 
-export default async function UpdatesPage() {
+export default async function UpdatesPage({ searchParams }: { searchParams: Promise<{kind?: string}> }) {
   const [locale, updates] = await Promise.all([getLocale(), loadReleaseUpdates()]);
   const verifiedItems = selectFreshReleaseUpdates(updates.items);
-  const displayItems = verifiedItems;
+  const episodes = (await searchParams).kind === "episodes";
+  const displayItems = episodes
+    ? verifiedItems.filter(item => item.status === "available" && item.kind === "episode" && item.changeType === "new-episode")
+    : verifiedItems;
   const t = getDictionary(locale);
   const isFa = locale === "fa";
   return (
@@ -42,9 +45,10 @@ export default async function UpdatesPage() {
               <i className="dot" />
               <span>{displayItems.filter((item) => item.status === "coming-soon").length} {isFa ? "به‌زودی" : "coming soon"}</span>
             </div>
-            <h1>{isFa ? "تازه‌ها و به‌روزرسانی‌ها" : "New & updated"}</h1>
+            <h1>{episodes ? (isFa ? "قسمت‌های جدید" : locale === "hi" ? "नए एपिसोड" : "New episodes")
+              : isFa ? "تازه‌ها و به‌روزرسانی‌ها" : locale === "hi" ? "नया और अपडेट किया गया" : "New & updated"}</h1>
             <p className="muted updates-intro">
-              {isFa
+              {episodes ? (isFa ? "تازه‌ترین قسمت‌های اضافه‌شده، با شماره فصل و قسمت" : locale === "hi" ? "हाल ही में जोड़े गए एपिसोड, सीज़न और एपिसोड नंबर के साथ" : "Recently added episodes, with season and episode numbers") : isFa
                 ? "قسمت جدید، کیفیت تازه یا اضافه‌شدن یک عنوان به آرشیو؛ روی هر کارت مشخص است چه چیزی تغییر کرده. بررسی مجدد یک لینک، انتشار جدید نیست."
                 : "New episodes, qualities and additions to the archive. Each card explains what changed; rechecking a link is not a new release."}
             </p>

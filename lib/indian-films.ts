@@ -19,6 +19,7 @@ function stableOrder(a: Card, b: Card) {
  * are not release dates, so never present those timestamps as premieres. */
 export function indianFilmShelves(
   items: readonly Card[], updates: readonly Release[] = [], now = Date.now(), excluded: ReadonlySet<string> = new Set(),
+  full = false,
 ): IndianShelves {
   const releases = new Map<string, Release>();
   for (const release of updates) {
@@ -52,12 +53,17 @@ export function indianFilmShelves(
       used.add(id);
       used.add(title);
       selected.push(item);
-      if (selected.length === shelfSize) break;
+      if (!full && selected.length === shelfSize) break;
     }
     return selected;
   }
   const top = take(candidates.filter(item => (item.imdbVotes ?? 0) >= minVotes && (item.imdbRating ?? 0) > 0)
     .sort((a, b) => b.imdbRating! - a.imdbRating! || stableOrder(a, b)));
+  if (full) {
+    // Exclude only the titles already visible on the top shelf.
+    used.clear();
+    take(top.slice(0, shelfSize));
+  }
   const latest = take(candidates.sort((a, b) => b.year! - a.year!
     || (dates.get(b) ?? 0) - (dates.get(a) ?? 0) || stableOrder(a, b)));
   return { top, latest };

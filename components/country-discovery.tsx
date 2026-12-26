@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { countryName, validCountry } from "@/lib/country-discovery";
 import { PosterCard, type PosterCardData } from "./poster-card";
-import { PosterRailControls } from "./poster-rail-controls";
+import { FilmRail } from "./poster-rail-controls";
 import type { Locale } from "@/lib/i18n";
 
 const STORAGE = "sarvnema:discovery-country";
@@ -54,7 +54,7 @@ export function CountryDiscovery({ locale }: { locale: Locale }) {
     {loading && preference === "auto" && <p className="country-empty" role="status">{fa ? "در حال بررسی کشور اتصال…" : locale === "hi" ? "कनेक्शन का देश पता कर रहे हैं…" : "Checking connection country…"}</p>}
     {loading && preference !== "off" && preference !== "auto" && <div className="country-skeleton" role="status" aria-label={fa ? "دریافت فیلم‌ها" : locale === "hi" ? "फ़िल्में लोड हो रही हैं" : "Loading films"}>{[0, 1, 2, 3].map(i => <span key={i} />)}</div>}
     {failed && preference !== "off" && <button className="country-retry" type="button" onClick={() => setAttempt(x => x + 1)}><RefreshCw size={16} />{fa ? "دریافت نشد؛ تلاش دوباره" : locale === "hi" ? "लोड नहीं हो सका। फिर कोशिश करें" : "Could not load. Retry"}</button>}
-    {!loading && !failed && preference !== "off" && data && (data.items.length ? <div className="poster-rail-viewport"><div className="poster-rail" id="country-film-rail">{data.items.map(item => <PosterCard key={item.imdbCode || item.id} item={item} locale={locale} />)}</div><PosterRailControls railId="country-film-rail" /></div> : <p className="country-empty">{data.country ? (fa ? "فعلاً فیلمی برای این کشور در آرشیو نیست؛ کشور دیگری انتخاب کن." : locale === "hi" ? "इस देश की फ़िल्में अभी उपलब्ध नहीं हैं। कोई दूसरा देश चुनें।" : "No films for this country yet. Try another country.") : (fa ? "کشور اتصال مشخص نیست؛ کشور موردعلاقه‌ات را انتخاب کن." : locale === "hi" ? "देश का पता नहीं चला। अपनी पसंद का देश चुनें।" : "Connection country is unknown. Choose a country you enjoy.")}</p>)}
+    {!loading && !failed && preference !== "off" && data && (data.items.length ? <FilmRail locale={locale} id="country-film-rail" label={data.name}>{data.items.map(item => <PosterCard key={item.imdbCode || item.id} item={item} locale={locale} />)}</FilmRail> : <p className="country-empty">{data.country ? (fa ? "فعلاً فیلمی برای این کشور در آرشیو نیست؛ کشور دیگری انتخاب کن." : locale === "hi" ? "इस देश की फ़िल्में अभी उपलब्ध नहीं हैं। कोई दूसरा देश चुनें।" : "No films for this country yet. Try another country.") : (fa ? "کشور اتصال مشخص نیست؛ کشور موردعلاقه‌ات را انتخاب کن." : locale === "hi" ? "देश का पता नहीं चला। अपनी पसंद का देश चुनें।" : "Connection country is unknown. Choose a country you enjoy.")}</p>)}
     {preference === "off" && <Link className="country-empty" href="/browse">{fa ? "دیدن همه فیلم‌ها بدون شخصی‌سازی" : locale === "hi" ? "निजी सुझावों के बिना सभी फ़िल्में देखें" : "Explore all films without personalization"}</Link>}
   </section>;
 }

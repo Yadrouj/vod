@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FilmRail } from "./poster-rail-controls";
 import { DEFAULT_LOCALE, getDictionary, type Locale } from "@/lib/i18n";
 import { sizedImageUrl } from "@/lib/image-url";
 import type { VodNewsItem, VodNewsPayload } from "@/lib/news";
@@ -22,7 +23,7 @@ export function NewsRail({ items, daily, locale = DEFAULT_LOCALE }: { items: Vod
       </div>
 
       <Link className="view-all" href="/mag#iran-box-office">{locale === "fa" ? "جدول گیشه، تغییر فروش روزانه و قیمت بلیت در مجله ←" : locale === "hi" ? "बॉक्स ऑफ़िस, रोज़ के आँकड़े और टिकट के दाम पत्रिका में देखें →" : "Box office, daily changes and ticket prices in the magazine →"}</Link>
-      <div className="news-rail">
+      <FilmRail className="news-rail" label={t.home.newsTitle} locale={locale}>
         {items.slice(0, 10).map((item, index) => {
           const content = <>
             {item.imageUrl && (
@@ -52,7 +53,7 @@ export function NewsRail({ items, daily, locale = DEFAULT_LOCALE }: { items: Vod
           }
           return <a key={item.id} className={`news-card news-card-${index % 3}`} href={item.url} target="_blank" rel="noreferrer">{content}</a>;
         })}
-      </div>
+      </FilmRail>
     </section>
   );
 }

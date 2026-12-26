@@ -3,7 +3,7 @@ import { isAwaitingTitleLinks } from "./title-availability";
 import type { VodCard } from "./types";
 
 /** The international row represents a different production country with each pick. */
-export function worldCinema(items: readonly VodCard[], featured: ReadonlySet<string>, now = Date.now()) {
+export function worldCinema(items: readonly VodCard[], featured: ReadonlySet<string>, now = Date.now(), limit = 12) {
   const year = new Date(now).getUTCFullYear();
   const countries = new Set<string>();
   const ids = new Set<string>();
@@ -19,7 +19,7 @@ export function worldCinema(items: readonly VodCard[], featured: ReadonlySet<str
     countries.add(country);
     ids.add(film.imdbCode);
     films.push(film);
-    if (films.length === 12) break;
+    if (films.length === limit) break;
   }
   return films;
 }

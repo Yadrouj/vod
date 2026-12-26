@@ -28,7 +28,7 @@ export function ReleaseUpdatesRail({ items, locale, generatedAt, asOf, variant =
           <h2 id={headingId}>{episodes ? (fa ? "قسمت‌های جدید" : locale === "hi" ? "नए एपिसोड" : "New episodes") : (fa ? "تازه‌ها و به‌روزرسانی‌ها" : locale === "hi" ? "नया और अपडेट किया गया" : "New & updated")}</h2>
           <p className="muted">{episodes ? (fa ? "تازه‌ترین قسمت‌های اضافه‌شده، با شماره فصل و قسمت" : locale === "hi" ? "हाल ही में जोड़े गए एपिसोड, सीज़न और एपिसोड नंबर के साथ" : "Recently added episodes, with season and episode numbers") : (fa ? "کیفیت‌های جدید و عنوان‌هایی که به آرشیو اضافه شده‌اند." : locale === "hi" ? "नई वीडियो क्वालिटी और संग्रह में हाल ही में जुड़ी फ़िल्में व सीरीज़।" : "New qualities and recent additions to the archive.")}</p>
         </div>
-        <Link className="view-all" href="/updates">{fa ? "همه تغییرات" : locale === "hi" ? "सभी अपडेट" : "All updates"} <ArrowUpLeft size={16} aria-hidden="true" /></Link>
+        <Link className="view-all" href={episodes ? "/updates?kind=episodes" : "/updates"}>{episodes ? (fa ? "همه قسمت‌ها" : locale === "hi" ? "सभी एपिसोड" : "All episodes") : (fa ? "همه تغییرات" : locale === "hi" ? "सभी अपडेट" : "All updates")} <ArrowUpLeft size={16} aria-hidden="true" /></Link>
       </div>
       <div className="release-update-summary">
         {thisWeek.length > 0 && <span>{thisWeek.length.toLocaleString(fa ? "fa-IR" : locale === "hi" ? "hi-IN" : "en-US")} {fa ? "عنوان به‌روز در ۷ روز گذشته" : locale === "hi" ? "शीर्षक पिछले 7 दिनों में अपडेट हुए" : "titles updated in the last 7 days"}</span>}

@@ -23,6 +23,8 @@ import { browseVodIndex, loadOldIranianVodIndex, loadVodIndex, queryString, SECT
 import { hubForBrowse } from '@/lib/site-navigation';
 import { EntityFaqSection } from '@/components/entity-faq';
 import { facetLabel, facetOptions, facetValue } from '@/lib/catalog-facets.mjs';
+import { homeCollection } from "@/lib/home-shelves";
+import { notFound } from "next/navigation";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -39,6 +41,10 @@ const defaultMetadata: Metadata = titleMetadata({
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const params = normalizeParams(await searchParams);
+  if (params.collection) {
+    const collection = await homeCollection(params.collection, await getLocale());
+    return { title: collection?.title, robots: { index: false, follow: true } };
+  }
   const hub = hubForBrowse(params);
   if (params.q) return { ...titleMetadata({ title: `جستجوی «${params.q.slice(0, 80)}» در فیلم‌ها و سریال‌ها`, description: 'نتایج جستجوی آرشیو سرونما همراه با پیشنهاد املایی و فیلترهای فیلم و سریال.', pathname: `/browse?q=${encodeURIComponent(params.q.slice(0, 120))}` }), robots: { index: false, follow: true } };
   return hub ? titleMetadata({ title: hub.title, description: hub.description, pathname: hub.href }) : defaultMetadata;
@@ -49,7 +55,9 @@ export default async function BrowsePage({ searchParams }: Props) {
   const t = getDictionary(locale);
   const params = normalizeParams(await searchParams);
   const index = params.section === "old-iranian-films" ? await loadOldIranianVodIndex() : await loadVodIndex();
-  const result = browseVodIndex(index, params, ARCHIVE_PAGE_SIZE, params.q ? await loadSearchRankingSignals() : {});
+  const collection = params.collection ? await homeCollection(params.collection, locale) : null;
+  if (params.collection && !collection) notFound();
+  const result = browseVodIndex(index, params, ARCHIVE_PAGE_SIZE, params.q ? await loadSearchRankingSignals() : {}, collection?.items);
   const batch = Math.min(5, Math.max(1, Math.floor(Number(params.batch)) || 1));
   const archiveQuery = new URLSearchParams(Object.entries(params).filter(([key]) => key !== "batch")).toString();
   const sectionTitle = t.home.sections[result.section as keyof typeof t.home.sections]?.title;
@@ -70,7 +78,7 @@ export default async function BrowsePage({ searchParams }: Props) {
 
           <ArchiveForm key={archiveQuery}>
             <div className="browse-title">
-              <h1>{title}</h1>
+              <h1>{collection?.title ?? title}</h1>
               <div className="meta">
                 <span>{formatNumber(result.total, locale)} {t.common.titles}</span>
                 <i className="dot" />
@@ -78,6 +86,7 @@ export default async function BrowsePage({ searchParams }: Props) {
               </div>
             </div>
             <input type="hidden" name="section" value={result.section === "all" ? "" : result.section} />
+            {collection && <input type="hidden" name="collection" value={params.collection} />}
             <SearchSuggest defaultValue={params.q ?? ""} placeholder={t.browse.searchPlaceholder} locale={locale} />
             <button className="browse-search-submit" type="submit">{t.common.search}</button>
             <div className={styles.toolbar}>
@@ -105,7 +114,7 @@ export default async function BrowsePage({ searchParams }: Props) {
                   </label>
                   <div className="browse-filter-actions">
                     <button className="chip active" type="submit">{t.common.apply}</button>
-                    <Link className="chip" href={`/browse${result.section === "all" ? "" : `?section=${result.section}`}`}>
+                    <Link className="chip" href={`/browse${queryString({ collection: params.collection, section: result.section })}`}>
                       {t.common.reset}
                     </Link>
                   </div>
@@ -188,7 +197,7 @@ export default async function BrowsePage({ searchParams }: Props) {
         {params.q && <div className="browse-search-order"><p>{locale === "fa" ? "نزدیک‌ترین عنوان‌ها، با اولویت امتیاز IMDb و سال ساخت" : "Closest titles first, ranked by IMDb and release year"}</p><nav aria-label={locale === "fa" ? "نوع نتیجه" : "Result type"}>
           {(["all", "movie", "series"] as const).map((kind) => <Link key={kind} className={`chip ${params.type === kind || kind === "all" && !params.type ? "active" : ""}`} href={`/browse${queryString({ ...params, type: kind, page: 1 })}`}>{kind === "all" ? t.common.all : kind === "movie" ? t.common.movie : t.common.series}</Link>)}
         </nav></div>}
-        <ArchiveResults key={archiveQuery} initial={result.items.slice(0, batch * ARCHIVE_BATCH_SIZE).map(archiveCard)} totalInPage={result.items.length} query={archiveQuery} page={result.page} locale={locale} grouped={false} />
+        <ArchiveResults key={locale + ":" + archiveQuery} initial={result.items.slice(0, batch * ARCHIVE_BATCH_SIZE).map(archiveCard)} totalInPage={result.items.length} query={archiveQuery} page={result.page} locale={locale} grouped={false} />
 
         <nav className="pagination" aria-label={locale === "fa" ? "صفحه‌بندی آرشیو" : "Archive pagination"}>
           {result.page > 1 && (
@@ -206,7 +215,7 @@ export default async function BrowsePage({ searchParams }: Props) {
           )}
         </nav>
         <EntityFaqSection items={[
-          { question: `چطور در ${title} جستجو کنم؟`, answer: 'نام فارسی یا اصلی اثر را وارد کنید؛ پیشنهادهای املایی و فیلترهای نوع، ژانر، کشور، سال و امتیاز به محدودکردن انتخاب‌ها کمک می‌کنند. صفحهٔ مستقل هر اثر، اطلاعات عوامل و وضعیت نسخه‌ها را نشان می‌دهد.' },
+          { question: `چطور در ${collection?.title ?? title} جستجو کنم؟`, answer: 'نام فارسی یا اصلی اثر را وارد کنید؛ پیشنهادهای املایی و فیلترهای نوع، ژانر، کشور، سال و امتیاز به محدودکردن انتخاب‌ها کمک می‌کنند. صفحهٔ مستقل هر اثر، اطلاعات عوامل و وضعیت نسخه‌ها را نشان می‌دهد.' },
           { question: 'آیا همهٔ عنوان‌های این فهرست لینک پخش دارند؟', answer: 'خیر؛ فهرست شامل معرفی آثار و نسخه‌های ثبت‌شده است. وضعیت به‌زودی، منابع موجود و محدودیت دسترسی را در صفحهٔ همان فیلم یا سریال بررسی کنید.' },
         ]} />
       </section>

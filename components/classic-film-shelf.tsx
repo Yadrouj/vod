@@ -1,11 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Film, Play } from "lucide-react";
-import { classicSource, classicSources } from "@/lib/classic-sources";
+import { classicSources } from "@/lib/classic-sources";
 import type { Locale } from "@/lib/i18n";
 import { sizedImageUrl } from "@/lib/image-url";
-import type { VodCard } from "@/lib/types";
+import { classicHomeFilms } from "@/lib/classic-home";
+export { classicHomeFilms };
 import { ShelfAnchor } from "./shelf-anchor";
+import { FilmRail } from "./poster-rail-controls";
 import styles from "./landing-film-shelves.module.css";
 
 const labels = {
@@ -23,21 +25,6 @@ const labels = {
   },
 };
 
-type Candidate = Pick<VodCard, "imdbCode" | "posterUrl" | "year" | "imdbVotes">;
-
-// Archive cards may have zero links before the reviewed sources are applied on /watch.
-export function classicHomeFilms(archive: readonly Candidate[], featured: ReadonlySet<string>) {
-  return archive.flatMap(({ imdbCode, posterUrl, year, imdbVotes }) => {
-    const source = classicSource(imdbCode);
-    if (!source || !posterUrl || featured.has(imdbCode)) return [];
-    if (!source.files.length && !(source.checkedAt && (source.aparat || source.archiveId))) return [];
-    return [{
-      imdbCode, posterUrl, year, votes: imdbVotes ?? 0, fa: source.fa, en: source.en,
-      persianYear: source.year, direct: source.files.length > 0,
-    }];
-  }).sort((a, b) => b.votes - a.votes || a.imdbCode.localeCompare(b.imdbCode)).slice(0, 8);
-}
-
 export function ClassicFilmShelf({ films, locale }: { films: ReturnType<typeof classicHomeFilms>; locale: Locale }) {
   if (!films.length) return null;
   const copy = labels[locale];
@@ -54,7 +41,7 @@ export function ClassicFilmShelf({ films, locale }: { films: ReturnType<typeof c
         </div>
         <Link href="/classics" prefetch={false}>{copy.all(numbers.format(classicSources.length))}</Link>
       </header>
-      <div className={styles.rail}>
+      <FilmRail className={styles.rail} label={copy.title} locale={locale}>
         {films.map(film => {
           const title = locale === "fa" ? film.fa : film.en;
           const poster = sizedImageUrl(film.posterUrl, 320);
@@ -74,7 +61,7 @@ export function ClassicFilmShelf({ films, locale }: { films: ReturnType<typeof c
             </span>
           </Link>;
         })}
-      </div>
+      </FilmRail>
     </section>
   </div>;
 }

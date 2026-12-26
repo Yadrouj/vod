@@ -12601,8 +12601,6 @@ img.news-card-backdrop {
 .home-stack .poster-rail {
   gap: 8px;
   padding-bottom: 10px;
-  scroll-behavior: smooth;
-  scroll-snap-type: x proximity;
 }
 
 .poster-rail-tools {
@@ -12628,15 +12626,16 @@ img.news-card-backdrop {
 
 .poster-rail-arrow {
   position: absolute;
-  top: 50%;
+  top: 45%;
   z-index: 4;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 0;
+  cursor: pointer;
   border-radius: 50% !important;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(5, 25, 22, .84);
   color: #fff;
   backdrop-filter: blur(14px) saturate(130%);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
@@ -12645,7 +12644,8 @@ img.news-card-backdrop {
 }
 
 .poster-rail-arrow:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: #9ce8cb;
+  color: #06291f;
 }
 
 .poster-rail-arrow-left { left: 10px; }
@@ -12668,52 +12668,44 @@ img.news-card-backdrop {
 .poster-rail-viewport {
   position: relative;
   min-width: 0;
-  overflow: hidden;
+  max-width: 100%;
 }
 
-.home-stack .poster-rail .poster {
-  flex-basis: clamp(152px, 15vw, 202px);
-  scroll-snap-align: start;
+.poster-rail-viewport > [data-film-track] {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-behavior: smooth;
+  scroll-snap-type: none;
+  scrollbar-width: none;
+  user-select: none;
 }
 
-@media (min-width: 761px) {
-  .home-stack .poster-rail {
-    display: grid !important;
-    grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
-    gap: 12px;
-    overflow: visible;
-    padding-bottom: 0;
-  }
-
-  .home-stack .poster-rail .poster {
-    min-width: 0;
-    width: 100% !important;
-    flex-basis: auto;
-  }
+.poster-rail-viewport > [data-film-track]::-webkit-scrollbar { display: none; }
+.poster-rail-viewport > [data-film-track][data-dragging] {
+  scroll-behavior: auto;
+  cursor: grabbing;
 }
-
-@media (min-width: 621px) and (max-width: 760px) {
-  .home-stack .poster-rail {
-    display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 12px;
-    overflow: visible;
-  }
-
-  .home-stack .poster-rail .poster {
-    min-width: 0;
-    width: 100% !important;
-    flex-basis: auto;
-  }
+.poster-rail-viewport :is([data-film-track], .poster-rail-arrow, [data-film-track] > a):focus-visible {
+  outline: 2px solid #9ce8cb;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .poster-rail-viewport > [data-film-track] { scroll-behavior: auto; }
+}
+@media (max-width: 760px) {
+  .poster-rail-arrow { width: 36px; height: 36px; }
+  .poster-rail-arrow-left { left: 3px; }
+  .poster-rail-arrow-right { right: 3px; }
+  .home-stack .poster-rail .poster { flex: 0 0 148px; }
 }
 
 /* Movie rows: compact horizontal rails, with the full catalog behind View all. */
 @media (min-width: 761px) {
   .home-stack .poster-rail {
-    display: flex !important;
-    grid-template-columns: none !important;
     gap: 12px;
-    overflow: hidden;
     padding-bottom: 4px;
   }
 

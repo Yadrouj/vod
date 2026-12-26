@@ -164,7 +164,10 @@ export function pickHero(index: VodCatalogIndex): VodCard | null {
   );
 }
 
-export function browseVodIndex(index: VodCatalogIndex, params: BrowseParams, requestedPageSize = 30, signals: SearchRankingSignals = {}) {
+export function browseVodIndex(
+  index: VodCatalogIndex, params: BrowseParams, requestedPageSize = 30, signals: SearchRankingSignals = {},
+  collection?: readonly VodCard[],
+) {
   const pageSize = Math.min(200, Math.max(1, Math.floor(requestedPageSize) || 30));
   const requestedPage = Number(params.page ?? "1");
   const currentPage = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1;
@@ -183,8 +186,8 @@ export function browseVodIndex(index: VodCatalogIndex, params: BrowseParams, req
   // The film and series hubs use the same rating order as the corresponding
   // home shelves. Reuse it for each page and each incremental archive batch.
   const order = section !== "all" ? section : type === "movie" ? "best-movies" : type === "series" ? "best-series" : "all";
-  const sectioned = search && section==="all" ? search.items : selectSection(index.items, order);
-  const matchingIds = search && section!=="all" ? new Set(search.items.map(item => item.imdbCode)) : null;
+  const sectioned = collection ?? (search && section==="all" ? search.items : selectSection(index.items, order));
+  const matchingIds = search && (collection !== undefined || section !== "all") ? new Set(search.items.map(item => item.imdbCode)) : null;
   const filtered = sectioned.filter((item) => {
     const matchesQuery = !matchingIds || matchingIds.has(item.imdbCode);
 

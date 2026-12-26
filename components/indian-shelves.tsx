@@ -5,6 +5,7 @@ import { sizedImageUrl } from "@/lib/image-url";
 import { localizedTitle } from "@/lib/title-display";
 import type { IndianShelves } from "@/lib/indian-films";
 import { ShelfAnchor } from "./shelf-anchor";
+import { FilmRail } from "./poster-rail-controls";
 import styles from "./landing-film-shelves.module.css";
 
 const hindiTitles: Record<string, string> = {
@@ -45,11 +46,11 @@ export function IndianFilmShelves({ shelves, locale }: { shelves: IndianShelves;
             <h2 id={id + "-title"}>{labels[kind]}</h2>
             <p>{top ? labels.votes : labels.year}</p>
           </div>
-          <Link href={`/browse?country=India&type=movie&section=${section}`} prefetch={false} aria-label={labels.all + " · " + labels[kind]}>
+          <Link href={`/browse?country=India&type=movie&section=${section}&collection=${id}`} prefetch={false} aria-label={labels.all + " · " + labels[kind]}>
             {labels.all}
           </Link>
         </header>
-        <div className={styles.rail}>
+        <FilmRail className={styles.rail} locale={locale} label={labels[kind]}>
           {shelves[kind].map((item, index) => {
             const key = item.imdbCode || item.id;
             const title = locale === "hi" ? hindiTitles[key] ?? item.title : localizedTitle(item, locale);
@@ -68,7 +69,7 @@ export function IndianFilmShelves({ shelves, locale }: { shelves: IndianShelves;
               </span>
             </Link>;
           })}
-        </div>
+        </FilmRail>
       </section>;
     })}
   </section>;
