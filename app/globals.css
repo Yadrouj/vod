@@ -12716,18 +12716,17 @@ img.news-card-backdrop {
   }
 }
 
-@media (min-width: 761px) {
+@media (min-width: 621px) {
   .home-stack .news-rail {
     display: flex;
-    overflow: hidden;
     gap: 12px;
   }
 
   .home-stack .news-card {
     flex: 0 0 clamp(248px, 20vw, 320px);
     width: clamp(248px, 20vw, 320px);
-    min-height: 360px;
-    height: 360px;
+    min-height: clamp(270px, 42vw, 360px);
+    height: clamp(270px, 42vw, 360px);
   }
 }
 

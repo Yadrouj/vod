@@ -37,6 +37,10 @@ async function exercise(page, locale, width) {
   // The streamed cards are visible before React has attached the controls.
   await next.waitFor({ state: "visible", timeout: 90000 });
   await page.evaluate(() => document.fonts.ready);
+  const blocked = await page.locator(".home-stack [data-film-track]").evaluateAll(tracks =>
+    tracks.filter(track => track.scrollWidth > track.clientWidth + 1 &&
+      !["auto", "scroll"].includes(getComputedStyle(track).overflowX)).map(track => track.className));
+  assert.deepEqual(blocked, [], context + " overflowing rows must accept native gestures");
   const center = async () => {
     await rail.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
     await rail.hover({ trial: true });
