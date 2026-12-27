@@ -191,9 +191,18 @@ async function runCycle() {
   }
 }
 
+export function maintenanceCommand(job) {
+  // These three .mjs scripts import lib/episode-metadata.ts. The checkout
+  // worker uses plain Node, unlike the app's tsx process.
+  const loader = ["episode-images", "episode-images-tmdb", "episode-image-cache"].includes(job.id)
+    ? ["--import", "tsx"] : [];
+  return [...loader, job.script, ...(job.args || []),
+    ...(FULL && ["f2my", "music", "public-video"].includes(job.id) ? ["--full"] : [])];
+}
+
 export async function runJob(job, deadline, day) {
   await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [job.script, ...(job.args || []), ...(FULL && ["f2my", "music", "public-video"].includes(job.id) ? ["--full"] : [])], {
+    const child = spawn(process.execPath, maintenanceCommand(job), {
       cwd: ROOT, windowsHide: true, detached: process.platform !== "win32", stdio: "inherit",
       env: { ...process.env, MAINTENANCE_RUN_DAY: FORCE || CATALOG_NOW ? "" : day, MAINTENANCE_DEADLINE: String(deadline), DAILY_MUSIC_SKIP_MELOOBIT: "1", DAILY_RELEASE_SKIP_NEWS: "1", DAILY_RELEASE_SKIP_TRENDING: "1" },
     });

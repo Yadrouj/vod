@@ -4,6 +4,7 @@ import { combineMusicLibraries, loadHostedMusic, withHostedRecovery } from "./ho
 import { readFileSnapshot, type FileSnapshot } from "./file-snapshot";
 import { compareMusicPopularityYear, exactMusicArtist, matchingMusicArtists, musicTextMatches } from "./music-search-ranking";
 import { mergeMelodifyCatalog, withRecoveredMusicSources } from "./music-library-merge";
+import { withCatalogRecovery } from "./music-catalog-recovery";
 import { availableMusicLibrary } from "./music-library-availability";
 import { hasMusicPlayback } from "./music-availability";
 import { searchText, TypoSearchIndex, type SearchMatches } from "./typo-search";
@@ -391,7 +392,11 @@ async function loadMusicSnapshot<T extends MusicIndex>(file: string, snapshot: F
       const [info, library, creators] = await Promise.all([stat(file), loadMelodifyCatalog(), loadCreatorProfiles()]);
       if (snapshot.value && snapshot.mtimeMs === info.mtimeMs && snapshot.library === library && snapshot.identities === creators) return snapshot.value;
       const base = JSON.parse(await readFile(file, "utf8")) as T;
-      const merged = mergeMelodifyCatalog(applyCurrentMusicReleases(base), library);
+      const current = applyCurrentMusicReleases(base);
+      // Only complete song lists can disambiguate recordings. Keep the compact
+      // homepage and landing snapshots independent of catalogue reconciliation.
+      const complete = file === DATA_FILE || file === ARTIST_DATA_FILE;
+      const merged = mergeMelodifyCatalog(current, complete ? withCatalogRecovery(current, library) : library);
       const value = groupMusicCatalog(applyMusicReleaseBundle(merged, susanRoshanRelease), creators.singers);
       Object.assign(snapshot, { value, mtimeMs: info.mtimeMs, library, identities: creators });
       return value;

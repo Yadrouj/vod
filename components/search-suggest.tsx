@@ -8,6 +8,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSS
 import { DEFAULT_LOCALE, getDictionary, type Locale, typeLabel } from "@/lib/i18n";
 import { sizedImageUrl } from "@/lib/image-url";
 import type { SearchKind } from "@/lib/vod-search-order";
+import { archiveFilters, archiveSearchHref } from "@/lib/browse-search";
 import { VoiceSearch } from "./voice-search";
 import { SearchCorrections } from "./search-corrections";
 import styles from "./search-suggest.module.css";
@@ -31,6 +32,7 @@ export function SearchSuggest({
   portal = false,
   maxItems = 14,
   fixedKind,
+  archiveQuery,
   contained = false,
   includeMusic = false,
   onQueryChange,
@@ -48,6 +50,7 @@ export function SearchSuggest({
   portal?: boolean;
   maxItems?: number;
   fixedKind?: SearchKind;
+  archiveQuery?: string;
   contained?: boolean;
   includeMusic?: boolean;
   onQueryChange?: (query: string) => void;
@@ -65,7 +68,32 @@ export function SearchSuggest({
   const [corrections, setCorrections] = useState<string[]>([]);
   const [matchedQuery, setMatchedQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [kind, setKind] = useState<SearchKind>("all");
+  const [kind, setKind] = useState<SearchKind>(() => {
+    const type = new URLSearchParams(archiveQuery).get("type");
+    return type === "movie" || type === "series" ? type : "all";
+  });
+  const [scope, setScope] = useState(() => archiveFilters(new URLSearchParams(archiveQuery)).toString());
+  useEffect(() => {
+    if (archiveQuery === undefined) return;
+    const form = inputRef.current?.form;
+    if (!form) return;
+    const sync = () => {
+      const data = new FormData(form);
+      const type = data.get("type");
+      setKind(type === "movie" || type === "series" ? type : "all");
+      setScope(archiveFilters(data).toString());
+    };
+    form.addEventListener("change", sync);
+    return () => form.removeEventListener("change", sync);
+  }, [archiveQuery]);
+  function chooseKind(value: SearchKind) {
+    if (archiveQuery !== undefined) {
+      const form = mobileExpanded ? originalForm.current : inputRef.current?.form;
+      const select = form?.elements.namedItem("type");
+      if (select instanceof HTMLSelectElement) select.value = value;
+    }
+    setKind(value);
+  }
   const cinemaSearch = endpoint.split("?")[0] === "/api/suggest";
   const effectiveKind = fixedKind ?? kind;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -145,7 +173,7 @@ export function SearchSuggest({
     if (!menuOpen) return;
 
     const controller = new AbortController();
-    const key=JSON.stringify([query.trim(),endpoint,effectiveKind,includeMusic,maxItems,locale]);
+    const key=JSON.stringify([query.trim(),endpoint,effectiveKind,includeMusic,maxItems,locale,scope]);
     function display(data: SuggestResponse, pending=false, reset=true) {
       if(controller.signal.aborted) return;
       setFailure(""); setCorrections(data.corrections ?? []); setMatchedQuery(data.matchedQuery ?? "");
@@ -168,6 +196,7 @@ export function SearchSuggest({
         suggest: "spelling-v4",
       });
       if (cinemaSearch) {
+        for (const [key, value] of new URLSearchParams(scope)) params.set(key, value);
         params.set("type", effectiveKind);
         // Keep old grouped responses in browser/edge caches off the new URL.
         params.set("sort", "title-imdb-year-v2");
@@ -213,7 +242,7 @@ export function SearchSuggest({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [cinemaSearch, endpoint, effectiveKind, includeMusic, locale, maxItems, query, menuOpen, onExactArtist]);
+  }, [cinemaSearch, endpoint, effectiveKind, includeMusic, locale, maxItems, query, menuOpen, onExactArtist, scope]);
 
   useLayoutEffect(() => {
     if (activeIndex < 0 || !keyboardSelection.current) return;
@@ -393,7 +422,7 @@ export function SearchSuggest({
       {cinemaSearch && fixedKind === undefined && !mobileExpanded && <div className="suggest-type-filters" role="group" aria-label={locale === "fa" ? "نوع نتیجه" : locale === "hi" ? "नतीजों का प्रकार" : "Result type"}>
         {(["all", "movie", "series"] as const).map((value) => <button key={value} type="button" aria-pressed={kind === value} onClick={() => {
           if (value === kind) return;
-          setKind(value); setItems([]); setActiveIndex(-1); setLoading(true); inputRef.current?.focus();
+          chooseKind(value); setItems([]); setActiveIndex(-1); setLoading(true); inputRef.current?.focus();
         }}>{value === "all" ? t.common.all : typeLabel(value, locale)}</button>)}
       </div>}
       {!loading && <SearchCorrections corrections={corrections} matchedQuery={matchedQuery} locale={locale} onSelect={value => { updateQuery(value); inputRef.current?.focus(); }} />}
@@ -442,7 +471,7 @@ export function SearchSuggest({
       {!contained && !mobileExpanded && !loading && !visibleItems.length &&
         <SearchActions compact locale={locale} query={query} kind={cinemaSearch ? effectiveKind : "music"} onNavigate={closeSearch} />}
       {visibleItems.length > 0 && (
-        <Link prefetch={false} className="suggest-view-all" href={exactArtist?.href || (onlyMusicMatches ? `/music?q=${encodeURIComponent(query.trim())}` : `${viewAllHref(query.trim())}${cinemaSearch && effectiveKind !== "all" ? `&type=${effectiveKind}` : ""}`)} onClick={() => { rememberSearch(query); closeSearch(); onNavigate?.(); }}>
+        <Link prefetch={false} className="suggest-view-all" href={archiveQuery !== undefined ? archiveSearchHref(scope, query, effectiveKind) : exactArtist?.href || (onlyMusicMatches ? `/music?q=${encodeURIComponent(query.trim())}` : `${viewAllHref(query.trim())}${cinemaSearch && effectiveKind !== "all" ? `&type=${effectiveKind}` : ""}`)} onClick={() => { rememberSearch(query); closeSearch(); onNavigate?.(); }}>
           <span>{exactArtist ? (locale==='fa'?'همهٔ آثار این خواننده':locale === "hi" ? "इस कलाकार के सभी गाने" : 'All tracks by this artist') : onlyMusicMatches ? (locale === "fa" ? "همهٔ نتایج موسیقی" : locale === "hi" ? "संगीत के सभी नतीजे" : "All music results") : copy.viewAll}</span>
           <ArrowUpRight size={17} aria-hidden="true" />
         </Link>
@@ -501,7 +530,7 @@ export function SearchSuggest({
       {filters}
       {open&&!searchable&&!contained&&!mobileExpanded&&<SearchHistory locale={locale} onSelect={value=>{updateQuery(value);inputRef.current?.focus();}}/>}
       {mobileExpanded&&cinemaSearch&&fixedKind===undefined&&<div className="suggest-type-filters" role="group" aria-label={locale==='fa'?'نوع نتیجه':locale === "hi" ? "नतीजों का प्रकार" : 'Result type'}>
-        {(['all','movie','series'] as const).map(value=><button key={value} type="button" aria-pressed={kind===value} onClick={()=>{setKind(value);setActiveIndex(-1);setItems([]);setLoading(searchable);inputRef.current?.focus();}}>{value==='all'?t.common.all:typeLabel(value,locale)}</button>)}
+        {(['all','movie','series'] as const).map(value=><button key={value} type="button" aria-pressed={kind===value} onClick={()=>{chooseKind(value);setActiveIndex(-1);setItems([]);setLoading(searchable);inputRef.current?.focus();}}>{value==='all'?t.common.all:typeLabel(value,locale)}</button>)}
       </div>}
       {!anchored && menu}
       {anchored && portalPosition && typeof document !== "undefined" ? createPortal(menu, document.body) : null}
@@ -519,7 +548,7 @@ export function SearchSuggest({
           let href=viewAllHref(query.trim());
           if(parent){const url=new URL(parent.action,location.href),data=new FormData(parent);url.search='';for(const [key,value]of data)if(typeof value==='string')url.searchParams.append(key,value);url.searchParams.set(name,query.trim());href=url.pathname+url.search;}
           if(cinemaSearch&&effectiveKind!=='all'){const url=new URL(href,location.href);url.searchParams.set('type',effectiveKind);href=url.pathname+url.search;}
-          router.push(href);onNavigate?.();closeSearch();
+          router.push(archiveQuery !== undefined ? archiveSearchHref(scope, query, effectiveKind) : href);onNavigate?.();closeSearch();
         }}>
           {field}
           {!searchable&&<SearchStart locale={locale} music={!cinemaSearch} onSelect={value=>{updateQuery(value);inputRef.current?.focus();}}/>}

@@ -8,6 +8,7 @@ import { canonicalYouTubeUrl, youtubeDownloadGuide } from "../../components/yout
 const require = createRequire(import.meta.url);
 require.extensions[".css"] = module => { module.exports = {}; };
 const { YouTubePlayer } = require("../../components/youtube-player.tsx") as typeof import("../../components/youtube-player");
+const { TorrentTelegram } = require("../../components/torrent-telegram.tsx") as typeof import("../../components/torrent-telegram");
 
 const source: YouTubeSource = {
   videoId: "YE7VzlLtp-4", title: "Big Buck Bunny", channel: "Blender Foundation",
@@ -80,6 +81,19 @@ test("original source, channel and identification evidence remain attributed", (
   assert.match(markup, /Blender Foundation/);
   assert.match(markup, /https:\/\/github\.com\/pablostanley\/yoinks/);
   assert.match(markup, /https:\/\/support\.google\.com\/youtube\/answer\/2802167/);
+});
+
+test("streamed controls wait for hydration and retain no-script links", () => {
+  for (const locale of ["fa", "en", "hi"] as const) {
+    const player = renderToStaticMarkup(<YouTubePlayer source={source} title={source.title} locale={locale}
+      alternatives={[{...source, videoId:"iK_yr_i3LUQ"}]} />);
+    assert.match(player, /<button[^>]+youtube-player-poster[^>]+disabled="" aria-busy="true"/);
+    for (const button of player.match(/<button[^>]*>/g) ?? []) assert.match(button, /disabled="" aria-busy="true"/);
+    assert.ok(player.includes('href="' + source.sourceUrl + '"'));
+    const telegram = renderToStaticMarkup(<TorrentTelegram locale={locale}/>);
+    assert.match(telegram, /<button[^>]+data-torrent-telegram[^>]+disabled="" aria-busy="true"/);
+    assert.match(telegram, /href="https:\/\/t.me\/Sarvnema_bot"/);
+  }
 });
 
 test("blocked titles expose neither an embed, source link nor a command", () => {

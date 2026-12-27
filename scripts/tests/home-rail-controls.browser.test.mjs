@@ -115,6 +115,26 @@ async function exercise(page, locale, width) {
     await page.mouse.move(startX - sign * 180, y, { steps: 12 });
     await page.mouse.up();
     await waitPosition(120);
+
+    // With default motion enabled, presses can arrive before the first
+    // animation frame. Each key and each click must still advance one card.
+    await rail.focus();
+    await page.keyboard.press("Home");
+    await waitPosition(0, 1);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const step = await rail.evaluate(node => {
+      const root = document.documentElement;
+      if (getComputedStyle(root).scrollBehavior === "smooth" && root.dataset.scrollBehavior !== "smooth")
+        throw Error("Next.js needs the scroll override for immediate route transitions");
+      if (getComputedStyle(node).scrollBehavior !== "smooth") throw Error("Expected animated scrolling");
+      return node.firstElementChild.offsetWidth + parseFloat(getComputedStyle(node).columnGap);
+    });
+    const expected = Math.min(max, 4 * step);
+    for (let i = 0; i < 4; i++) await page.keyboard.press(forward);
+    await waitPosition(expected - 1, expected + 1);
+    const previousBox = await previous.boundingBox();
+    for (let i = 0; i < 4; i++) await page.mouse.click(previousBox.x + previousBox.width / 2, previousBox.y + previousBox.height / 2);
+    await waitPosition(0, 1);
   }
   assert.equal(new URL(page.url()).pathname, "/");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

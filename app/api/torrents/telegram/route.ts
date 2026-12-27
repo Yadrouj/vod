@@ -81,6 +81,19 @@ export async function POST(request: Request) {
       try { return Response.json(transfers.inspect(bytes), { headers }); }
       catch (error) { return fail(error instanceof Error && error.message === "unavailable" ? "unavailable" : "invalid"); }
     }
+    if (data?.action === "pair") {
+      if (typeof data.ticket !== "string" || !Number.isInteger(data.index)) return fail("invalid");
+      if (!checkRateLimit("torrent-pair:" + ip, 10, 60000).allowed) return fail("limit");
+      return Response.json(transfers.pair(data.ticket, data.index), { headers });
+    }
+    if (data?.action === "redeem") {
+      if (typeof data.code !== "string" || data.code.length > 24) return fail("invalid");
+      const chat = typeof data.auth === "string" && telegramRecipient(data.auth, process.env.BOT_API_TOKEN?.trim() || "");
+      if (!chat) return fail("login");
+      if (!checkRateLimit("torrent-redeem:" + chat, 6, 60000).allowed ||
+          !checkRateLimit("torrent-redeem-ip:" + ip, 24, 60000).allowed) return fail("limit");
+      return Response.json(transfers.redeem(chat, data.code), { headers });
+    }
     if (data?.action === "start") {
       if (data.authorized !== true || typeof data.ticket !== "string" || !Number.isInteger(data.index)) return fail("invalid");
       const chat = telegramRecipient(data.auth, process.env.BOT_API_TOKEN?.trim() || "");

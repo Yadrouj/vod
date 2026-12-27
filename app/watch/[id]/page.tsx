@@ -13,8 +13,9 @@ import { findVodItem, normalizeVodType } from "@/lib/catalog";
 import { getDictionary } from "@/lib/i18n";
 import { playbackSourceLabel, playableLinks } from "@/lib/link-labels";
 import { watchSourceSelection } from "@/lib/player-source-memory";
-import { getOldIranianFilmMedia, getClassicPlaybackSources } from "@/lib/old-iranian-media";
-import classicPages from "@/lib/data/classic-provider-pages.json";
+import { getOldIranianFilmMedia } from "@/lib/old-iranian-media";
+import { classicWatchUploads } from "@/lib/classic-downloads";
+import { classicProviderLabel, classicProviderPage } from "@/lib/classic-provider-pages";
 import { getLocale } from "@/lib/server-locale";
 import { subzoneSearchUrl } from "@/lib/subtitles";
 import { absoluteUrl, titleMetadata, videoJsonLd } from "@/lib/seo";
@@ -75,11 +76,13 @@ export default async function WatchPage({ params, searchParams }: Props) {
     typeof query?.episode === "string" ? Number(query.episode) : undefined,
   );
   const oldFilmMedia = getOldIranianFilmMedia(item.id) ?? getOldIranianFilmMedia(item.imdbCode);
-  const providerPage = (classicPages as Record<string, string>)[item.imdbCode];
-  const uploads = (getClassicPlaybackSources(item.id) ?? getClassicPlaybackSources(item.imdbCode)
+  const providerPage = classicProviderPage(item.imdbCode);
+  const reviewed = classicWatchUploads(item, query?.player === "youtube" ? query.video : undefined);
+  const uploads = (reviewed
     ?? oldFilmMedia?.youtubeVideos ?? item.youtubeVideos ?? []).filter(source => source.playbackStatus !== "unavailable");
   const embedded = !links.length ? validPublisherPlayer(item.publisherPlayer) : null;
-  const youtubeSource = ((!links.length && !embedded) || query?.player === "youtube") ? uploads[0] : null;
+  const wantsYouTube = query?.player === "youtube" && (query.video === undefined || reviewed?.[0]?.videoId === query.video);
+  const youtubeSource = ((!links.length && !embedded) || wantsYouTube) ? uploads[0] : null;
   const publisher = youtubeSource ? null : embedded;
   const partySources = links.map((link, index) => ({
     url: link.url,
@@ -115,7 +118,9 @@ export default async function WatchPage({ params, searchParams }: Props) {
         <section className={styles.main}>
           {!links.length && !publisher && !youtubeSource ? <div role="status" className="player-choice-card" dir={locale === 'fa' ? 'rtl' : 'ltr'}>
             <h2>{locale === 'fa' ? 'نسخهٔ کامل برای پخش موجود نیست' : 'No full-length playback source available'}</h2>
-            <p>{locale === 'fa' ? 'ممکن است صفحهٔ ناشر فقط تریلر داشته باشد. تریلر را به‌جای فیلم کامل پخش نمی‌کنیم.' : 'The publisher may only have a trailer. Previews are not presented as full releases.'}</p>
+            <p>{providerPage
+              ? locale === "fa" ? "برای بررسی دسترسی، صفحهٔ فیلم را در IMVBox باز کنید." : locale === "hi" ? "उपलब्धता देखने के लिए IMVBox पर फ़िल्म का पेज खोलें।" : "Check availability on the film’s IMVBox page."
+              : locale === 'fa' ? 'ممکن است صفحهٔ ناشر فقط تریلر داشته باشد. تریلر را به‌جای فیلم کامل پخش نمی‌کنیم.' : 'The publisher may only have a trailer. Previews are not presented as full releases.'}</p>
             <Link href={`/${item.imdbCode}`}>{locale === 'fa' ? 'بازگشت به اطلاعات اثر و منابع ناشر' : 'Back to title details and publisher sources'}</Link>
           </div> : publisher ? <PublisherFilmPlayer locale={locale} source={publisher} title={displayTitle} poster={mirroredImageUrl(heroImage)} /> : youtubeSource ? <YouTubePlayer source={youtubeSource} alternatives={uploads.slice(1)} title={displayTitle} locale={locale} /> : <VodPlayer itemId={item.imdbCode} initialSource={initialSource} resumeFromHistory={query?.history === "1"} autoPlay={query?.play==='1'} title={item.title} posterUrl={heroImage} links={links} isSeries={isSeries} locale={locale} />}
           {!!uploads.length && (!!links.length || !!embedded) && <Link prefetch={false} className={styles.downloadLink}
@@ -124,7 +129,7 @@ export default async function WatchPage({ params, searchParams }: Props) {
               : locale === "fa" ? "پخش از یوتیوب" : locale === "hi" ? "YouTube पर चलाएँ" : "Use YouTube player"}
           </Link>}
           {providerPage && <a className={styles.downloadLink} target="_blank" rel="noopener noreferrer" href={providerPage}>
-            IMVBox · {locale === "fa" ? "ممکن است نیاز به اشتراک باشد" : locale === "hi" ? "सदस्यता ज़रूरी हो सकती है" : "Membership may be required"} ↗
+            {classicProviderLabel(locale)} ↗
           </a>}
           <div className={styles.titleRow}>
             <ContentShare kind="video" id={item.imdbCode} title={displayTitle} season={requested?.season} episode={requested?.episode}/>

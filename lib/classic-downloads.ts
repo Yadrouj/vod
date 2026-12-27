@@ -1,5 +1,5 @@
 import { classicSource } from "./classic-sources";
-import { getOldIranianYouTubeVideos } from "./old-iranian-media";
+import { getClassicPlaybackSources, getOldIranianYouTubeVideos } from "./old-iranian-media";
 import { contentRestriction } from "./content-restrictions.mjs";
 import type { VodCard } from "./types";
 
@@ -27,13 +27,26 @@ export function classicVideoId(input: string) {
   } catch { return null; }
 }
 
+// Historical references identify a film, but only its current reviewed uploads
+// can become the selected player. Preserve the default order for stale links.
+export function classicWatchUploads(item: Pick<VodCard, "id" | "imdbCode" | "title" | "persianTitle">, requested?: unknown) {
+  const rows = getClassicPlaybackSources(item.id) ?? getClassicPlaybackSources(item.imdbCode);
+  if (!rows) return null;
+  const uploads = rows.filter(source => source.playbackStatus !== "unavailable" &&
+    validId.test(source.videoId) && !contentRestriction({ title: item.title, persianTitle: item.persianTitle, source }));
+  const selected = uploads.findIndex(row => row.videoId === requested);
+  if (selected > 0) uploads.unshift(...uploads.splice(selected, 1));
+  return uploads;
+}
+
 export function matchClassicVideo(items: VodCard[], videoId: string) {
   if (!validId.test(videoId)) return null;
   for (const item of items) {
     const sources = getOldIranianYouTubeVideos(item.imdbCode) ?? getOldIranianYouTubeVideos(item.id);
     const source = sources?.find(row => row.videoId === videoId);
     if (!source || contentRestriction({title:item.title, persianTitle:item.persianTitle, source})) continue;
-    return { item, source, classic:classicSource(item.imdbCode) ?? classicSource(item.id) };
+    const uploads = classicWatchUploads(item, videoId);
+    return { item, source, upload: uploads?.[0], classic:classicSource(item.imdbCode) ?? classicSource(item.id) };
   }
   return null;
 }

@@ -6,6 +6,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { LanguageToggle } from "@/components/language-toggle";
 import { getLocale } from "@/lib/server-locale";
 import { classicSources } from "@/lib/classic-sources";
+import { classicProviderLabel, classicProviderPage } from "@/lib/classic-provider-pages";
 import { loadOldIranianVodIndex } from "@/lib/vod-index";
 import { sizedImageUrl } from "@/lib/image-url";
 import styles from "./classic.module.css";
@@ -16,12 +17,22 @@ export default async function ClassicsPage({searchParams}: {searchParams:Promise
   const [locale, archive, query] = await Promise.all([getLocale(), loadOldIranianVodIndex(), searchParams]);
   const fa = locale === "fa";
   const posters = new Map(archive.items.map(i=>[i.imdbCode,i.posterUrl]));
+  const publisherFilms = archive.items.flatMap(item => {
+    const href = classicProviderPage(item.imdbCode);
+    return href ? [{ href, title: fa ? item.persianTitle || item.title : item.title }] : [];
+  });
   const count = (n:number) => n.toLocaleString(fa ? "fa-IR" : locale === "hi" ? "hi-IN" : "en",{useGrouping:false});
   return <main className={styles.page} dir={fa?"rtl":"ltr"}>
     <header><BrandLogo locale={locale} compact/><LanguageToggle locale={locale}/></header>
     <h1>{fa ? "سینمای قدیم ایران" : locale === "hi" ? "ईरानी क्लासिक्स" : "Iranian classics"}</h1>
     <p>{fa ? "پخش بدون نیاز به حساب گوگل" : locale === "hi" ? "बिना Google खाते के देखें" : "Watch without a Google account"} · <Link href="/browse?section=old-iranian-films">{fa?"آرشیو کامل":locale === "hi" ? "पूरा संग्रह" : "Full archive"}</Link></p>
     <FilmLookup items={archive.items} locale={locale} video={typeof query.video==="string" ? query.video : undefined}/>
+    {publisherFilms.length > 0 && <details className={styles.publisher}>
+      <summary>{classicProviderLabel(locale)} ({count(publisherFilms.length)})</summary>
+      <div>{publisherFilms.map(({href, title}) =>
+        <a key={href} href={href} target="_blank" rel="noopener noreferrer"><bdi>{title}</bdi> ↗</a>
+      )}</div>
+    </details>}
     {(["direct","aparat","archive"] as const).map(provider=>{
       const rows=classicSources.filter(r=>provider==="direct" ? r.files.length : provider==="aparat" ? r.aparat : r.archiveId);
       if (!rows.length) return null;

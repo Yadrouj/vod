@@ -81,7 +81,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const { serverTime, season } = seasonSnapshot(yaldaMode);
 
   return (
-    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} data-season={season}>
+    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} data-season={season} data-scroll-behavior="smooth">
       <body>
         <YaldaAppearance mode={yaldaMode} serverTime={serverTime} />
         <StructuredData data={siteJsonLd()} />

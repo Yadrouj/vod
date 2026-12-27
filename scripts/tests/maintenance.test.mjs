@@ -35,6 +35,14 @@ test("busy, missing telemetry, and unhealthy app defer crawling", () => {
   assert.equal(assessCapacity(ready, 3).idle, false);
   assert.equal(assessCapacity({ status: "ready" }, 0).idle, false);
 });
+test("all episode artwork workers load TypeScript in plain Node", async () => {
+  const { maintenanceCommand } = await import("../maintenance-scheduler.mjs");
+  const jobs = DAILY_JOBS.filter(job => job.id.startsWith("episode-"));
+  assert.equal(jobs.length, 3);
+  for (const job of jobs) assert.deepEqual(maintenanceCommand(job), ["--import", "tsx", job.script, ...job.args]);
+  assert.deepEqual(maintenanceCommand(DAILY_JOBS[0]), [DAILY_JOBS[0].script]);
+});
+
 test("news, video source groups and music have independent bounded jobs", () => {
   assert.equal(DAILY_JOBS[0].id, "news");
   assert.equal(DAILY_JOBS[1].id, "iran-box-office");

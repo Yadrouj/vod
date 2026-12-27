@@ -140,6 +140,57 @@ test("single-flight queue cleans on success, failed upload, cancellation and rej
   assert.deepEqual(await readdir(dir),[]);
 });
 
+test("Telegram handoff is single use, restricted to one file and recipient and never auto-starts", async t=>{
+  const queue = new TorrentTransfers();
+  const { ticket } = queue.inspect(fixture());
+  assert.throws(() => queue.pair(ticket, -1), /invalid/);
+  const previous = queue.pair(ticket, 0);
+  const { code, expiresAt } = queue.pair(ticket, 1);
+  assert.match(code, /^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/);
+  assert.throws(() => queue.redeem(23, previous.code), /expired/);
+  assert.throws(() => queue.redeem(23, "x"), /invalid/);
+  const redeemed = queue.redeem(23, code.toLowerCase().replace("-", " "));
+  assert.deepEqual(redeemed.files, [{ name: "box/wanted.txt", index: 1, size: 5 }]);
+  assert.notEqual(ticket, redeemed.ticket);
+  assert.throws(() => queue.redeem(23, code), /expired/);
+  assert.throws(() => queue.enqueue(23, ticket, 1), /expired/);
+  assert.throws(() => queue.enqueue(23, redeemed.ticket, 0), /invalid/);
+  assert.throws(() => queue.enqueue(24, redeemed.ticket, 1), /invalid/);
+  assert.throws(() => queue.pair(redeemed.ticket, 1), /invalid/);
+  const other = queue.pair(queue.inspect(fixture()).ticket, 0);
+  t.mock.method(Date, "now", () => expiresAt + 5000);
+  assert.throws(() => queue.redeem(23, other.code), /expired/);
+});
+
+test("private Mini App pairing validates Telegram before returning the selected file", async t => {
+  const old = process.env.BOT_API_TOKEN;
+  const token = "test-only";
+  process.env.BOT_API_TOKEN = token;
+  t.after(() => { if (old === undefined) delete process.env.BOT_API_TOKEN; else process.env.BOT_API_TOKEN = old; });
+  t.mock.method(globalThis, "fetch", async () => { throw Error("unexpected network"); });
+  const post = (body: object) => POST(new Request("https://sarvnema.ir/api/torrents/telegram", {
+    method: "POST", headers: { "Content-Type": Buffer.isBuffer(body) ? "application/x-bittorrent" : "application/json" },
+    body: Buffer.isBuffer(body) ? new Uint8Array(body) : JSON.stringify(body),
+  }));
+  const preview = await (await post(fixture())).json();
+  const response = await post({ action: "pair", ticket: preview.ticket, index: 1 });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("cache-control") || "", /no-store/);
+  const { code } = await response.json();
+  const user = JSON.stringify({ id: 8723 });
+  const auth_date = String(Math.floor(Date.now() / 1000));
+  const hash = createHmac("sha256", createHmac("sha256", "WebAppData").update(token).digest())
+    .update("auth_date=" + auth_date + "\nuser=" + user).digest("hex");
+  const auth = new URLSearchParams({ user, auth_date, hash }).toString();
+  const action = "redeem";
+  assert.equal((await post({ action, code, auth: auth + "&id=1" })).status, 401);
+  assert.equal((await post({ action, code, auth: {id: 8723} })).status, 401);
+  const selected = await (await post({ action, code, auth })).json();
+  assert.deepEqual(selected.files, [preview.files[1]]);
+  assert.equal((await post({ action, code, auth })).status, 410);
+  assert.equal((await post({action:"start",ticket:selected.ticket,auth,index:1})).status,400);
+});
+
 test("API preview never starts a transfer or trusts a browser recipient", async t=>{
   t.mock.method(globalThis,"fetch",async()=>{ throw Error("unexpected network"); });
   const post = (body:object) => POST(new Request("https://sarvnema.ir/api/torrents/telegram",{

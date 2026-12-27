@@ -2,6 +2,28 @@ button.open[data-torrent-telegram] {
   color: #b5e5ff;
   background: #193744;
 }
+button.open[data-torrent-telegram]:disabled { cursor: wait; }
+button.open[data-telegram-receive] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 24px;
+  color: #0a241f;
+  background: #9ce8cb;
+  border: none;
+  border-radius: 14px !important;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* Hydration removes this single fallback. Reveal it if scripts never load. */
+.fallback { animation: waitForScripts 5s step-end; }
+@keyframes waitForScripts {
+  from, to { display: none; visibility: hidden; }
+}
 .dialog[data-responsive-dialog] {
   --panel-accent: #9ce8cb;
   background: #0c1c19;
@@ -76,6 +98,37 @@ button.open[data-torrent-telegram] {
 }
 .files bdi { color: #9ce8cb; font-size: 13px; }
 .signin iframe { max-width: 100%; }
+.pairing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.pairing button:not(:disabled) { color: #07201b; background: #9ce8cb; }
+.pairing button:disabled { cursor: default; opacity: .6; }
+.pairing small { color: #9ce8cb; }
+.codeRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.codeRow input { flex: 2 1 164px; }
+.codeRow button { flex: 1 1 auto; }
+.pairing [data-transfer-code] {
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 12px !important;
+  background: #081613;
+  color: #f0faf8;
+  font: 600 17px ui-monospace, monospace !important;
+  letter-spacing: .09em;
+  text-align: center;
+  box-shadow: 0 3px 12px #0002;
+}
+.pairing [data-transfer-code]:focus { outline: none; box-shadow: 0 0 0 3px #9ce8cb55; }
 .consent { cursor: pointer; min-height: 44px; }
 .consent input { flex: none; margin: 0; width: 20px; height: 20px; accent-color: var(--panel-accent); }
 .status { padding: 16px; }

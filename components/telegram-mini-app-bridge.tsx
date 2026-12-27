@@ -47,5 +47,9 @@ export function TelegramMiniAppBridge() {
       root.style.removeProperty("--telegram-safe-top"); root.style.removeProperty("--telegram-safe-bottom");
     };
   }, [ready, pathname, router]);
-  return entered ? <Script id="telegram-mini-app-sdk" src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={() => setReady(true)} /> : null;
+  return entered ? <Script id="telegram-mini-app-sdk" src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={() => {
+    setReady(true);
+    // The transfer dialog may already be open when this script finishes.
+    window.dispatchEvent(new Event("sarvnema:telegram-ready"));
+  }} /> : null;
 }

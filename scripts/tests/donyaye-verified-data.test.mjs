@@ -52,5 +52,5 @@ test('nightly sync verifies source changes and keeps dry-run repairs out of live
   const script = await readFile('scripts/sync-vod-catalog.mjs', 'utf8');
   assert.ok(script.includes('"scripts/refresh-donyaye-links.mjs"'));
   assert.ok(script.includes('path.join(DRY_RUN ? runDir : DATA_DIR, "donyaye-link-updates.json")'));
-  assert.ok(script.includes('partial: Boolean(seriesSource?.feedWarning)'));
+  assert.match(script, /const partial = Boolean\(sourceWarning \|\| seriesSource\.feedWarning/);
 });

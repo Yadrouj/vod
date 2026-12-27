@@ -60,8 +60,13 @@ export function FilmLookup({items, locale, video}: { items:VodCard[]; locale:Loc
           {files && match.classic ? <div className={styles.fileRow}><DownloadList id={match.classic.id} locale={locale}/></div> :
             <p>{text.unavailable}</p>}
           <div className={styles.fileRow}>
-            {(files || match.classic || match.source.playbackStatus !== "unavailable") ?
-              <Link href={"/watch/"+match.item.imdbCode}><Play size={15}/>{text.play}</Link> : null}
+            {match.classic && <Link href={"/watch/"+match.item.imdbCode}>
+              <Play size={15} aria-hidden/>{text.play} · {match.classic.aparat ? "Aparat" : match.classic.archiveId ? "Internet Archive" : classicDownloadFiles(match.classic.id)[0]?.provider}
+            </Link>}
+            {match.upload && <Link prefetch={false} href={"/watch/"+match.item.imdbCode+
+              (match.upload.videoId === id ? "?player=youtube&video="+id : match.classic ? "?player=youtube" : "")}>
+              <Play size={15} aria-hidden/>{text.play} · YouTube · <bdi>{match.upload.channel}</bdi>
+            </Link>}
             {!files && <Link href={"/request?kind=film&q="+encodeURIComponent(title)}>{text.request}</Link>}
           </div>
         </> : <><p>{id ? text.miss : text.invalid}</p>{id&&<div className={styles.fileRow}>

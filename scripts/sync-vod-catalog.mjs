@@ -39,6 +39,20 @@ const SERIES_EXPAND_CHANGED_LIMIT = Math.max(
   Number(process.env.VOD_SERIES_EXPAND_CHANGED_LIMIT || 100),
 );
 
+// Only a failed provider check can be skipped. A signal, failure to launch
+// a child, missing merge report or broken build must stop publication.
+class ProviderFailure extends Error {}
+async function providerWarning(check) {
+  try {
+    await check();
+    return null;
+  } catch (error) {
+    if (interrupted || !(error instanceof ProviderFailure)) throw error;
+    console.warn("Keeping previous provider data:", error.message);
+    return error.message;
+  }
+}
+
 async function main() {
   await mkdir(WORK_DIR, { recursive: true });
   const lock = await acquireLock();
@@ -64,49 +78,66 @@ async function main() {
     const curatedReportFile = path.join(runDir, "curated-vod-report.json");
     const curatedMergeReportFile = path.join(runDir, "curated-vod-merge-report.json");
 
-    await run("Scrape and validate DonyayeSerial", "scripts/scrape-vod-archive.mjs", [
-      SOURCE_URL,
-      sourceFile,
-    ]);
-
-    const source = await readCatalogHeader(sourceFile);
-    validateCoverage(source, previousStatus);
-    const auditEnv = {};
-    if (SOURCE_URL === DONYAYE_ARCHIVE_URL && source.totalTitles >= 22000) {
-      try {
-        await run("Refresh DonyayeSerial publisher file and episode locations", "scripts/build-donyaye-publisher.mjs", [
-          sourceFile, path.join(DRY_RUN ? runDir : "data", "donyaye-publisher.json"),
-        ]);
-        if (!DRY_RUN && !process.env.DONYAYE_REPAIR_FAILURES_FILE) {
-          try {
-            await run("Check missing DonyayeSerial quality folders against publisher season listings", "scripts/expand-donyaye-folders.mjs", []);
-          } catch (error) {
-            console.warn("Season listing refresh incomplete:", error.message);
-          }
-          const audit = path.join(WORK_DIR, "donyaye-audit.json");
-          await run("Audit DonyayeSerial file paths and rotating playback ranges", "scripts/audit-donyaye-publisher.mjs", [audit]);
-          auditEnv.DONYAYE_REPAIR_FAILURES_FILE = audit + ".failures.json";
-        }
-      } catch (error) {
-        console.warn("DonyayeSerial location index retained:", error.message);
-      }
-    }
-    await run("Verify changed DonyayeSerial media before updating live links", "scripts/refresh-donyaye-links.mjs", [
-      sourceFile,
-      path.join(DRY_RUN ? runDir : DATA_DIR, "donyaye-link-updates.json"),
-      path.join(runDir, "donyaye-link-refresh-report.json"),
-    ], auditEnv);
+    let source;
+    const sourceWarning = await providerWarning(async () => {
+      await run("Scrape and validate DonyayeSerial", "scripts/scrape-vod-archive.mjs", [
+        SOURCE_URL,
+        sourceFile,
+      ]);
+      source = await readCatalogHeader(sourceFile);
+      validateCoverage(source, previousStatus);
+    });
     const mergedFile = path.join(runDir, "catalog-merged.json");
-    await run("Merge fresh links without deleting archive history", "scripts/merge-vod-source-stream.mjs", [
-      CATALOG_FILE,
-      sourceFile,
-      mergedFile,
-      mergeReportFile,
-    ]);
-    const movieChanges = await readJson(mergeReportFile);
-    if (!movieChanges) throw new Error("Movie merge completed without a validation report.");
+    let movieChanges;
+    let fallbackBaseline;
+    if (sourceWarning) {
+      // Never pass a rejected snapshot to a repair/merge step, and never
+      // use the live catalog as a working file. Fail closed on first install.
+      fallbackBaseline = await stat(CATALOG_FILE);
+      await copyFile(CATALOG_FILE, mergedFile);
+      movieChanges = emptyChanges(await readCatalogHeader(mergedFile));
+      source = {
+        sourceUrl: previousStatus?.sourceUrl ?? SOURCE_URL,
+        totalTitles: previousStatus?.sourceTitles ?? null,
+        totalLinks: previousStatus?.sourceLinks ?? null,
+      };
+    } else {
+      const auditEnv = {};
+      if (SOURCE_URL === DONYAYE_ARCHIVE_URL && source.totalTitles >= 22000) {
+        try {
+          await run("Refresh DonyayeSerial publisher file and episode locations", "scripts/build-donyaye-publisher.mjs", [
+            sourceFile, path.join(DRY_RUN ? runDir : "data", "donyaye-publisher.json"),
+          ]);
+          if (!DRY_RUN && !process.env.DONYAYE_REPAIR_FAILURES_FILE) {
+            try {
+              await run("Check missing DonyayeSerial quality folders against publisher season listings", "scripts/expand-donyaye-folders.mjs", []);
+            } catch (error) {
+              console.warn("Season listing refresh incomplete:", error.message);
+            }
+            const audit = path.join(WORK_DIR, "donyaye-audit.json");
+            await run("Audit DonyayeSerial file paths and rotating playback ranges", "scripts/audit-donyaye-publisher.mjs", [audit]);
+            auditEnv.DONYAYE_REPAIR_FAILURES_FILE = audit + ".failures.json";
+          }
+        } catch (error) {
+          console.warn("DonyayeSerial location index retained:", error.message);
+        }
+      }
+      await run("Verify changed DonyayeSerial media before updating live links", "scripts/refresh-donyaye-links.mjs", [
+        sourceFile,
+        path.join(DRY_RUN ? runDir : DATA_DIR, "donyaye-link-updates.json"),
+        path.join(runDir, "donyaye-link-refresh-report.json"),
+      ], auditEnv);
+      await run("Merge fresh links without deleting archive history", "scripts/merge-vod-source-stream.mjs", [
+        CATALOG_FILE,
+        sourceFile,
+        mergedFile,
+        mergeReportFile,
+      ]);
+      movieChanges = await readJson(mergeReportFile);
+      if (!movieChanges) throw new Error("Movie merge completed without a validation report.");
+    }
 
-    await run(
+    const seriesWarning = await providerWarning(() => run(
       "Check recent DonyayeSerial series and episode releases",
       "scripts/scrape-donyaye-series-feed.mjs",
       [seriesSourceFile],
@@ -115,13 +146,16 @@ async function main() {
           process.env.DONYAYE_SERIES_FEED_CACHE ||
           path.join(WORK_DIR, "series-feed-latest.json"),
       },
-    );
-    const seriesSource = await readJson(seriesSourceFile);
+    ));
+    const seriesSource = seriesWarning
+      ? { items: [], feedWarning: seriesWarning }
+      : await readJson(seriesSourceFile);
     if (!Array.isArray(seriesSource?.items)) throw new Error("Series feed produced no valid snapshot.");
+    if (seriesSource.feedFallback) seriesSource.feedWarning ||= "Series feed returned a cached snapshot.";
     let catalogWithFeedsFile = mergedFile;
     let seriesChanges = emptyChanges(movieChanges);
-    if ((seriesSource?.items?.length ?? 0) > 0) {
-      if (!seriesSource.feedWarning) await run("Verify newly discovered series episode links", "scripts/refresh-donyaye-links.mjs", [
+    if (!seriesSource.feedWarning && seriesSource.items.length > 0) {
+      await run("Verify newly discovered series episode links", "scripts/refresh-donyaye-links.mjs", [
         seriesSourceFile,
         path.join(DRY_RUN ? runDir : DATA_DIR, "donyaye-link-updates.json"),
         path.join(runDir, "donyaye-series-link-refresh-report.json"),
@@ -139,7 +173,7 @@ async function main() {
       catalogWithFeedsFile = seriesMergedFile;
     }
     let changes = combineChanges(movieChanges, seriesChanges);
-    const expansionFile = path.join(runDir, "catalog-expanded.json");
+    let expansionFile = path.join(runDir, "catalog-expanded.json");
     const expansionReportFile = path.join(runDir, "expansion-report.json");
     const expansionIdsFile = path.join(runDir, "series-refresh-ids.json");
     const expansionIds = Array.from(
@@ -149,29 +183,32 @@ async function main() {
       ]),
     );
     await writeFile(expansionIdsFile, JSON.stringify(expansionIds));
-    await run(
-      "Refresh recent and changed series episode directories",
-      "scripts/expand-series-episode-links.mjs",
-      [catalogWithFeedsFile, expansionFile, expansionReportFile],
-      {
-        VOD_SERIES_EXPAND_IDS_FILE: expansionIdsFile,
-        VOD_SERIES_EXPAND_RECENT_LIMIT:
-          process.env.VOD_SERIES_EXPAND_RECENT_LIMIT || "240",
-        VOD_SERIES_EXPAND_CACHE:
-          process.env.VOD_SERIES_EXPAND_CACHE ||
-          path.join(WORK_DIR, "series-expansion-cache.json"),
-        VOD_SERIES_EXPAND_CACHE_MAX_AGE_MS:
-          process.env.VOD_SERIES_EXPAND_CACHE_MAX_AGE_MS || "21600000",
-        VOD_SERIES_EXPAND_CONCURRENCY:
-          process.env.VOD_SERIES_EXPAND_CONCURRENCY || "2",
-        VOD_SERIES_FETCH_TIMEOUT_MS: process.env.VOD_SERIES_FETCH_TIMEOUT_MS || "6000",
-        VOD_SERIES_EXPAND_LIMIT: process.env.VOD_SERIES_EXPAND_LIMIT || "100",
-      },
-    );
-    const expansion = await readJson(expansionReportFile);
+    const expansionWarning = sourceWarning && seriesSource.feedWarning
+      ? "Series directories skipped because both DonyayeSerial checks failed."
+      : await providerWarning(() => run(
+          "Refresh recent and changed series episode directories",
+          "scripts/expand-series-episode-links.mjs",
+          [catalogWithFeedsFile, expansionFile, expansionReportFile],
+          {
+            VOD_SERIES_EXPAND_IDS_FILE: expansionIdsFile,
+            VOD_SERIES_EXPAND_RECENT_LIMIT:
+              process.env.VOD_SERIES_EXPAND_RECENT_LIMIT || "240",
+            VOD_SERIES_EXPAND_CACHE:
+              process.env.VOD_SERIES_EXPAND_CACHE ||
+              path.join(WORK_DIR, "series-expansion-cache.json"),
+            VOD_SERIES_EXPAND_CACHE_MAX_AGE_MS:
+              process.env.VOD_SERIES_EXPAND_CACHE_MAX_AGE_MS || "21600000",
+            VOD_SERIES_EXPAND_CONCURRENCY:
+              process.env.VOD_SERIES_EXPAND_CONCURRENCY || "2",
+            VOD_SERIES_FETCH_TIMEOUT_MS: process.env.VOD_SERIES_FETCH_TIMEOUT_MS || "6000",
+            VOD_SERIES_EXPAND_LIMIT: process.env.VOD_SERIES_EXPAND_LIMIT || "100",
+          },
+        ));
+    if (expansionWarning) expansionFile = catalogWithFeedsFile;
+    const expansion = expansionWarning ? { changedItems: 0, warning: expansionWarning } : await readJson(expansionReportFile);
     if (!expansion) throw new Error("Series expansion completed without a validation report.");
 
-    await run(
+    const movieshoWarning = await providerWarning(() => run(
       "Check Moviesho 2025/2026 movies and series with exact IMDb evidence",
       "scripts/scrape-moviesho-source.mjs",
       [expansionFile, movieshoSourceFile, movieshoReportFile],
@@ -181,9 +218,9 @@ async function main() {
         MOVIESHO_MOVIE_GROUP_LIMIT: process.env.MOVIESHO_MOVIE_GROUP_LIMIT || "120",
         MOVIESHO_SERIES_LIMIT: process.env.MOVIESHO_SERIES_LIMIT || "40",
       },
-    );
-    const movieshoSource = await readJson(movieshoSourceFile);
-    const moviesho = await readJson(movieshoReportFile);
+    ));
+    const movieshoSource = movieshoWarning ? { items: [] } : await readJson(movieshoSourceFile);
+    const moviesho = movieshoWarning ? { warning: movieshoWarning } : await readJson(movieshoReportFile);
     if (!movieshoSource || !moviesho) {
       throw new Error("Moviesho scan completed without a validation report.");
     }
@@ -203,11 +240,12 @@ async function main() {
       catalogAfterSourcesFile = movieshoMergedFile;
       changes = combineChanges(changes, movieshoChanges);
     }
-    await run(
+    const curatedWarning = await providerWarning(() => run(
       "Review curated Moviesho and ZardFilm categories for new or refreshed links",
       "scripts/scrape-curated-vod-sources.mjs",
       [],
       {
+        CURATED_VOD_CATALOG: process.env.CURATED_VOD_CATALOG || catalogAfterSourcesFile,
         CURATED_VOD_OUTPUT: curatedSourceFile,
         CURATED_VOD_REPORT: curatedReportFile,
         CURATED_VOD_CACHE: process.env.CURATED_VOD_CACHE || path.join(WORK_DIR, "curated-vod-cache.json"),
@@ -218,9 +256,9 @@ async function main() {
         CURATED_VOD_PAGE_LIMIT: process.env.CURATED_VOD_PAGE_LIMIT ?? "2",
         CURATED_VOD_DETAIL_LIMIT: process.env.CURATED_VOD_DETAIL_LIMIT ?? "120",
       },
-    );
-    const curated = await readJson(curatedReportFile);
-    const curatedSource = await readJson(curatedSourceFile);
+    ));
+    const curated = curatedWarning ? { warning: curatedWarning } : await readJson(curatedReportFile);
+    const curatedSource = curatedWarning ? { items: [] } : await readJson(curatedSourceFile);
     if (!curated || !curatedSource) {
       throw new Error("Curated source review completed without a validation report.");
     }
@@ -246,12 +284,12 @@ async function main() {
       FORCE ||
       !previousStatus?.metadataEnrichedAt ||
       Date.now() - Date.parse(previousStatus.metadataEnrichedAt) >= METADATA_INTERVAL_MS;
+    const partial = Boolean(sourceWarning || seriesSource.feedWarning || expansionWarning || movieshoWarning || curatedWarning);
     const shouldPublish =
-      FORCE ||
       changes.added > 0 ||
       changes.updated > 0 ||
       expansion.changedItems > 0 ||
-      metadataDue;
+      (!sourceWarning && metadataDue);
     // Always describe the current check, including an unchanged catalog or
     // a fallback to an old series snapshot after a network failure.
     const review = {
@@ -261,6 +299,7 @@ async function main() {
       sourceUrl: source.sourceUrl,
       sourceTitles: source.totalTitles,
       sourceLinks: source.totalLinks,
+      sourceWarning,
       seriesFeedTitles: seriesSource.totalTitles ?? 0,
       seriesFeedLinks: seriesSource.totalLinks ?? 0,
       seriesFeed: {
@@ -270,8 +309,8 @@ async function main() {
         fallback: Boolean(seriesSource.feedFallback),
         warning: seriesSource.feedWarning ?? null,
       },
-      partial: Boolean(seriesSource?.feedWarning),
-      state: seriesSource.feedWarning ? "partial" : "completed",
+      partial,
+      state: partial ? "partial" : "completed",
       moviesho, movieshoChanges, curated, curatedChanges, changes, expansion,
     };
     if (review.partial) process.exitCode = 1;
@@ -280,7 +319,7 @@ async function main() {
       await writeStatus({
         ...review,
         checkedAt: new Date().toISOString(),
-        message: "Source checked; no catalog changes were found.",
+        message: partial ? "Some provider checks failed; no fresh catalog changes were found." : "Source checked; no catalog changes were found.",
       });
       console.log(
         JSON.stringify({ published: false, metadataDue, changes: changeSummary(changes), expansion }, null, 2),
@@ -348,6 +387,14 @@ async function main() {
     ]);
 
     if (!DRY_RUN) {
+      if (interrupted) throw new Error("Video refresh interrupted");
+      if (fallbackBaseline) {
+        const current = await stat(CATALOG_FILE);
+        if (current.ino !== fallbackBaseline.ino || current.size !== fallbackBaseline.size ||
+            current.mtimeMs !== fallbackBaseline.mtimeMs) {
+          throw new Error("The live catalog changed during fallback. Discarding the staged copy.");
+        }
+      }
       await replaceDirectory(titlesDir, path.join(DATA_DIR, "titles"));
       for (const [sourcePath, targetName] of [
         [titleMapFile, "title-map.json"],
@@ -359,6 +406,7 @@ async function main() {
         [topPeopleFile, "vod-top-people.json"],
         [finalCatalogFile, "vod-catalog.json"],
       ]) {
+        if (interrupted) throw new Error("Video refresh interrupted");
         await replaceFile(sourcePath, path.join(DATA_DIR, targetName));
       }
     }
@@ -444,14 +492,14 @@ function validateCoverage(source, previousStatus) {
   const previousSourceLinks = Number(previousStatus?.sourceLinks ?? 0);
 
   if (sourceTitles < 100 || sourceLinks < 1_000) {
-    throw new Error(`Source validation failed: ${sourceTitles} titles / ${sourceLinks} links.`);
+    throw new ProviderFailure(`Source validation failed: ${sourceTitles} titles / ${sourceLinks} links.`);
   }
   if (
     process.env.ALLOW_LARGE_ARCHIVE_SHRINK !== "1" &&
     ((previousSourceTitles > 0 && sourceTitles < previousSourceTitles * MIN_SOURCE_COVERAGE) ||
       (previousSourceLinks > 0 && sourceLinks < previousSourceLinks * MIN_SOURCE_COVERAGE))
   ) {
-    throw new Error(
+    throw new ProviderFailure(
       `Source coverage is unsafe (${sourceTitles}/${sourceLinks} vs ${previousSourceTitles || "no"} previous source titles / ${previousSourceLinks || "no"} previous source links). Existing data was preserved.`,
     );
   }
@@ -491,7 +539,7 @@ async function run(label, script, args, extraEnv = {}) {
     });
     const timeout = setTimeout(() => {
       child.kill();
-      reject(new Error(`${label} timed out.`));
+      reject(new ProviderFailure(`${label} timed out.`));
     }, Number(process.env.VOD_SYNC_STEP_TIMEOUT_MS || 45 * 60 * 1000));
     child.once("error", (error) => {
       clearTimeout(timeout);
@@ -501,7 +549,8 @@ async function run(label, script, args, extraEnv = {}) {
       clearTimeout(timeout);
       if (interrupted) reject(new Error("Video refresh interrupted"));
       else if (code === 0) resolve();
-      else reject(new Error(`${label} failed (${signal || `exit ${code}`}).`));
+      else if (signal) reject(new Error(`${label} interrupted (${signal}).`));
+      else reject(new ProviderFailure(`${label} failed (exit ${code}).`));
     });
   });
 }

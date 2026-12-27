@@ -17,6 +17,7 @@ import { buildSeasonSummaries, movieDownloadSources } from "@/lib/downloads";
 import { formatNumber, getDictionary, typeLabel } from "@/lib/i18n";
 import { playableLinks } from "@/lib/link-labels";
 import { getOldIranianFilmMedia, getClassicPlaybackSources } from "@/lib/old-iranian-media";
+import { classicProviderLabel, classicProviderPage } from "@/lib/classic-provider-pages";
 import { getLocale } from "@/lib/server-locale";
 import { vodJsonLd, vodMetadata } from "@/lib/seo";
 import { localizedTitle } from "@/lib/title-display";
@@ -62,6 +63,7 @@ export default async function DetailPage({ params }: Props) {
   const oldMedia = getOldIranianFilmMedia(item.id) ?? getOldIranianFilmMedia(item.imdbCode);
   const youtube = getClassicPlaybackSources(item.id)?.[0] ?? getClassicPlaybackSources(item.imdbCode)?.[0] ?? oldMedia?.youtubeVideos[0] ?? item.youtubeVideos?.[0];
   const publisher = validPublisherPlayer(item.publisherPlayer);
+  const providerPage = classicProviderPage(item.imdbCode);
   const canPlay = playable.length > 0 || Boolean(youtube) || Boolean(publisher);
   const comingSoon = !canPlay && downloads.length === 0;
   const watchHref = `/watch/${item.imdbCode}`;
@@ -143,6 +145,9 @@ export default async function DetailPage({ params }: Props) {
               )}
               <div className={styles.externalLinks}>
                 <ContentShare kind="video" id={item.imdbCode} title={title}/>
+                {providerPage && <a href={providerPage} target="_blank" rel="noopener noreferrer">
+                  {classicProviderLabel(locale)}<ArrowUpLeft size={14} aria-hidden/>
+                </a>}
                 {/^tt\d+$/.test(item.imdbCode)&&<a href={`https://www.imdb.com/title/${item.imdbCode}/reviews/`} target="_blank" rel="noopener noreferrer">{fa?"دیدگاه تماشاگران در IMDb":locale==="hi"?"IMDb दर्शक समीक्षाएँ":"IMDb audience reviews"}<ArrowUpLeft size={14} aria-hidden/></a>}
                 <Link prefetch={false} href={"/torrents?" + new URLSearchParams({ q:item.title.slice(0,120), type:"movies" })}>{fa ? "جستجوی تورنت" : "Search torrents"}<ArrowUpLeft size={14} aria-hidden /></Link>
                 <a href={subzoneSearchUrl(item.title, item.year)} target="_blank" rel="noreferrer">{t.title.subzoneSubtitles}<ArrowUpLeft size={14} aria-hidden="true" /></a>

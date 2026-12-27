@@ -25,18 +25,40 @@ export function validExtSearch(raw: string) {
     && !/^(?:magnet:|https?:)/i.test(q) && allowedTorrentTitle(q);
 }
 
+// The same commands can be entered in the main search and in the torrent form.
+export function stripTorrentCommand(query: string) {
+  // These are ordinary title words, e.g. "The Torrent" or "Torrent of Fire".
+  if (/^(?:(?:the|a) torrent|torrent of .+)$/i.test(query)) return query;
+  return query
+    .replace(/^(?:(?:download\s+)?torrents?(?:\s+files?)?|ext\.to|(?:دانلود\s+)?(?:فایل\s+تورنت|تورنت(?:\s+فایل)?)|टॉरेंट)(?:\s*[:：]\s*|\s+|$)/i, "")
+    .replace(/(?:\s+(?:torrents?(?:\s+files?)?|ext\.to|(?:فایل\s+)?تورنت|टॉरेंट)|\.torrent)$/i, "")
+    .trim();
+}
+
 // Keep explicit torrent searches in SarvNema. Do not send regular suggestions
 // or pasted URLs to a third party while the user is still typing.
 export function torrentSearchHref(raw = "", explicitOnly = false) {
   const query = raw.trim();
-  const stripped = query
-    .replace(/^(?:(?:download\s+)?torrents?(?:\s+files?)?|ext\.to|فایل تورنت|تورنت|टॉरेंट)(?:\s*[:：]\s*|\s+|$)/i, "")
-    .replace(/(?:\s+(?:torrent(?:\s+file)?|ext\.to|تورنت|टॉरेंट)|\.torrent)$/i, "")
-    .trim();
+  const stripped = stripTorrentCommand(query);
   if (explicitOnly && query === stripped) return;
   if (!stripped) return explicitOnly && query ? "/torrents" : undefined;
   if (!validExtSearch(stripped) || !/[\p{L}\p{N}]/u.test(stripped)) return;
   return "/torrents?" + new URLSearchParams({ q: stripped });
+}
+
+// Only unfiltered title forms can change search surfaces. Keep collection,
+// genre, country and other archive searches on the page that owns the filters.
+export function torrentFormRedirect(params: Record<string, string | string[] | undefined>) {
+  if (typeof params.q !== "string" || !params.q.trim()) return;
+  for (const [key, value] of Object.entries(params)) {
+    if (key === "q" || !value) continue;
+    if (typeof value !== "string") return;
+    if (key === "type" || key === "kind") {
+      if (!["all", "movie", "film", "series"].includes(value)) return;
+    } else if (!["section", "genre", "country", "language", "year", "quality"].includes(key)
+        || value.toLowerCase() !== "all") return;
+  }
+  return torrentSearchHref(params.q, true);
 }
 
 function imported(kind: ImportedTorrent["kind"], url: string, title: string, source: string): ImportedTorrent {

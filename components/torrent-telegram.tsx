@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, FileUp, LoaderCircle, Send, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { CheckCircle2, Copy, FileUp, KeyRound, LoaderCircle, Send, ShieldCheck } from "lucide-react";
 import type { ArchiveTorrent } from "@/lib/archive-torrents";
 import type { Locale } from "@/lib/i18n";
 import { validateDirectoryFile } from "@/lib/torrent-directory";
 import type { ImportedTorrent } from "@/lib/torrent-links";
 import { ResponsiveDialog } from "./responsive-dialog";
+import { useHydrated } from "./use-hydrated";
 import styles from "./torrent-telegram.module.css";
 
-type Props = { entry?: ArchiveTorrent | ImportedTorrent; locale: Locale; directUrl?: string };
+type Props = { entry?: ArchiveTorrent | ImportedTorrent; locale: Locale; directUrl?: string; pairing?: boolean };
 type Config = { botUsername: string | null; partBytes: number; maxBytes: number };
 type Inspection = { ticket: string; files: { index: number; name: string; size: number }[] };
+type Pair = { code: string; expiresAt: number };
 type Auth = string | Record<string, unknown>;
 type Job = {
   job: string; state: "queued" | "downloading" | "uploading" | "sent" | "failed" | "cancelled";
@@ -24,6 +26,7 @@ const maxMetadata = 4 * 1024 * 1024;
 const copy = {
   open: ["تلگرام", "Telegram", "Telegram"],
   title: ["ارسال به تلگرام", "Send to Telegram", "Telegram पर भेजें"],
+  preparing: ["در حال آماده‌سازی تلگرام…", "Preparing Telegram…", "Telegram तैयार हो रहा है…"],
   close: ["بستن", "Close", "बंद करें"],
   check: ["در حال بررسی…", "Checking…", "जाँच जारी है…"],
   choose: ["انتخاب فایل تورنت", "Choose .torrent", ".torrent फ़ाइल चुनें"],
@@ -34,7 +37,19 @@ const copy = {
   partLabel: ["حجم هر بخش", "Part size", "हर भाग की सीमा"],
   join: ["فایل در چند بخش شماره‌دار ارسال می‌شود. همه را در یک پوشه ذخیره و با 7-Zip به هم متصل کنید.", "The file arrives in numbered parts. Save them in one folder and join them with 7-Zip.", "फ़ाइल क्रमांकित भागों में मिलेगी। सभी भाग एक फ़ोल्डर में सेव करके 7-Zip से जोड़ें।"],
   loginLabel: ["برای دریافت فایل، وارد تلگرام شوید و اجازهٔ ارسال پیام بدهید.", "Sign in to Telegram and allow the bot to message you.", "Telegram में लॉग इन करें और बॉट को मैसेज भेजने की अनुमति दें।"],
-  miniApp: ["اگر ورود در مرورگر ممکن نیست، از منوی ربات ‎@Sarvnema_bot در تلگرام «تورنت» را انتخاب کنید.", "If web sign-in is unavailable, open the @Sarvnema_bot menu in Telegram and choose Torrents (تورنت).", "वेब पर लॉग इन नहीं हो रहा है तो Telegram में @Sarvnema_bot के मेन्यू से टॉरेंट (تورنت) चुनें।"],
+  pair: ["دریافت کد انتقال به تلگرام", "Get a Telegram transfer code", "Telegram ट्रांसफ़र कोड लें"],
+  enterCode: ["وارد کردن کد انتقال", "Enter transfer code", "ट्रांसफ़र कोड डालें"],
+  oneTime: ["کد یک‌بارمصرف", "One-time code", "एक बार इस्तेमाल का कोड"],
+  copyCode: ["کپی کد", "Copy code", "कोड कॉपी करें"],
+  copied: ["کد کپی شد", "Code copied", "कोड कॉपी हो गया"],
+  manualCopy: ["کد را انتخاب و کپی کنید.", "Select and copy the code.", "कोड चुनकर कॉपी करें।"],
+  expiry: ["معتبر تا", "Valid until", "इस समय तक मान्य"],
+  pairHelp: ["از منوی ربات، اپ سرونما را باز کنید و «وارد کردن کد انتقال» را بزنید. این کد را در چت نفرستید.", "Open SarvNema from the bot menu. Tap Enter transfer code (وارد کردن کد انتقال). Never send this code in chat.", "बॉट मेन्यू में SarvNema खोलें और ट्रांसफ़र कोड डालें (وارد کردن کد انتقال) चुनें। कोड चैट में न भेजें।"],
+  widgetBlocked: ["اگر دکمهٔ ورود نمایش داده نمی‌شود، کد انتقال بگیرید.", "If sign-in is unavailable, use a transfer code.", "लॉग इन नहीं हो पा रहा तो ट्रांसफ़र कोड लें।"],
+  codeError: ["کد نامعتبر یا منقضی شده است. از سایت کد تازه بگیرید.", "Invalid or expired code. Get a new one on the website.", "कोड गलत है या उसकी अवधि खत्म हो गई। वेबसाइट से नया कोड लें।"],
+  needApp: ["این بخش را از منوی ربات در تلگرام باز کنید. اگر داخل تلگرام هستید، تا اتصال برنامه صبر کنید.", "Open this page from the bot menu in Telegram. If you’re already there, wait for Telegram to connect.", "Telegram में बॉट मेन्यू से यह पेज खोलें। अगर आप वहीं हैं तो कनेक्ट होने तक इंतज़ार करें।"],
+  codeHint: ["کد را از بخش «ارسال به تلگرام» در سایت سرونما بگیرید. قبل از تأیید، نام و حجم فایل را بررسی کنید.", "Get a code from Send to Telegram on SarvNema. Check the file name and size before confirming.", "SarvNema पर Telegram पर भेजें से कोड लें। पुष्टि से पहले फ़ाइल का नाम और आकार जाँचें।"],
+  preview: ["بررسی فایل", "Preview file", "फ़ाइल देखें"],
   connected: ["تلگرام متصل است", "Telegram connected", "Telegram जुड़ गया"],
   consent: ["اجازهٔ دانلود این فایل و ارسال آن به تلگرامم را دارم.", "I have permission to download this file and send it to my Telegram.", "मुझे यह फ़ाइल डाउनलोड करके अपने Telegram पर भेजने की अनुमति है।"],
   start: ["دانلود و ارسال به تلگرام", "Download and send to Telegram", "डाउनलोड करके Telegram पर भेजें"],
@@ -103,6 +118,72 @@ async function inspectSource(entry: NonNullable<Props["entry"]>, directUrl: stri
   return request<Inspection>({ action: "inspect", url }, signal);
 }
 
+function subscribeMiniApp(ready: () => void) {
+  window.addEventListener("sarvnema:telegram-ready", ready);
+  return () => window.removeEventListener("sarvnema:telegram-ready", ready);
+}
+
+function miniAppData() {
+  return (window as Window & { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp?.initData || undefined;
+}
+
+function normalizedCode(value: string) {
+  return value.toUpperCase().replace(/[\s-]/g, "")
+    .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x0966));
+}
+
+// Keep the one-time code in this panel only. Changing the selected file
+// remounts it, so the previous file's code can never appear beside a new name.
+function TransferCode({ locale, ticket, index, bot, onAuth }: {
+  locale: Locale; ticket: string; index: number; bot: string; onAuth: (auth: Auth) => void;
+}) {
+  const t = (key: Key) => text(locale, key);
+  const [pair, setPair] = useState<Pair>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Key>();
+  const [copied, setCopied] = useState<Key>();
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!pair) return;
+    const timer = setTimeout(() => { setPair(undefined); setError("codeError"); }, pair.expiresAt - Date.now());
+    return () => clearTimeout(timer);
+  }, [pair]);
+  async function create() {
+    if (busy) return;
+    setBusy(true); setError(undefined); setCopied(undefined);
+    try {
+      const next = await request<Pair>({ action: "pair", ticket, index });
+      setPair(next);
+    } catch (error) { setError(errorKey(error)); }
+    finally { setBusy(false); }
+  }
+  async function copyCode() {
+    if (!pair) return;
+    try { await navigator.clipboard.writeText(pair.code); setCopied("copied"); }
+    catch { field.current?.select(); setCopied("manualCopy"); }
+  }
+  return <div className={styles.pairing}>
+    {pair ? <>
+      <div className={styles.codeRow}>
+        <input ref={field} dir="ltr" data-transfer-code readOnly aria-label={t("oneTime")}
+          value={pair.code} onFocus={event => event.target.select()} />
+        <button type="button" onClick={copyCode}><Copy size={16} aria-hidden />{t("copyCode")}</button>
+      </div>
+      <small role="status">{copied && t(copied) + " · "}{t("expiry")} <bdi>{new Date(pair.expiresAt).toLocaleTimeString(locale, {hour:"2-digit", minute:"2-digit"})}</bdi></small>
+      <p>{t("pairHelp")}</p>
+      <a className={styles.chat} href={"https://t.me/" + officialBot} target="_blank" rel="noopener noreferrer">
+        <Send size={17} aria-hidden />{t("bot")} <bdi dir="ltr">@{officialBot}</bdi>
+      </a>
+    </> : <button type="button" data-telegram-pair disabled={busy} onClick={create}>
+      {busy ? <LoaderCircle size={17} className={styles.spin} aria-hidden /> : <KeyRound size={17} aria-hidden />}{t("pair")}
+    </button>}
+    {error && <p role="alert">{t(error)}</p>}
+    {!pair && <Login locale={locale} bot={bot} onAuth={onAuth} />}
+  </div>;
+}
+
 function Login({ bot, locale, onAuth }: { bot: string; locale: Locale; onAuth: (auth: Auth) => void }) {
   const target = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
@@ -131,8 +212,7 @@ function Login({ bot, locale, onAuth }: { bot: string; locale: Locale; onAuth: (
   return <div className={styles.signin}>
     <span>{text(locale, "loginLabel")}</span>
     <div ref={target} />
-    {failed && <p role="alert">{text(locale, "login")}</p>}
-    <p>{text(locale, "miniApp")}</p>
+    {failed && <p role="status">{text(locale, "widgetBlocked")}</p>}
   </div>;
 }
 
@@ -147,25 +227,33 @@ function remember(job?: Job) {
 }
 
 export function TorrentTelegram(props: Props) {
+  const ready = useHydrated();
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" className={styles.open} aria-haspopup="dialog" data-torrent-telegram
+    <button type="button" className={styles.open} aria-haspopup="dialog" data-torrent-telegram data-telegram-receive={props.pairing || undefined}
+      disabled={!ready} aria-busy={!ready} aria-label={ready ? undefined : text(props.locale, "preparing")}
       onClick={() => setOpen(true)}>
-      <Send size={16} aria-hidden />{text(props.locale, props.entry ? "open" : "title")}
+      {!ready ? <LoaderCircle size={16} className={styles.spin} aria-hidden /> :
+        props.pairing ? <KeyRound size={18} aria-hidden /> : <Send size={16} aria-hidden />}
+      {text(props.locale, props.pairing ? "enterCode" : props.entry ? "open" : "title")}
     </button>
+    {!ready && !props.entry && <a className={styles.fallback} href={"https://t.me/" + officialBot}
+      target="_blank" rel="noopener noreferrer">{text(props.locale, "bot")} ↗</a>}
     {open && <Transfer {...props} close={() => setOpen(false)} />}
   </>;
 }
 
-function Transfer({ locale, entry: source, directUrl: link, close }: Props & { close: () => void }) {
+function Transfer({ locale, entry: source, directUrl: link, pairing, close }: Props & { close: () => void }) {
   const t = (key: Key) => text(locale, key);
   // A background search refresh must not replace the file a user is confirming.
   const [{ entry, directUrl }] = useState({ entry: source, directUrl: link });
   const [config, setConfig] = useState<Config>();
   const [inspection, setInspection] = useState<Inspection>();
   const [index, setIndex] = useState(-1);
-  const [auth, setAuth] = useState<Auth | undefined>(() =>
-    (window as Window & { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp?.initData);
+  const miniAuth = useSyncExternalStore(subscribeMiniApp, miniAppData, () => undefined);
+  const [login, setLogin] = useState<Auth>();
+  const auth = miniAuth || login;
+  const [code, setCode] = useState("");
   const [authorized, setAuthorized] = useState(false);
   const [error, setError] = useState<Key>();
   const [pending, setPending] = useState<"inspect" | "start" | "cancel" | null>("inspect");
@@ -247,18 +335,31 @@ function Transfer({ locale, entry: source, directUrl: link, close }: Props & { c
       const next = await request<Job>(action === "start"
         ? { action, ticket: inspection?.ticket, index, auth, authorized: true }
         : { action, job: job?.job });
-      remember(next); setJob(next); setInspection(undefined); setAuth(undefined);
+      remember(next); setJob(next); setInspection(undefined); setLogin(undefined);
     } catch (error) {
-      if (error === "login") setAuth(undefined);
+      if (error === "login") setLogin(undefined);
       if (error === "expired") setInspection(undefined);
       setError(errorKey(error));
     } finally { setPending(null); }
   }
 
+  async function redeem() {
+    if (!config || pending || !miniAuth || code.length !== 10) return;
+    setPending("inspect"); setError(undefined); setAuthorized(false);
+    try {
+      const preview = await request<Inspection>({ action: "redeem", auth: miniAuth, code });
+      showFiles(preview, config.maxBytes);
+      setCode("");
+    } catch (error) {
+      setError(error === "expired" || error === "invalid" ? "codeError" : errorKey(error));
+    } finally { setPending(null); }
+  }
+
   const showPicker = bot && !job && !resume;
-  return <ResponsiveDialog open title={t("title")} dir={locale === "fa" ? "rtl" : "ltr"}
+  const enterCode = pairing && !inspection;
+  return <ResponsiveDialog open title={t(enterCode && !job ? "enterCode" : "title")} dir={locale === "fa" ? "rtl" : "ltr"}
     className={styles.dialog} closeLabel={t("close")} onClose={close}
-    footer={showPicker && selected && <button type="button" data-telegram-start disabled={!canStart} onClick={() => submit("start")}>
+    footer={showPicker && selected && auth && <button type="button" data-telegram-start disabled={!canStart} onClick={() => submit("start")}>
       <Send size={18} aria-hidden />{pending === "start" ? t("check") : t("start")}
     </button>}>
     <div className={styles.body}>
@@ -268,13 +369,25 @@ function Transfer({ locale, entry: source, directUrl: link, close }: Props & { c
         {!error && <p role="status">{t("unavailable")}</p>}
         <button type="button" onClick={() => { setError(undefined); setPending("inspect"); setRevision(n => n + 1); }}>{t("retry")}</button>
       </>}
-      {showPicker && config && <>
+      {showPicker && enterCode && <form className={styles.pairing} onSubmit={event => {
+        event.preventDefault(); void redeem();
+      }}>
+        <p>{t("codeHint")}</p>
+        <label className={styles.files}>{t("oneTime")}
+          <input type="text" dir="ltr" data-transfer-code autoComplete="off" autoCapitalize="characters"
+            spellCheck={false} placeholder="XXXXX-XXXXX" value={code} maxLength={32} disabled={!!pending}
+            onChange={event => setCode(normalizedCode(event.target.value))} />
+        </label>
+        {!miniAuth && <p role="status">{t("needApp")}</p>}
+        <button type="submit" data-telegram-redeem disabled={!!pending || !miniAuth || code.length !== 10}>{t("preview")}</button>
+      </form>}
+      {showPicker && config && !enterCode && <>
         <p>{t("privacy")}</p>
         <div className={styles.caps}>
           <div>{t("limitLabel")} <bdi dir="ltr">{size(config.maxBytes)}</bdi></div>
           <div>{t("partLabel")} <bdi dir="ltr">{size(config.partBytes)}</bdi></div>
         </div>
-        <label className={styles.picker}>
+        {!pairing && <label className={styles.picker}>
           <FileUp size={19} aria-hidden />{t("choose")} <bdi dir="ltr">4 MiB</bdi>
           <input type="file" accept=".torrent,application/x-bittorrent" disabled={!!pending}
             onChange={event => {
@@ -282,7 +395,7 @@ function Transfer({ locale, entry: source, directUrl: link, close }: Props & { c
               event.target.value = "";
               if (file) void upload(file);
             }} />
-        </label>
+        </label>}
         {inspection && <label className={styles.files}>{t("chooseFile")}
           <select dir="auto" value={index} disabled={!!pending} onChange={event => { setIndex(Number(event.target.value)); setAuthorized(false); }}>
             {inspection.files.map(file => <option key={file.index} value={file.index} disabled={file.size <= 0 || file.size > config.maxBytes}>
@@ -294,11 +407,12 @@ function Transfer({ locale, entry: source, directUrl: link, close }: Props & { c
         {selected && <>
           {selected.size > config.partBytes && <p>{t("join")}</p>}
           {auth ? <div className={styles.message}><ShieldCheck size={19} aria-hidden />{t("connected")}</div>
-            : <Login locale={locale} bot={bot} onAuth={setAuth} />}
-          <label className={styles.consent}>
+            : inspection && <TransferCode key={inspection.ticket + ":" + selected.index} locale={locale}
+              ticket={inspection.ticket} index={selected.index} bot={bot} onAuth={setLogin} />}
+          {auth && <label className={styles.consent}>
             <input type="checkbox" checked={authorized} disabled={!!pending} onChange={event => setAuthorized(event.target.checked)} />
             {t("consent")}
-          </label>
+          </label>}
         </>}
       </>}
       {job && <div className={styles.status} role="status" data-telegram-state={job.state}>
@@ -315,7 +429,7 @@ function Transfer({ locale, entry: source, directUrl: link, close }: Props & { c
       </div>}
       {running && <p>{t("background")}</p>}
       {canCancel && <button type="button" disabled={!!pending} data-telegram-cancel onClick={() => submit("cancel")}>{t("cancel")}</button>}
-      {bot && (job || selected) && <a className={styles.chat} href={"https://t.me/" + officialBot} target="_blank" rel="noopener noreferrer">
+      {bot && (job || selected && auth || enterCode && !miniAuth) && <a className={styles.chat} href={"https://t.me/" + officialBot} target="_blank" rel="noopener noreferrer">
         <Send size={17} aria-hidden /> {t("bot")} <bdi dir="ltr">@{bot}</bdi>
       </a>}
     </div>

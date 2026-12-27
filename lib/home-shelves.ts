@@ -19,10 +19,17 @@ import { getDictionary, type Locale } from "@/lib/i18n";
 
 export type HomeRailSection = VodHomeSection;
 
-const HOME_DATA_TTL_MS = 30_000;
+const HOME_DATA_TTL_MS = 60_000;
+const STALE_HOME_MS = 15 * 60_000;
 type HomePageData = Awaited<ReturnType<typeof computeHomePageData>>;
 type HomeSnapshot = { expiresAt: number; value?: HomePageData; refreshing?: Promise<HomePageData> };
-const homePageDataCache = new Map<Locale, HomeSnapshot>();
+// Next can load separate bundles for the homepage, browse, and suggestions.
+// A single in-process snapshot keeps their ordering consistent without
+// rebuilding the whole catalogue for each route. Never share request state.
+const runtime = globalThis as typeof globalThis & { sarvnemaHomeShelves?: Map<Locale, HomeSnapshot> };
+const homePageDataCache = process.env.NODE_ENV === "production"
+  ? runtime.sarvnemaHomeShelves ??= new Map<Locale, HomeSnapshot>()
+  : new Map<Locale, HomeSnapshot>();
 
 export async function buildHomePageData(locale: Locale) {
   const now = Date.now();
@@ -38,7 +45,7 @@ export async function buildHomePageData(locale: Locale) {
 
   // Only the shared editorial shelves can be stale. The request, session,
   // locale choice and access notice are always handled by HomePage itself.
-  if (cached.value && now < cached.expiresAt + 120_000) {
+  if (cached.value && now < cached.expiresAt + STALE_HOME_MS) {
     if (now >= cached.expiresAt && !cached.refreshing) {
       after(async () => {
         if (Date.now() < cached.expiresAt) return;

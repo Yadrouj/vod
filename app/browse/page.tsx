@@ -24,7 +24,8 @@ import { hubForBrowse } from '@/lib/site-navigation';
 import { EntityFaqSection } from '@/components/entity-faq';
 import { facetLabel, facetOptions, facetValue } from '@/lib/catalog-facets.mjs';
 import { homeCollection } from "@/lib/home-shelves";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { torrentFormRedirect } from "@/lib/torrent-links";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -51,9 +52,12 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function BrowsePage({ searchParams }: Props) {
+  const raw = await searchParams;
+  const torrent = torrentFormRedirect(raw);
+  if (torrent) redirect(torrent);
   const locale = await getLocale();
   const t = getDictionary(locale);
-  const params = normalizeParams(await searchParams);
+  const params = normalizeParams(raw);
   const index = params.section === "old-iranian-films" ? await loadOldIranianVodIndex() : await loadVodIndex();
   const collection = params.collection ? await homeCollection(params.collection, locale) : null;
   if (params.collection && !collection) notFound();
@@ -87,7 +91,7 @@ export default async function BrowsePage({ searchParams }: Props) {
             </div>
             <input type="hidden" name="section" value={result.section === "all" ? "" : result.section} />
             {collection && <input type="hidden" name="collection" value={params.collection} />}
-            <SearchSuggest defaultValue={params.q ?? ""} placeholder={t.browse.searchPlaceholder} locale={locale} />
+            <SearchSuggest archiveQuery={archiveQuery} defaultValue={params.q ?? ""} placeholder={t.browse.searchPlaceholder} locale={locale} />
             <button className="browse-search-submit" type="submit">{t.common.search}</button>
             <div className={styles.toolbar}>
               <details className={styles.refine}>

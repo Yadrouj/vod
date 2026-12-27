@@ -12,13 +12,22 @@ type Status = {
 type Task = {
   status: Status; chat: number; index: number; payload: TorrentPayload; controller: AbortController;
 };
+type Ticket = {
+  payload: TorrentPayload;
+  code?: string;
+  recipient?: { chat: number; index: number };
+};
+const pairLifetime = 5 * 60_000;
+const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const createCode = () => Array.from(randomBytes(10), b => alphabet[b & 31]).join("");
 const createId = () => randomBytes(24).toString("base64url");
 const dependencies = { makeTransferDirectory, downloadPayload, sendTorrentFile, removeTransferDirectory };
 
 // One process per app. Only the active task has a file on disk. Neither a
 // recipient nor a list of transfers is returned by the browser API.
 export class TorrentTransfers {
-  private readonly tickets = new TtlLruCache<string, TorrentPayload>(16, 10 * 60000);
+  private readonly tickets = new TtlLruCache<string, Ticket>(16, 10 * 60000);
+  private readonly codes = new TtlLruCache<string, { ticket: string; index: number }>(16, pairLifetime);
   private readonly history = new TtlLruCache<string, Status>(100, 30 * 60000);
   private readonly pending: Task[] = [];
   private active?: Task;
@@ -28,19 +37,56 @@ export class TorrentTransfers {
     const payload = parsePayload(bytes);
     const files = payload.files.filter(f => f.size > 0).map(({ index, size, name }) => ({ index, name, size }));
     const ticket = createId();
-    this.tickets.set(ticket, payload);
+    this.tickets.set(ticket, { payload });
     return { ticket, files };
   }
 
-  enqueue(chat: number, ticket: string, index: number) {
-    const payload = this.tickets.get(ticket);
-    if (!payload) throw Error("expired");
-    const file = payload.files[index];
+  private selection(ticket: string, index: number, chat?: number) {
+    const record = this.tickets.get(ticket);
+    if (!record) throw Error("expired");
+    if (record.recipient && (record.recipient.chat !== chat || record.recipient.index !== index)) throw Error("invalid");
+    const file = record.payload.files[index];
     if (!Number.isInteger(index) || !file?.size) throw Error("invalid");
     if (file.size > maxPayload) throw Error("too_large");
+    return { record, file };
+  }
+
+  // No media, identity or Telegram credentials are stored in the handoff.
+  // Reissuing the code invalidates the first one. Direct start still works
+  // until redemption, where the browser ticket is replaced atomically.
+  pair(ticket: string, index: number) {
+    const { record } = this.selection(ticket, index);
+    if (record.code) this.codes.delete(record.code);
+    let code = createCode();
+    while (this.codes.get(code)) code = createCode();
+    record.code = code;
+    this.tickets.set(ticket, record);
+    this.codes.set(code, { ticket, index });
+    return { code: code.slice(0, 5) + "-" + code.slice(5), expiresAt: Date.now() + pairLifetime };
+  }
+
+  redeem(chat: number, input: string) {
+    const code = input.replace(/[ -]/g, "").replace(/[۰-۹٠-٩०-९]/g, digit =>
+      String(digit.charCodeAt(0) - (digit >= "०" ? 0x966 : digit >= "۰" ? 0x6f0 : 0x660))).toUpperCase();
+    if (!/^[A-HJ-NP-Z2-9]{10}$/.test(code)) throw Error("invalid");
+    const pair = this.codes.get(code);
+    if (!pair) throw Error("expired");
+    const { record, file } = this.selection(pair.ticket, pair.index);
+    if (record.code !== code) throw Error("expired");
+    this.codes.delete(code);
+    this.tickets.delete(pair.ticket);
+    const ticket = createId();
+    this.tickets.set(ticket, { payload: record.payload, recipient: { chat, index: pair.index } });
+    return { ticket, files: [{ name: file.name, index: file.index, size: file.size }] };
+  }
+
+  enqueue(chat: number, ticket: string, index: number) {
+    const { record, file } = this.selection(ticket, index, chat);
+    const { payload } = record;
     if (this.active?.chat === chat || this.pending.some(t => t.chat === chat) || this.pending.length >= 3) throw Error("busy");
     if (!checkRateLimit("torrent-chat:" + chat, 4, 3600000).allowed ||
         !checkRateLimit("torrent-transfers", 15, 3600000).allowed) throw Error("limit");
+    if (record.code) this.codes.delete(record.code);
     this.tickets.delete(ticket);
     const status: Status = {
       job: createId(), state: "queued", received: 0, total: file.size, parts: Math.ceil(file.size / partBytes), sent: 0,

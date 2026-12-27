@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Locale } from "@/lib/i18n";
 
 const labels = {
@@ -22,13 +22,21 @@ function bounds(rail: HTMLElement) {
   return { rtl, start: 0, end: rtl ? -max : max, max };
 }
 
-function move(rail: HTMLElement, key: string, target?: EventTarget | null) {
-  const { rtl, start, end } = bounds(rail);
+function move(rail: HTMLElement, destination: RefObject<number | null>, key: string, target?: EventTarget | null) {
+  const { rtl, start, end, max } = bounds(rail);
   const left = key === "ArrowLeft";
   const direction = left ? -1 : 1;
   const edge = key === "Home" || key === "End";
   const first = rail.firstElementChild as HTMLElement | null;
   if (!first) return;
+  // While a smooth scroll is running, scrollLeft only reflects the last painted
+  // frame. Count rapid presses from the requested position so none are lost.
+  const from = destination.current ?? rail.scrollLeft;
+  const scroll = (x: number) => {
+    const left = rtl ? Math.min(0, Math.max(-max, x)) : Math.max(0, Math.min(max, x));
+    destination.current = left;
+    rail.scrollTo({ left });
+  };
   if (target instanceof HTMLElement && target !== rail && rail.contains(target)) {
     const current = target.closest<HTMLElement>("a");
     if (current && current.parentElement === rail) {
@@ -39,16 +47,17 @@ function move(rail: HTMLElement, key: string, target?: EventTarget | null) {
         const frame = rail.getBoundingClientRect(), card = next.getBoundingClientRect();
         // Keep focused links clear of the overlay buttons, without scrolling the page.
         const margin = Math.min(58, Math.max(0, (frame.width - card.width) / 2));
-        if (card.left < frame.left + margin) rail.scrollBy({ left: card.left - frame.left - margin });
-        else if (card.right > frame.right - margin) rail.scrollBy({ left: card.right - frame.right + margin });
+        const shift = from - rail.scrollLeft;
+        if (card.left - shift < frame.left + margin) scroll(rail.scrollLeft + card.left - frame.left - margin);
+        else if (card.right - shift > frame.right - margin) scroll(rail.scrollLeft + card.right - frame.right + margin);
       }
       return;
     }
   }
-  if (edge) rail.scrollTo({ left: key === "Home" ? start : end });
+  if (edge) scroll(key === "Home" ? start : end);
   else {
     const step = first.offsetWidth + (parseFloat(getComputedStyle(rail).columnGap) || 0);
-    rail.scrollBy({ left: direction * Math.min(step, rail.clientWidth) });
+    scroll(from + direction * Math.min(step, rail.clientWidth));
   }
 }
 
@@ -56,6 +65,7 @@ export function FilmRail({ children, className = "poster-rail", label, locale, i
   const fallback = useId();
   const railId = id || "film-rail-" + fallback;
   const ref = useRef<HTMLDivElement>(null);
+  const destination = useRef<number | null>(null);
   const [edges, setEdges] = useState(0);
   const [back, next, defaultLabel] = locale === "en" && (className === "people-rail" || className === "news-rail")
     ? ["Previous", "Next", "Items"] : labels[locale];
@@ -65,15 +75,18 @@ export function FilmRail({ children, className = "poster-rail", label, locale, i
     const rail = ref.current;
     const viewport = rail?.parentElement;
     if (!rail || !viewport) return;
+    const reset = () => { destination.current = null; };
     const update = () => {
+      if (destination.current !== null && Math.abs(rail.scrollLeft - destination.current) < 1) reset();
       const { max, rtl } = bounds(rail);
       const offset = rtl ? rail.scrollLeft + max : rail.scrollLeft;
       setEdges((offset > 1 ? 1 : 0) | (offset < max - 1 ? 2 : 0));
     };
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(() => { reset(); update(); });
     observer.observe(rail);
     if (rail.firstElementChild) observer.observe(rail.firstElementChild);
     rail.addEventListener("scroll", update, { passive: true });
+    rail.addEventListener("wheel", reset, { passive: true });
     update();
 
     const navigate = (event: KeyboardEvent) => {
@@ -86,7 +99,7 @@ export function FilmRail({ children, className = "poster-rail", label, locale, i
       if (target instanceof HTMLElement && target.closest("input,textarea,select,[contenteditable=true]")) return;
       if (rail.scrollWidth <= rail.clientWidth + 1) return;
       event.preventDefault();
-      move(rail, event.key, target);
+      move(rail, destination, event.key, target);
     };
     document.addEventListener("keydown", navigate);
 
@@ -95,6 +108,7 @@ export function FilmRail({ children, className = "poster-rail", label, locale, i
     let drag: { pointer: number; x: number; start: number } | undefined;
     let dragged = false;
     const down = (e: PointerEvent) => {
+      reset();
       dragged = false;
       if (e.pointerType !== "mouse" || e.button !== 0 || !e.isPrimary || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (rail.scrollWidth > rail.clientWidth + 1) drag = { pointer: e.pointerId, x: e.clientX, start: rail.scrollLeft };
@@ -129,6 +143,7 @@ export function FilmRail({ children, className = "poster-rail", label, locale, i
     return () => {
       observer.disconnect();
       rail.removeEventListener("scroll", update);
+      rail.removeEventListener("wheel", reset);
       document.removeEventListener("keydown", navigate);
       rail.removeEventListener("pointerdown", down);
       rail.removeEventListener("pointermove", pan);
@@ -146,11 +161,11 @@ export function FilmRail({ children, className = "poster-rail", label, locale, i
       {children}
     </div>
     {!!(edges & 1) && <button className="poster-rail-arrow poster-rail-arrow-left" aria-controls={railId}
-      type="button" onClick={() => move(ref.current!, "ArrowLeft")} aria-label={rtl ? next : back}>
+      type="button" onClick={() => move(ref.current!, destination, "ArrowLeft")} aria-label={rtl ? next : back}>
       <ChevronLeft size={23} aria-hidden />
     </button>}
     {!!(edges & 2) && <button className="poster-rail-arrow poster-rail-arrow-right" aria-controls={railId}
-      type="button" onClick={() => move(ref.current!, "ArrowRight")} aria-label={rtl ? back : next}>
+      type="button" onClick={() => move(ref.current!, destination, "ArrowRight")} aria-label={rtl ? back : next}>
       <ChevronRight size={23} aria-hidden />
     </button>}
   </div>;

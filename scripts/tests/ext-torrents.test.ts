@@ -4,7 +4,7 @@ import { GET } from "../../app/api/torrents/ext/route";
 import { extEntries, parseExtDirectFile, parseExtListing, searchExtEntries } from "../../lib/ext-torrent-list";
 import { GET as extFile } from "../../app/api/torrents/ext-file/route";
 import { torrentHref, readBookmarks } from "../../lib/torrent-saves";
-import { readTorrentFragment, torrentSearchHref } from "../../lib/torrent-links";
+import { readTorrentFragment, torrentFormRedirect, torrentSearchHref } from "../../lib/torrent-links";
 import { indexedExtResults } from "../../lib/ext-torrent-index";
 import software from "../../lib/data/ext-public-results.json";
 import films from "../../lib/data/ext-film-results.json";
@@ -46,6 +46,38 @@ test("the localized IMDb banner titles find their indexed releases in EXT.to", (
     "رستگاری در شاوشنک", "پدرخوانده", "شوالیهٔ تاریکی", "ارباب حلقه‌ها · بازگشت پادشاه", "داستان عامه‌پسند",
     "द शॉशैंक रिडेम्प्शन", "द गॉडफ़ादर", "द डार्क नाइट", "द रिटर्न ऑफ़ द किंग", "पल्प फ़िक्शन",
   ]) assert.ok(searchExtEntries(entries, title).length, title);
+});
+
+test("short and translated episode searches find the same EXT releases", () => {
+  const season = indexedExtResults("Harry Potter S01");
+  assert.ok(season.length);
+  for (const query of ["Harry Potter s1", "هری پاتر فصل ۱", "हैरी पॉटर सीज़न 1"]) {
+    assert.deepEqual(indexedExtResults(query), season, query);
+  }
+  const episode = indexedExtResults("Harry Potter s01e02");
+  assert.ok(episode.length && episode.length < season.length);
+  for (const query of ["Harry Potter S1 E2", "Harry Potter S1E2", "هری پاتر فصل ۱ قسمت ۲", "हैरी पॉटर सीज़न 1 एपिसोड 2"]) {
+    assert.deepEqual(indexedExtResults(query), episode, query);
+  }
+  const imported = extEntries(["/series-s1-e10-100/", "/series-s01e100-101/", "/series-season-1-episode-10-102/"]);
+  assert.deepEqual(searchExtEntries(imported, "series s01e10"), [imported[0], imported[2]]);
+  assert.deepEqual(indexedExtResults("torrent file Harry Potter"), indexedExtResults("Harry Potter"));
+});
+
+test("only explicit, unfiltered torrent commands change search pages", () => {
+  const href = "/torrents?q=Debian";
+  for (const q of ["دانلود فایل تورنت Debian", "دانلود تورنت Debian", "Debian فایل تورنت", "download torrent file Debian", "टॉरेंट Debian"]) {
+    assert.equal(torrentFormRedirect({ q }), href, q);
+  }
+  const q = "torrent Debian";
+  assert.equal(torrentFormRedirect({ q, type: "all", section: "", year: "All", minScore: "" }), href);
+  assert.equal(torrentFormRedirect({ q, kind: "series" }), href);
+  for (const params of [{ q, collection: "best-series" }, { q, section: "latest-series" }, { q, year: "2000" },
+    { q, country: "India" }, { q, kind: "music" }, { q, type: "music" }, { q: [q, "other"] },
+    { q: "Harry Potter" }, { q: "The Torrent" }, { q: "Torrent of Fire" }, { q: "Torrential rain" },
+    { q: "torrent https://example.org/private" }, { q: "دانلود آلبوم" }]) {
+    assert.equal(torrentFormRedirect(params), undefined, JSON.stringify(params));
+  }
 });
 
 test("direct torrent links come from advertised metadata, never a guessed download endpoint", async t => {

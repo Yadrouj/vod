@@ -10,9 +10,15 @@ export function appPageHref(raw: string): string | null {
     if (url.origin !== 'https://app.invalid') return null;
     url.pathname = url.pathname.replace(/^\/s\/music\/([\w-]+)$/, '/music/$1').replace(/^\/s\/video\/([\w-]+)$/, '/watch/$1');
     const p = url.pathname;
-    if (!/^\/(?:$|(?:browse|films|series|top-imdb|animation|iranian-films|updates|apps)\/?$|music(?:\/(?:[\w-]+|artists\/[\w%.-]+|playlists\/[\w-]+|collections\/[\w-]+))?\/?$|mag(?:\/(?:[\w%.-]+|topics\/[\w%.-]+))?\/?$|person\/[\w-]+\/?$|people(?:\/directors)?\/?$|watch\/[\w-]+\/?$|(?:tt\d+|[a-z0-9]+(?:-[a-z0-9]+)+)\/?$)/.test(p)) return null;
+    if (!/^\/(?:$|(?:browse|films|series|top-imdb|animation|iranian-films|classics|updates|apps)\/?$|music(?:\/(?:[\w-]+|artists\/[\w%.-]+|playlists\/[\w-]+|collections\/[\w-]+))?\/?$|mag(?:\/(?:[\w%.-]+|topics\/[\w%.-]+))?\/?$|person\/[\w-]+\/?$|people(?:\/directors)?\/?$|watch\/[\w-]+\/?$|(?:tt\d+|[a-z0-9]+(?:-[a-z0-9]+)+)\/?$)/.test(p)) return null;
     const query = new URLSearchParams();
     for (const [key,value] of url.searchParams) if (allowedQuery.has(key) && value.length <= 180) query.set(key, value);
+    if (p === "/updates" && url.searchParams.get("kind") === "episodes") query.set("kind", "episodes");
+    const video = url.searchParams.get("video");
+    if ((p === "/classics" || p.startsWith("/watch/old-iranian-")) && video && /^[\w-]{11}$/.test(video)) {
+      if (p !== "/classics" && url.searchParams.get("player") === "youtube") query.set("player", "youtube");
+      query.set("video", video);
+    }
     const hash = /^#[\w-]{1,80}$/.test(url.hash) ? url.hash : '';
     return p + (query.size ? '?' + query : '') + hash;
   } catch { return null; }

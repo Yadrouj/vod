@@ -19,6 +19,9 @@ test('page checkpoints keep useful filters but reject open redirects, private pa
  assert.equal(appPageHref('/watch/tt1442437?season=1&episode=5&resume=https%3A%2F%2Fcdn.example%2Ffile.mkv%3Ftoken%3Dsecret#downloads'),'/watch/tt1442437?season=1&episode=5#downloads');
  assert.equal(appPageHref('/browse?q=دختر%20لر&type=movie&year=1933'),'/browse?q=%D8%AF%D8%AE%D8%AA%D8%B1+%D9%84%D8%B1&type=movie&year=1933');
  assert.equal(appPageHref('/browse?collection=imdb-weekly&page=2'),'/browse?collection=imdb-weekly&page=2');
+ assert.equal(appPageHref('/updates?kind=episodes'),'/updates?kind=episodes');
+ assert.equal(appPageHref('/classics?video=iK_yr_i3LUQ#lookup'),'/classics?video=iK_yr_i3LUQ#lookup');
+ assert.equal(appPageHref('/classics?video=https://some.test/secret'),'/classics');
  assert.equal(appPageHref('/s/music/a?play=1'),'/music/a');
  assert.equal(appPageHref('/s/video/tt1?season=1&episode=2'),'/watch/tt1?season=1&episode=2');
  for(const value of ['javascript:alert(1)','//evil.example','/\\evil.example','/admin','/api/music/media?url=x','/download/continue?url=x','/watch-together/private?token=x','/music/../admin','/music\n'])assert.equal(appPageHref(value),null,value);

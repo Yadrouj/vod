@@ -4,6 +4,12 @@ Open **Torrents → Send to Telegram**, or use the Telegram button on a result. 
 
 Choose a file and sign in with Telegram, or open the bot's Mini App and select Torrents. The server verifies the signed Telegram login or Mini App data and sends only to that user's private chat. Permission to transfer the file must be confirmed before a job can start. The user can close the dialog and check progress again in the same browser tab. Cancellation is available until uploading begins.
 
+## Switching from a browser to Telegram
+
+After picking a file in SarvNema, request a five-minute transfer code. Open @Sarvnema_bot in a private chat and tap its menu button or use /app to launch the Mini App. Enter the code inside the Mini App. Never post it as a chat message. Confirm the selected file and authorize delivery there. The app can also start transfers directly when already authenticated.
+
+The server verifies Mini App login data before accepting a code. Redemption replaces the browser ticket with an account-bound ticket for the single selected file. It does not start a download. Replacing a code, using the original ticket directly, or successfully redeeming invalidates the previous code. Codes expire after five minutes and remain in memory only. A restart or a full queue of inspections can evict a ticket sooner.
+
 ## Runtime
 
 The app process runs one active transfer and keeps up to three waiting jobs. Each user has one outstanding job and can start four jobs per hour. The global limit is 15 starts per hour. Inspection and progress polling are separately limited. Inspection tickets last ten minutes. Status is a random capability held in session storage. Finished status expires after 30 minutes. The queue lives in memory and restarts interrupt transfers. An uncertain Telegram upload is never automatically resent.

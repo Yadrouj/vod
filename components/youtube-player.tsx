@@ -6,11 +6,13 @@ import { contentRestriction, restrictionMessage } from "@/lib/content-restrictio
 import type { YouTubeSource } from "@/lib/old-iranian-media";
 import type { Locale } from "@/lib/i18n";
 import { YouTubeEmbed, type YouTubeState } from "./youtube-embed";
+import { useHydrated } from "./use-hydrated";
 import { canonicalYouTubeUrl, youtubeDownloadGuide, YOINKS_REPOSITORY, YOINKS_VERSION } from "./youtube-download-guide";
 import styles from "./youtube-player.module.css";
 import { mirroredImageUrl } from "@/lib/image-url";
 
 function YouTubeDownloadGuidance({ source, title }: { source: YouTubeSource; title: string }) {
+  const ready = useHydrated();
   const fieldId = useId();
   const noteId = useId();
   const commandField = useRef<HTMLTextAreaElement>(null);
@@ -54,12 +56,12 @@ function YouTubeDownloadGuidance({ source, title }: { source: YouTubeSource; tit
         <label htmlFor={`${fieldId}-source`}>لینک مستقیم همین ویدیو در YouTube</label>
         <div className={styles.commandRow}>
           <input id={`${fieldId}-source`} ref={sourceField} className={styles.sourceInput} value={guide.sourceUrl} readOnly dir="ltr" type="url" onFocus={event => event.currentTarget.select()} />
-          <button type="button" className={styles.copyButton} onClick={() => void copyText("link")} aria-label={`کپی لینک یوتیوب ${title}`}><Copy size={16} aria-hidden="true" />کپی لینک</button>
+          <button type="button" disabled={!ready} aria-busy={!ready} className={styles.copyButton} onClick={() => void copyText("link")} aria-label={`کپی لینک یوتیوب ${title}`}><Copy size={16} aria-hidden="true" />کپی لینک</button>
         </div>
         <label htmlFor={fieldId}>دستور مخصوص این ویدیو</label>
         <div className={styles.commandRow}>
           <textarea id={fieldId} ref={commandField} className={styles.command} value={guide.command} readOnly rows={3} dir="ltr" lang="en" spellCheck={false} aria-describedby={noteId} onFocus={event => event.currentTarget.select()} />
-          <button type="button" className={styles.copyButton} onClick={() => void copyText("command")} aria-label={`کپی دستور دانلود ${title}`}><Copy size={16} aria-hidden="true" />کپی دستور</button>
+          <button type="button" disabled={!ready} aria-busy={!ready} className={styles.copyButton} onClick={() => void copyText("command")} aria-label={`کپی دستور دانلود ${title}`}><Copy size={16} aria-hidden="true" />کپی دستور</button>
         </div>
         <p className={styles.copyStatus} role="status" aria-live="polite" aria-atomic="true">{copyStatus === "copied" ? `${copyTarget === "command" ? "دستور" : "لینک"} کپی شد؛ هیچ برنامه یا دانلودی اجرا نشد.` : copyStatus === "manual" ? `کپی خودکار ممکن نشد؛ ${copyTarget === "command" ? "متن دستور" : "لینک"} انتخاب شده است. آن را دستی کپی کنید.` : "دکمهٔ کپی فقط متن را کپی می‌کند؛ برنامه یا دانلودی اجرا نمی‌شود."}</p>
         <p id={noteId}>Yoinks و سرونما ورود به حساب، تأیید سن، محدودیت منطقه‌ای، پرداخت یا محدودیت حق نشر را دور نمی‌زنند. اگر دسترسی نیازمند تأیید است، به منبع اصلی مراجعه کنید؛ از کوکی یا اطلاعات حساب کاربر برای این راهنما استفاده نمی‌شود.</p>
@@ -76,6 +78,7 @@ export function YouTubePlayer(props: PlayerProps) {
 }
 
 function FilmPlayer({ source: first, alternatives = [], title, locale = "fa" }: PlayerProps) {
+  const ready = useHydrated();
   const sources = [first, ...alternatives.filter(v => v.playbackStatus !== "unavailable" && canonicalYouTubeUrl(v.videoId)
     && !contentRestriction({ title, source: v }))];
   const [selected, setSelected] = useState(0);
@@ -84,6 +87,7 @@ function FilmPlayer({ source: first, alternatives = [], title, locale = "fa" }: 
   const [standard, setStandard] = useState(false);
   const [state, setState] = useState<YouTubeState>("starting");
   const t = (fa: string, en: string, hi: string) => locale === "fa" ? fa : locale === "hi" ? hi : en;
+  const preparing = t("در حال آماده‌سازی پخش…", "Preparing player…", "प्लेयर तैयार हो रहा है…");
   const start = (index: number, normal: boolean) => {
     setSelected(index);
     setStandard(normal);
@@ -118,18 +122,18 @@ function FilmPlayer({ source: first, alternatives = [], title, locale = "fa" }: 
         {attempt ? (
           <YouTubeEmbed key={attempt} id={source.videoId} title={title + " — " + source.title} standard={standard} onState={setState} />
         ) : (
-          <button type="button" className="youtube-player-poster"
+          <button type="button" className="youtube-player-poster" disabled={!ready} aria-busy={!ready}
             style={{ backgroundImage: "url(" + JSON.stringify(mirroredImageUrl(source.thumbnailUrl)) + ")" }}
-            onClick={() => start(selected, false)} aria-label={`Play ${title} on YouTube`}>
+            onClick={() => start(selected, false)} aria-label={ready ? `Play ${title} on YouTube` : preparing}>
             <span className="youtube-play-control" aria-hidden="true"><Play size={30} fill="currentColor" /></span>
-            <span className="youtube-poster-copy"><strong>{t("شروع تماشا", "Watch now", "अभी देखें")}</strong><small>{source.title}</small></span>
+            <span className="youtube-poster-copy"><strong>{ready ? t("شروع تماشا", "Watch now", "अभी देखें") : preparing}</strong><small>{source.title}</small></span>
           </button>
         )}
       </div>}
       {issue && <p role="alert" className={styles.issue}>{issue}</p>}
       <div className={styles.recovery}>
         {sources.map((item, index) => index !== selected && item.playbackStatus !== "unavailable" &&
-          <button key={item.videoId} onClick={() => start(index, false)}><Play size={15} />{t("نسخهٔ دیگر", "Another upload", "दूसरी कॉपी")} · {item.channel}</button>)}
+          <button key={item.videoId} disabled={!ready} aria-busy={!ready} onClick={() => start(index, false)}><Play size={15} />{t("نسخهٔ دیگر", "Another upload", "दूसरी कॉपी")} · {item.channel}</button>)}
         {!!attempt && !unavailable && state !== "playing" && state !== "restricted" && state !== "missing" && <>
           <button onClick={() => start(selected, !standard)}>{standard ? t("پخش خصوصی", "Privacy-enhanced player", "निजता वाला प्लेयर") : t("پخش‌کنندهٔ معمولی یوتیوب", "Standard YouTube player", "सामान्य YouTube प्लेयर")}</button>
           {issue && <button onClick={() => start(selected, standard)}>{t("تلاش دوباره", "Retry", "फिर प्रयास करें")}</button>}

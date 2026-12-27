@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Clapperboard, Tv, Music2, Sparkles, Trophy, Film, ArrowLeft, Download } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { SearchSuggest } from "@/components/search-suggest";
+import { TorrentTelegram } from "@/components/torrent-telegram";
+import { getLocale } from "@/lib/server-locale";
 import styles from "./mini-app.module.css";
 
 export const metadata: Metadata = { title: "اپ سرونما | فیلم، سریال و موسیقی", robots: { index: false, follow: true } };
@@ -17,9 +19,11 @@ const sections = [
   { title: "تورنت", subtitle: "جست‌وجو و دریافت در تلگرام", href: "/torrents", icon: Download },
 ];
 
-export default function MiniAppPage() {
+export default async function MiniAppPage() {
+  const locale = await getLocale();
   return <main className={styles.page} dir="rtl">
     <header className={styles.header}><BrandLogo locale="fa" compact href="/mini-app" /><span>فیلم · سریال · موسیقی</span></header>
+    <TorrentTelegram locale={locale} pairing />
     <section className={styles.intro}>
       <span className={styles.eyebrow}>یک انتخاب خوب برای وقتِ تو</span>
       <h1>امشب چی ببینیم؟</h1>

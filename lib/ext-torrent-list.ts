@@ -1,5 +1,5 @@
 import { torrentAnchors } from "./torrent-directory";
-import { parseTorrentLink, type ImportedTorrent } from "./torrent-links";
+import { parseTorrentLink, stripTorrentCommand, type ImportedTorrent } from "./torrent-links";
 import { searchText } from "./typo-search";
 
 // EXT's canonical result URLs generally use English movie names.
@@ -37,12 +37,16 @@ const aliases = new Map([
   ["tt0903747", "breaking bad"], ["tt0944947", "game of thrones"], ["tt4574334", "stranger things"],
 ].map(([name, title]) => [searchText(name), title]));
 
+// Both the user and the release name can use S1, S01, S1 E2 or a written
+// season and episode. searchText has already normalized digits and vowel marks.
+function episodeText(value: string) {
+  return value.replace(/(^| )(?:s|فصل|season|सजन) ?(\d{1,2})(?: ?(?:e|ep|قسمت|episode|एपसड) ?(\d{1,3}))?(?= |$)/gu,
+    (_, space, season, episode) => space + "s" + season.padStart(2, "0") + (episode ? "e" + episode.padStart(2, "0") : ""));
+}
+
 export function extQuery(input: string) {
-  const normalized = searchText(input)
-    .replace(/^(?:(?:دانلود|تورنت|فایل|سریال|فیلم|torrent|download|ext to) )+/u, "")
-    .replace(/ (?:torrent(?: file)?|تورنت|ext to)$/, "")
-    .replace(/(?:فصل|season) (\d{1,2})(?: (?:قسمت|episode) (\d{1,3}))?/g, (_, season, episode) =>
-      "s" + season.padStart(2, "0") + (episode ? "e" + episode.padStart(2, "0") : ""));
+  const normalized = episodeText(searchText(stripTorrentCommand(input.trim())))
+    .replace(/^(?:(?:دانلود|تورنت|فایل|سریال|فیلم|download|ext to) )+/u, "");
   if (!normalized) return input;
   // Prefer a complete title when one translation is a prefix of another.
   const exact = aliases.get(normalized);
@@ -144,9 +148,10 @@ export function searchExtEntries(entries: ImportedTorrent[], query: string, limi
   const terms = phrase.split(" ");
   const matches: ImportedTorrent[] = [];
   for (const entry of entries) {
-    const title = searchText(entry.title);
+    const title = episodeText(searchText(entry.title));
     const words = title.split(" ");
-    if (terms.every(term => words.some(word => word === term || (term.length >= 3 && word.startsWith(term))))) {
+    if (terms.every(term => words.some(word => word === term ||
+      (term.length >= 3 && word.startsWith(term) && !/^s\d{2}e\d+$/.test(term))))) {
       matches.push(entry);
       if (matches.length >= limit) break;
     }
