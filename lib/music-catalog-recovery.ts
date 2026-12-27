@@ -52,21 +52,28 @@ function sourcesOf(track: MusicTrack): MusicSource[] {
 }
 
 type Titles = Map<string, MusicTrack | null>;
-type Lookup = { bySlug: Map<string, Titles>; byCredit: Map<string, Titles> };
+type Lookup = { bySlug: Map<string, Titles>; byCredit: Map<string, Titles>; byFilename: Map<string, Titles> };
 const lookups = new WeakMap<MusicIndex, Lookup>();
 
-// All four catalogue projections share the same immutable library. Rebuild
+// The full and artist projections share the same immutable library. Rebuild
 // this lookup only when its file or mounted inventory changes.
 function missingImports(library: MusicIndex): Lookup {
   const cached = lookups.get(library);
   if (cached) return cached;
-  const bySlug = new Map<string, Titles>(), byCredit = new Map<string, Titles>();
+  const bySlug = new Map<string, Titles>(), byCredit = new Map<string, Titles>(), byFilename = new Map<string, Titles>();
   for (const track of library.tracks) {
     if (!/^melodify-\d+$/.test(track.id) || track.kind !== "track" || track.artists.length !== 1 ||
-        hasMusicPlayback(track) || reviewedMusicSources(track.id)?.length || otherVersion(track.title + " " + track.persianTitle)) continue;
+        hasMusicPlayback(track) || reviewedMusicSources(track.id)?.length) continue;
     const filename = track.sources.find(s => s.provider === "melodify")?.basePath;
     if (!filename || !/\.mp3$/i.test(filename) || identity(filename.slice(0, -4)) !== identity(track.title)) continue;
     const name = track.artist.name.trim();
+    if (/\p{Script=Arabic}/u.test(name) && !albumCopies.has(track.id)) {
+      const artist = identity(name), file = identity(track.title);
+      const files = byFilename.get(artist) ?? new Map<string, MusicTrack | null>();
+      files.set(file, files.has(file) ? null : track);
+      byFilename.set(artist, files);
+    }
+    if (otherVersion(track.title + " " + track.persianTitle)) continue;
     const alias = credits.get(name);
     const slug = alias ?? (/^[\p{Script=Latin}0-9]/u.test(name) ? track.artist.slug : "");
     if (!slug) continue;
@@ -84,18 +91,69 @@ function missingImports(library: MusicIndex): Lookup {
     bySlug.set(slug, titles);
     byCredit.set((alias?.replaceAll("-", " ") ?? name).toLowerCase(), titles);
   }
-  const lookup = { bySlug, byCredit };
+  const lookup = { bySlug, byCredit, byFilename };
   lookups.set(library, lookup);
   return lookup;
+}
+
+// Some catalogue headings omit an edition or spell the Persian title
+// differently. Use only the exact credited filename, keeping every version
+// word. Reject other edits described by either record even if the files agree.
+const conflictingEditions = [
+  [/زنده|لایو|کنسرت|\b(?:live|concert)\b/iu, /\b(?:live|concert)\b/i],
+  [/ریمیکس|رمیکس|\b(?:remix|rmx)\b/iu, /\b(?:remix|rmx)\b/i],
+  [/پیانو|\bpiano\b/iu, /\bpiano\b/i],
+  [/گیتار|\bguitar\b/iu, /\bguitar\b/i],
+  [/آکوستیک|\bacoustic\b/iu, /\bacoustic\b/i],
+  [/آنپلاگد|\bunplugged\b/iu, /\bunplugged\b/i],
+  [/آهسته|اسلو|\bslow\b/iu, /\bslow\b/i],
+  [/(?:نسخه|ورژن) جدید|\bnew version\b/iu, /\bnew version\b/i],
+  [/ورژن|نسخه|\bversion\b/iu, /\b(?:version|live|concert|unplugged)\b/i],
+];
+const unsupported = /کالکشن|گلچین|برنامه|بی[ ‌]*کلام|\b(?:collection|medley|remaster(?:ed)?|demo|edit|cover|preview|snippet|mashup|karaoke|instrumental|sped|slowed|mono|revisited)\b/iu;
+
+function filenameSources(track: MusicTrack, lookup: Map<string, Titles>, matches: Map<MusicTrack, MusicSource[] | null>) {
+  if (track.kind !== "track" || track.artists.length !== 1 || !/\p{Script=Arabic}/u.test(track.artist.name)) return;
+  const files = lookup.get(identity(track.artist.name));
+  if (!files) return;
+  const candidates = new Map<MusicTrack, MusicSource[]>();
+  for (const source of track.sources) {
+    if ((source.provider !== "rozmusic" && source.provider !== "remiixbaz") ||
+        source.kind !== "stream" || source.available === false || source.playback === false) continue;
+    const sourcePageUrl = source.sourcePageUrl || track.sourceUrl;
+    if (!/^https:\/\//i.test(sourcePageUrl)) continue;
+    let filename: string;
+    try {
+      const url = new URL(source.url);
+      if (url.protocol !== "https:" || url.username || url.password || !/\.mp3$/i.test(url.pathname)) continue;
+      filename = decodeURIComponent(url.pathname.slice(url.pathname.lastIndexOf("/") + 1, -4));
+    } catch { continue; }
+    const [artist, title, extra] = filename.replace(/(?:\s*\((?:Remi?ixbaz\.com|320|128)\))+$/i, "").split(/\s+-\s+/u);
+    if (!artist || !title || extra !== undefined) continue;
+    const original = files.get(identity(title + artist));
+    if (!original) continue;
+    const words = original.title.trim().split(/\s+/);
+    const singer = identity(artist);
+    let credit = "";
+    while (words.length > 1 && credit.length < singer.length) credit = identity(words.pop()!) + credit;
+    if (!singer || credit !== singer || identity(words.join(" ")) !== identity(title)) continue;
+    const labels = [original.persianTitle, track.title, track.persianTitle, track.album?.title, title].join(" ");
+    if (unsupported.test(labels) || conflictingEditions.some(([marker, required]) => marker.test(labels) && !required.test(title))) continue;
+    const sources = candidates.get(original) ?? [];
+    if (!sources.some(item => item.url === source.url)) sources.push({ ...source, sourcePageUrl });
+    candidates.set(original, sources);
+  }
+  for (const [original, sources] of candidates) matches.set(original, matches.has(original) ? null : sources);
 }
 
 /** Reconcile unavailable imports against existing catalogue metadata only.
  * No requests, probes or updates to the mounted data. Never replace a working
  * local source, a reviewed alternative, or an ambiguous recording. */
 export function withCatalogRecovery(catalog: MusicIndex, library: MusicIndex): MusicIndex {
-  const { bySlug, byCredit } = missingImports(library);
-  if (!bySlug.size) return library;
+  const { bySlug, byCredit, byFilename } = missingImports(library);
+  if (!bySlug.size && !byFilename.size) return library;
   const matches = new Map<MusicTrack, MusicSource[] | null>();
+  const filenameMatches = new Map<MusicTrack, MusicSource[] | null>();
   const consider = (track: MusicTrack) => {
     const slug = track.artist.slug;
     let titles = bySlug.get(slug);
@@ -115,8 +173,14 @@ export function withCatalogRecovery(catalog: MusicIndex, library: MusicIndex): M
     const sources = sourcesOf(track);
     if (sources.length) matches.set(original, matches.has(original) ? null : sources);
   };
-  for (const track of catalog.tracks) consider(track);
+  for (const track of catalog.tracks) {
+    consider(track);
+    if (byFilename.size) filenameSources(track, byFilename, filenameMatches);
+  }
   for (const track of library.tracks) consider(track);
+  for (const [original, sources] of filenameMatches) {
+    if (sources && !matches.has(original)) matches.set(original, sources);
+  }
   if (!matches.size) return library;
   return { ...library, tracks: library.tracks.map(track => {
     const sources = matches.get(track);

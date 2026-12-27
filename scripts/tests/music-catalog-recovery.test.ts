@@ -59,3 +59,45 @@ test("wrong editions, missing local identity, non-stream sources, and ambiguous 
     assert.equal(recover(track, candidate), track);
   }
 });
+
+const edition: MusicTrack = {
+  ...original, title: "Nafas Guitar Version Example Singer", persianTitle: "نفس (ورژن گیتار)",
+  sources: [{ ...local, basePath: "Nafas Guitar Version Example Singer.mp3" }],
+};
+const providerFile = (file: string): MusicSource => ({
+  ...source, provider: "remiixbaz", url: "https://example.org/" + encodeURIComponent(file) + ".mp3",
+});
+const guitar = providerFile("Example Singer - Nafas (Guitar Version) (Remiixbaz.com) (320)");
+const alternate: MusicTrack = {
+  ...candidate, artist, artists: [artist], title: "نفس", persianTitle: "نفس (گیتار ورژن)", sources: [guitar],
+};
+
+test("exact singer and filename keep only the matching edition of a multi-version track", () => {
+  const otherMix = providerFile("Example Singer - Nafas (Piano Version)");
+  const secondQuality = { ...providerFile("Example Singer - Nafas (Guitar Version) (128)"), provider: "rozmusic" as const };
+  const found = recover(edition, { ...alternate, sources: [otherMix, guitar, secondQuality, guitar] });
+  assert.deepEqual(found.sources, [
+    { ...guitar, sourcePageUrl: candidate.sourceUrl },
+    { ...secondQuality, sourcePageUrl: candidate.sourceUrl },
+    ...edition.sources,
+  ]);
+  assert.equal(found.title, edition.title);
+  assert.equal(recover(found, alternate), found);
+});
+
+test("filename evidence cannot replace another singer, edition, compilation, or unavailable file", () => {
+  for (const changes of [
+    { artist: other, artists: [other] }, { artists: [artist, other] }, { kind: "video" as const },
+    { persianTitle: "نفس (اجرای زنده)" }, { title: "گیتار (برنامه دورهمی)" }, { title: "Collection" },
+    ...["Example Singer - Nafas", "Other Singer - Nafas (Guitar Version)",
+      "Example Singer - Nafas (Piano Version)", "Example Singer - Nafas (Guitar Version) (Remix)",
+      "Example Singer - Nafas (Guitar Version) - Bonus",
+    ].map(file => ({ sources: [providerFile(file)] })),
+    ...[{ playback: false }, { available: false }, { kind: "download" as const },
+      { provider: "worldofmusic" as const }, { url: guitar.url.replace("https", "http") },
+    ].map(details => ({ sources: [{ ...guitar, ...details }] })),
+  ]) assert.equal(recover(edition, { ...alternate, ...changes }), edition);
+  assert.equal(recover(edition, alternate, { ...alternate, id: "duplicate" }), edition);
+  const working = { ...edition, sources: [{ ...local, available: true }] };
+  assert.equal(recover(working, alternate), working);
+});

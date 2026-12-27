@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { buildArtists, cleanText, slugify, uniqueBy } from "./music-catalog.mjs";
+import { reviewClassicMusic } from "./classic-music-health.mjs";
 
 const OUTPUT = path.join(process.env.MUSIC_SOURCE_CACHE_DIR || ".media-cache/music", "persian-classics-source.json");
 const INDEX = path.join("public", "data", "music-index.json");
@@ -25,23 +26,29 @@ const SOURCE_PAGES = [
 async function main() {
   const results = [];
   const warnings = [];
+  const previous = (await readJson(OUTPUT, null))?.tracks ?? [];
   for (const source of SOURCE_PAGES) {
     try {
       const html = await fetchText(source.url);
       const cover = openGraphImage(html);
       const tracks = source.kind === "page" ? parseDownload1Music(html, source, cover) : source.kind === "article" ? parseSevil(html, source, cover) : parseAftabLikePage(html, source, cover);
+      if (!tracks.length) throw new Error("No music entries on the source page");
       results.push(...tracks);
       await sleep(700);
     } catch (error) {
-      warnings.push(`${source.url}: ${error instanceof Error ? error.message : String(error)}`);
+      const retained = previous.filter(track => track.sourceUrl === source.url);
+      results.push(...retained);
+      warnings.push(`${source.url}: ${error instanceof Error ? error.message : String(error)} (kept ${retained.length})`);
     }
   }
   const tracks = uniqueBy(results, (track) => track.sources[0]?.url).filter((track) => track.sources.length > 0);
-  const payload = { updatedAt: new Date().toISOString(), tracks, artists: buildArtists(tracks), warnings };
+  if (!tracks.length) throw new Error("No classic tracks available, leaving the previous cache in place");
+  const health = await reviewClassicMusic(tracks, previous);
+  const payload = { updatedAt: new Date().toISOString(), tracks, artists: buildArtists(tracks), warnings, health };
   await writeJson(OUTPUT, payload);
   if (args.has("--merge")) await mergeIntoIndex(tracks);
-  await writeJson(STATUS, { state: "complete", updatedAt: payload.updatedAt, tracks: tracks.length, artists: payload.artists.length, warnings });
-  console.log(JSON.stringify({ tracks: tracks.length, artists: payload.artists.length, warnings: warnings.length }, null, 2));
+  await writeJson(STATUS, { state: "complete", updatedAt: payload.updatedAt, tracks: tracks.length, artists: payload.artists.length, warnings, health });
+  console.log(JSON.stringify({ tracks: tracks.length, artists: payload.artists.length, warnings: warnings.length, health }, null, 2));
 }
 
 function parseDownload1Music(html, source, cover) {
@@ -130,7 +137,7 @@ function makeTrack({ title, url, source, cover, artist, description }) {
     publishedAt: null,
     category: OLD_PERSIAN_CATEGORY,
     folder: { root: "Unknown", year: null, month: null, day: null },
-    sources: [{ url: normalizedUrl, label: "Online stream", quality: null, kind: "stream", provider: source.provider, basePath: basePath(normalizedUrl), available: true, checkedAt: new Date().toISOString() }],
+    sources: [{ url: normalizedUrl, label: "Online stream", quality: null, kind: "stream", provider: source.provider, basePath: basePath(normalizedUrl) }],
   };
 }
 
