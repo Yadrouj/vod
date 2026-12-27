@@ -56,6 +56,7 @@ data/media-import-backups/
 data/media-refresh-*.lock
 data/mcp/
 data/telegram-deliveries/
+data/.melodify-ingest/
 data/telegram-channel/
 .media-cache/
 *.session

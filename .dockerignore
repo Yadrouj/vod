@@ -11,6 +11,7 @@ dev-server.pid
 npm-debug.log*
 .DS_Store
 data/telegram-deliveries/
+data/.melodify-ingest/
 data/telegram-channel/
 .media-cache/
 *.session

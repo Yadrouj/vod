@@ -12,6 +12,26 @@ inventory cache updates source availability without rereading the full
 music index. Keep partial copies outside the catalogue filenames and publish
 completed files atomically. Neither directory accepts symlinks.
 
+## Private bulk import
+
+The server accepts chunks for existing Melodify IDs only during a local
+activation. It returns 404 by default. Use an owner-only
+`data/.melodify-ingest/` directory with private `incoming/` and `ready/`
+subdirectories. All three directories must have mode 0700. The only
+activation file is `activation.json` (0600). Its `sha256` field contains
+the lowercase SHA-256 digest of the ASCII bearer token (64 random hex
+characters). Its `expiresAt` field is a Unix time in milliseconds up to
+24 hours ahead. Keep the token in the sender's memory. Remove the activation
+file after the batch and use a fresh token for another batch.
+
+Send HTTPS POST requests to `/api/admin/melodify-ingest` with Bearer
+authorization, Content-Type `application/octet-stream` and at most 768 KiB
+per chunk. Supply `X-Track-Id`, `X-Offset`, `X-Size` and `X-File-SHA256`
+for the full file. Resume from the returned offset. A completed, digest-checked
+MP3 stays in `ready/` until an operator publishes it to the library under
+the exact imported filename. Publish only files prepared by the approved
+sender. Keep at least 11 GiB of disk space available.
+
 - 4,990 downloaded, nonempty MP3s; no missing downloaded files.
 - 18 source tags, retained as many-to-many categories.
 - 1,737 artist identities in the import, including collaborative performers. Exact normalized names/aliases reuse existing singer profiles.
