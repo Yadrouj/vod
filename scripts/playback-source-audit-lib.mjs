@@ -1,3 +1,4 @@
+import { DONYAYE_PUBLISHED_URL_RE } from '../lib/donyaye-link-updates.mjs';
 // Read-only checks: a valid prefix is file availability, NOT a playback pass.
 // Never follow a scraped redirect to an arbitrary/private host or login service.
 const mediaHosts = /(?:^|\.)(?:abrtech\.top|tmk51\.ir\.cdn\.ir|moviesho\.com|musitraf\.com|upera\.tv|aparatchi-dlcenter\.top|varzeshha3-uploader\.top|irankala-dlhost-th\.top|cartoonet\.ir|yserver675mufdv\.top|zxupload6137hgv\.fun|ymizban324qwe\.top|tarahipro\.ir|mihandownload\.com|salamcinama\.ir|giamaramilla\.top|funofilm\.ir|filmeno\.net|zardfilm\.com|downloadsara\.pw|cinemasoren\.ir|aparat\.com)$/i;
@@ -8,7 +9,8 @@ export function approvedMediaAuditUrl(value) {
   try {
     const url = new URL(value);
     return /^https?:$/.test(url.protocol) && !url.username && !url.password
-      && (!url.port || ['80', '443'].includes(url.port)) && (mediaHosts.test(url.hostname) || observedEdges.has(url.hostname));
+      && (!url.port || ['80', '443'].includes(url.port))
+      && (mediaHosts.test(url.hostname) || observedEdges.has(url.hostname) || DONYAYE_PUBLISHED_URL_RE.test(url.href));
   } catch { return false; }
 }
 

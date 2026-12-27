@@ -43,7 +43,13 @@ export function playbackCodecRisk(link: Partial<VodLink>) {
 
 /** Keep explicit episode selections and resume progress after a verified CDN move. */
 export function matchesPlaybackSource(link: Partial<VodLink>, url?: string) {
-  return Boolean(url && (link.url === url || link.sourceOriginalUrl === url));
+  if (!url) return false;
+  if (link.url === url || link.sourceOriginalUrl === url) return true;
+  // The saved URL may refer to a host used between two publisher moves.
+  if (!link.url?.includes("/DonyayeSerial/") || !url.includes("/DonyayeSerial/")
+      || /[?#\\]|%2f|%5c|%00/i.test(url) || /[?#\\]|%2f|%5c|%00/i.test(link.url)) return false;
+  const key = donyayeLinkKey(link.url);
+  return Boolean(key && donyayeLinkKey(url) === key);
 }
 
 /** `stalled` is a network notification, not proof that buffered video cannot play. */

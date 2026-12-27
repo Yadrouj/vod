@@ -1,4 +1,4 @@
-import { findMusicTrack, loadMusicIndex } from "@/lib/music";
+import { findMusicTrack, importedMusicFallback, importedMusicTrack, loadMusicIndex } from "@/lib/music";
 import { fetchStreamHeaders } from "@/lib/upstream-stream";
 import { musicAttachment } from "@/lib/music-download";
 import { missingLibraryResponse, streamMelodifyFile } from "@/lib/melodify-library";
@@ -24,6 +24,18 @@ export async function GET(request: Request) {
 
   if (!id || id.length > MAX_ID_LENGTH || !sourceUrl || sourceUrl.length > MAX_URL_LENGTH) {
     return Response.json({ error: "Invalid music source." }, { status: 400 });
+  }
+
+  // Resolve only exact imported ID/URL pairs on the small library snapshot.
+  // Seeking and downloading should never need to rebuild the search index.
+  const imported = await importedMusicTrack(id);
+  const original = imported?.sources.find(item => item.provider === "melodify" && item.kind === "stream" && item.url === sourceUrl);
+  if (imported && original) {
+    const response = await streamMelodifyFile(request, imported, original, download);
+    return response ?? missingLibraryResponse(await importedMusicFallback(imported), download);
+  }
+  if (/^(?:melodify-|indian-)/u.test(id) && sourceUrl.includes("/api/music/library/")) {
+    return Response.json({ error: "Music source is not available." }, { status: 404 });
   }
 
   const track = findMusicTrack(await loadMusicIndex(), id);
@@ -105,7 +117,7 @@ export async function HEAD(request: Request) {
   const headers = new Headers(request.headers);
   const requestedRange = headers.has("range");
   if (!requestedRange) headers.set("Range", "bytes=0-1");
-  const response = await GET(new Request(request.url, { headers, signal: request.signal }));
+  const response = await GET(new Request(request.url, { method: "HEAD", headers, signal: request.signal }));
   await response.body?.cancel();
   const resultHeaders = new Headers(response.headers);
   const total = /\/(\d+)$/.exec(resultHeaders.get("content-range") || "")?.[1];

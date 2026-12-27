@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { donyayeLinkKey, applyDonyayeLinkUpdates, mergeDonyayeUpdateSets, isLegacyDonyayeEpisode, isDonyayePublisherSource } from '../lib/donyaye-link-updates.mjs';
 import { contentRestriction } from '../lib/content-restrictions.mjs';
+import { applyPublisherIndex, validPublisherIndex } from '../lib/donyaye-publisher.mjs';
 import { probeDonyayeMedia } from './donyaye-link-health.mjs';
 import { streamVodArchiveItems } from './vod-json-stream.mjs';
 
@@ -41,7 +42,7 @@ async function uniqueLegacyOwners(source, titleDir, deadline) {
   }
 }
 
-export async function refreshDonyayeLinks(source, { titleDir, initial, probe = probeDonyayeMedia, limit = 800, deadline = Infinity, observedFailures = [], onProgress = () => {} } = {}) {
+export async function refreshDonyayeLinks(source, { titleDir, initial, publisher, probe = probeDonyayeMedia, limit = 800, deadline = Infinity, observedFailures = [], onProgress = () => {} } = {}) {
   let updates = mergeDonyayeUpdateSets(initial || { version: 1, items: {} }, { version: 1, items: {} });
   const age = Date.now() - Date.parse(source.scrapedAt);
   const freshPublisher = !source.feedWarning && isDonyayePublisherSource(source.sourceUrl) && age >= 0 && age < 7 * 86400000;
@@ -88,7 +89,9 @@ export async function refreshDonyayeLinks(source, { titleDir, initial, probe = p
   for (const id of observed.keys()) if (!incomingItems.has(id)) incomingItems.set(id, { imdbCode: id, links: [] });
   for (const id of new Set([...priority, ...incomingItems.keys()])) {
     if (report.probes >= limit || Date.now() >= deadline) { report.budgetExhausted = true; break; }
-    const incoming = incomingItems.get(id);
+    // Archive HTML may still list the previous hosts. Probe the location
+    // actually served to viewers for this exact file or expanded episode.
+    const incoming = applyPublisherIndex(incomingItems.get(id), publisher);
     if (!/^tt\d{5,12}$/.test(id)) continue;
     if (contentRestriction(incoming)) { report.restrictedSkipped++; continue; }
     let raw;
@@ -195,12 +198,17 @@ async function main() {
   const previous = await read(output).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
   const source = await read(sourceFile);
   if (!Array.isArray(source.items) || !source.items.length) throw new Error('Empty/invalid source snapshot; repairs preserved');
+  const index = await read('data/donyaye-publisher.json').catch(error => {
+    if (error.code !== 'ENOENT') console.warn('Publisher lookup unavailable:',error.message);
+    return null;
+  });
   const failures = process.env.DONYAYE_REPAIR_FAILURES_FILE ? await read(process.env.DONYAYE_REPAIR_FAILURES_FILE) : [];
   // Hundreds of sequential eight-second timeouts must not consume the
   // entire video job before the series and publication steps can start.
   const maintenanceDeadline = Number(process.env.MAINTENANCE_DEADLINE) || Infinity;
   const budget = Number(process.env.DONYAYE_REPAIR_BUDGET_MS) || (Number.isFinite(maintenanceDeadline) ? 120_000 : Infinity);
   const result = await refreshDonyayeLinks(source, { titleDir: path.join(dataDir, 'titles'),
+    publisher: validPublisherIndex(index) ? index : null,
     deadline: Math.min(maintenanceDeadline, Date.now() + budget),
     initial: mergeDonyayeUpdateSets(bundled, previous), observedFailures: failures,
     onProgress: progress => console.log(JSON.stringify({ phase: 'donyaye-media-verification', ...progress })),

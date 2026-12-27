@@ -1,5 +1,6 @@
-import { createReadStream } from "node:fs";
-import { localMusicInfo, localMusicPath } from "./music-library-availability";
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
+import { localMusicFile } from "./music-library-availability";
 import { Readable } from "node:stream";
 import type { MusicSource, MusicTrack } from "@/lib/music-types";
 import { musicAttachment } from "@/lib/music-download";
@@ -30,10 +31,10 @@ export function missingLibraryResponse(track: MusicTrack, download = false) {
  */
 export async function streamMelodifyFile(request: Request, track: MusicTrack, source: MusicSource, download = false) {
   const filename = source.basePath;
-  const filePath = localMusicPath(process.env.MELODIFY_LIBRARY_DIR?.trim() || "", source);
-  if (!filePath || !filename) return null;
-  const info = await localMusicInfo(filePath);
-  if (!info) return null;
+  if (!filename || (!download && source.playback === false)) return null;
+  const resolved = await localMusicFile(source);
+  if (!resolved) return null;
+  const { file, info } = resolved;
 
   const range = parseRange(request.headers.get("range"), info.size);
   if (range === "invalid") {
@@ -41,26 +42,37 @@ export async function streamMelodifyFile(request: Request, track: MusicTrack, so
   }
   const start = range?.start ?? 0;
   const end = range?.end ?? Math.max(0, info.size - 1);
-  const stream = createReadStream(filePath, { start, end });
   const headers = new Headers({
     "Content-Type": AUDIO_CONTENT_TYPE,
     "Content-Length": String(end - start + 1),
     "Accept-Ranges": "bytes",
-    "Cache-Control": "public, max-age=86400, immutable",
+    "Cache-Control": "private, max-age=30, must-revalidate, no-transform",
     "X-Content-Type-Options": "nosniff",
     ETag: `W/\"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}\"`,
     "Last-Modified": info.mtime.toUTCString(),
   });
   if (range) headers.set("Content-Range", `bytes ${start}-${end}/${info.size}`);
   if (download) headers.set("Content-Disposition", musicAttachment(track.persianTitle || track.title || "SarvNema", `https://sarvnema.local/${encodeURIComponent(filename)}`));
-  return new Response(Readable.toWeb(stream) as unknown as ReadableStream<Uint8Array>, { status: range ? 206 : 200, headers });
+  const init = { status: range ? 206 : 200, headers };
+  if (request.method === "HEAD") return new Response(null, init);
+  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)).catch(() => null);
+  if (!handle) return null;
+  const stream = handle.createReadStream({ start, end, autoClose: true });
+  // Node's default web adapter counts chunks, not bytes, in its queue.
+  const body = Readable.toWeb(stream, { strategy: { highWaterMark: 64 * 1024, size: chunk => chunk.byteLength } });
+  return new Response(body as unknown as ReadableStream<Uint8Array>, init);
 }
 
 function parseRange(value: string | null, size: number): { start: number; end: number } | "invalid" | null {
   if (!value) return null;
-  const match = value.match(/^bytes=(\d*)-(\d*)$/u);
+  const match = value.trim().match(/^bytes=(\d*)-(\d*)$/iu);
   if (!match) return "invalid";
-  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2] || 0));
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return "invalid";
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(match[1]);
   let end = match[2] ? Number(match[2]) : size - 1;
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || start >= size) return "invalid";
   end = Math.min(end, size - 1);

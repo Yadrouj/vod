@@ -3,13 +3,13 @@ import path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { contentRestriction } from '../lib/content-restrictions.mjs';
-import { DONYAYE_ARCHIVE_URL, DONYAYE_EPISODE, donyayeLinkKey } from '../lib/donyaye-link-updates.mjs';
+import { DONYAYE_CURRENT_HOST_RE, DONYAYE_PUBLISHED_URL_RE, DONYAYE_EPISODE, donyayeLinkKey } from '../lib/donyaye-link-updates.mjs';
+import { validPublisherIndex } from '../lib/donyaye-publisher.mjs';
 import { writeJsonAtomic } from './atomic-json.mjs';
 import { streamVodArchiveItems } from './vod-json-stream.mjs';
 
 const MAX_BYTES = 512 * 1024;
 const TTL = 14 * 86400000;
-const currentHost = /^https:\/\/dls[2345679]?\.farsi-servicesapi\.icu\/(?:dl\d+\/)?DonyayeSerial\/series\d*\//;
 const quality = /^[a-z0-9][a-z0-9._-]{0,159}$/i;
 const parentOf = key => key.slice(0, key.lastIndexOf('/') + 1);
 const leafOf = key => key.slice(key.lastIndexOf('/') + 1);
@@ -21,7 +21,7 @@ function seasonPages(entries) {
   for (const [key, row] of Object.entries(entries)) {
     if (!/^\/DonyayeSerial\/series\d*\/.+\/S\d{1,3}\/[^/]+$/i.test(key) || !Array.isArray(row)) continue;
     const [id, url] = row;
-    if (!/^tt\d{5,12}$/.test(id) || !currentHost.test(url) || /%(?:00|2f|5c)|[\\?#]/i.test(url)) continue;
+    if (!/^tt\d{5,12}$/.test(id) || !DONYAYE_PUBLISHED_URL_RE.test(url) || /%(?:00|2f|5c)|[\\?#]/i.test(url)) continue;
     const parent = parentOf(key);
     const owner = parent.match(/\/(tt\d+)\//i)?.[1];
     if ((owner && owner !== id) || contentRestriction(id) || contentRestriction(url)) continue;
@@ -68,8 +68,8 @@ async function findMissing(index, catalog, deadline) {
   return [...pages.values()].filter(row => row?.wanted.size).sort((a, b) => a.page.localeCompare(b.page));
 }
 
-async function listedFolders(row, fetchImpl, deadline) {
-  const response = await fetchImpl(row.page, {
+export async function publishedChildren(page, fetchImpl, deadline) {
+  const response = await fetchImpl(page, {
     redirect: 'manual', signal: AbortSignal.timeout(Math.max(1, Math.min(7000, deadline - Date.now()))),
     headers: { 'user-agent': 'SarvNema-Season-Index/1.0', accept: 'text/html, application/xhtml+xml' },
   });
@@ -77,7 +77,7 @@ async function listedFolders(row, fetchImpl, deadline) {
       !/^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(response.headers.get('content-type') || '') ||
       Number(response.headers.get('content-length')) > MAX_BYTES) {
     await response.body?.cancel();
-    throw new Error('Invalid directory response');
+    throw Object.assign(new Error('Invalid directory response'), { status: response.status });
   }
   let size = 0;
   const chunks = [];
@@ -88,8 +88,12 @@ async function listedFolders(row, fetchImpl, deadline) {
   }
   const html = Buffer.concat(chunks).toString('utf8').replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
   if (/<base\b/i.test(html)) throw new Error('Unexpected directory base');
+  return [...html.matchAll(/<a\b[^<>]*?\shref\s*=\s*(["'])([^"'<>]+)\1/gi)].map(match => match[2]);
+}
+
+async function listedFolders(row, fetchImpl, deadline) {
   const found = new Set();
-  for (const [, , href] of html.matchAll(/<a\b[^<>]*?\shref\s*=\s*(["'])([^"'<>]+)\1/gi)) {
+  for (const href of await publishedChildren(row.page, fetchImpl, deadline)) {
     const name = href.slice(0, -1);
     if (href.endsWith('/') && row.wanted.has(name)) found.add(row.page + name);
   }
@@ -108,7 +112,7 @@ export async function expandDonyayeFolders({
   if (!Number.isInteger(limit) || limit < 0 || limit > 3500) throw new Error('Folder limit must be 0–3500');
   const before = await stat(file);
   const index = JSON.parse(await readFile(file, 'utf8'));
-  if (index.version !== 1 || index.sourceUrl !== DONYAYE_ARCHIVE_URL || !index.entries || Array.isArray(index.entries)) {
+  if (!validPublisherIndex(index)) {
     throw new Error('Unexpected publisher index');
   }
   const previous = await readFile(cacheFile, 'utf8').then(JSON.parse).catch(error => {
@@ -125,9 +129,18 @@ export async function expandDonyayeFolders({
   const pending = [];
   const now = Date.now();
   for (const row of rows) {
-    const cached = previous.pages?.[row.page];
+    // Keep an unexpired directory observation through a verified host change.
+    // The title, shard, season, disk prefix and quality must all match.
+    let cachePage = row.page;
+    const host = new URL(row.page).hostname;
+    if (!previous.pages?.[cachePage] && DONYAYE_CURRENT_HOST_RE.test(host)
+        && index.deliveryCheck?.hosts?.includes(host)) {
+      cachePage = cachePage.replace('.hospital-fooriapi.icu/', '.farsi-servicesapi.icu/');
+    }
+    const cached = previous.pages?.[cachePage];
     if (cached?.id === row.id && cached.checkedAt <= now && now - cached.checkedAt < TTL && Array.isArray(cached.urls)) {
-      const urls = cached.urls.filter(url => typeof url === 'string' && url === row.page + leafOf(url) && row.wanted.has(leafOf(url)));
+      const urls = cached.urls.filter(url => typeof url === 'string' && url === cachePage + leafOf(url) && row.wanted.has(leafOf(url)))
+        .map(url => row.page + leafOf(url));
       if (urls.length) {
         pages[row.page] = { id: row.id, checkedAt: cached.checkedAt, urls };
         report.reused += urls.length;

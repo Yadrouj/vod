@@ -5,7 +5,7 @@ import { streamVodArchiveItems } from './vod-json-stream.mjs';
 import { writeJsonAtomic } from './atomic-json.mjs';
 import { contentRestriction } from '../lib/content-restrictions.mjs';
 import { publishedDonyayeUrl } from '../lib/donyaye-publisher.mjs';
-import { donyayeLinkKey } from '../lib/donyaye-link-updates.mjs';
+import { DONYAYE_CURRENT_HOST_RE, donyayeLinkKey } from '../lib/donyaye-link-updates.mjs';
 import { probeDonyayeMedia } from './donyaye-link-health.mjs';
 
 // Inspect the complete mounted catalog locally. Rotate a bounded sample of
@@ -32,9 +32,9 @@ await streamVodArchiveItems(path.join(dir,'vod-catalog.json'), item => {
     unique.add(url);
     const host=new URL(target).hostname;
     byHost.set(host,(byHost.get(host)||0)+1);
+    if (!DONYAYE_CURRENT_HOST_RE.test(host)) { unmatched++;continue; }
     if (target !== url) updated++;
-    else if (host.endsWith('.farsi-servicesapi.icu')) alreadyCurrent++;
-    else { unmatched++;continue; }
+    else alreadyCurrent++;
     matched=true;
     if (!contentRestriction(item)) list.push({id,url:target});
   }

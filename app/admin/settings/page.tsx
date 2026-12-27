@@ -13,7 +13,7 @@ import { getLocale } from "@/lib/server-locale";
 export const dynamic = "force-dynamic";
 
 const SAMPLE_URL =
-  "https://dls7.aparatchi-dlcenter.top/DonyayeSerial/series2/tt0903747/SoftSub/S01/720p.BluRay/Breaking.Bad.S01E01.720p.BluRay.SoftSub.Unknown.DonyayeSerial.mkv";
+  "https://dls4.hospital-fooriapi.icu/DonyayeSerial/movies/2016/tt3707104/SoftSub/Mine.2016.720p.BluRay.SoftSub.ShAaNiG.DonyayeSerial.mkv";
 
 export default async function AdminPage() {
   if(!validAdminSession((await cookies()).get(ADMIN_COOKIE)?.value))return null;

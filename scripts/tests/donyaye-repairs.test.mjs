@@ -7,6 +7,7 @@ import { applyDonyayeLinkUpdates, donyayeLinkKey, isDonyayePublisherSource, merg
 import { probeDonyayeMedia } from '../donyaye-link-health.mjs';
 import { refreshDonyayeLinks } from '../refresh-donyaye-links.mjs';
 import { mergeItem } from '../merge-vod-source-stream.mjs';
+import { publisherIndex } from '../../lib/donyaye-publisher.mjs';
 
 const id = 'tt1155056';
 const makeUrl = host => `https://${host}/DonyayeSerial/movies/2009/${id}/SoftSub/Film.1080p.mkv`;
@@ -20,20 +21,38 @@ const publisher = { sourceUrl: 'https://dls2.farsi-servicesapi.icu/DonyayeSerial
 
 test('the current publisher family admits only the observed leaf hosts and default ports', async () => {
   assert.equal(isDonyayePublisherSource(publisher.sourceUrl), true);
-  for (const shard of ['', '2', '3', '4', '5', '6', '7', '9']) {
-    const url = makeUrl('dls' + shard + '.farsi-servicesapi.icu');
-    assert.equal(donyayeLinkKey(url), donyayeLinkKey(oldUrl));
+  for (const family of ['farsi-servicesapi.icu', 'hospital-fooriapi.icu']) {
+    for (const shard of ['', '2', '3', '4', '5', '6', '7', '9']) {
+      const url = makeUrl('dls' + shard + '.' + family);
+      assert.equal(donyayeLinkKey(url), donyayeLinkKey(oldUrl));
+    }
+    for (const prefix of ['user@dls2', 'user:pass@dls', 'dls1', 'dls8', 'dls29', 'dls02', 'foo.dls2', 'dls2.fake']) {
+      assert.equal(donyayeLinkKey(makeUrl(prefix + '.' + family)), null);
+    }
+    for (const suffix of [':8080', '.example', '.']) {
+      const host = 'dls2.' + family + suffix;
+      const url = makeUrl(host);
+      assert.equal(donyayeLinkKey(url), null);
+      assert.equal(isDonyayePublisherSource(publisher.sourceUrl.replace('dls2.farsi-servicesapi.icu', host)), false);
+      assert.equal((await probeDonyayeMedia(url, { fetchImpl: () => assert.fail('invalid host contacted') })).state, 'invalid-source');
+    }
   }
-  for (const prefix of ['user@dls2', 'user:pass@dls', 'dls1', 'dls8', 'dls29', 'dls02', 'foo.dls2', 'dls2.fake']) {
-    assert.equal(donyayeLinkKey(makeUrl(prefix + '.farsi-servicesapi.icu')), null);
-  }
-  for (const suffix of [':8080', '.example', '.']) {
-    const host = 'dls2.farsi-servicesapi.icu' + suffix;
-    const url = makeUrl(host);
-    assert.equal(donyayeLinkKey(url), null);
-    assert.equal(isDonyayePublisherSource(publisher.sourceUrl.replace('dls2.farsi-servicesapi.icu', host)), false);
-    assert.equal((await probeDonyayeMedia(url, { fetchImpl: () => assert.fail('invalid host contacted') })).state, 'invalid-source');
-  }
+});
+
+test('nightly checks choose the indexed delivery host even while archive HTML lists its predecessor', async t => {
+  const titleDir = await mkdtemp(path.join(tmpdir(), 'donyaye-relocation-'));
+  t.after(() => rm(titleDir, { recursive:true, force:true }));
+  await writeFile(path.join(titleDir, id+'.json'), JSON.stringify(item));
+  const current = makeUrl('dls4.hospital-fooriapi.icu');
+  const source = {...publisher, items:[{...item,links:[{...link,url:makeUrl('dls4.farsi-servicesapi.icu')}]}]};
+  const index = publisherIndex({...publisher, items:[{...item,links:[{...link,url:current}]}]});
+  const calls = [];
+  const { updates } = await refreshDonyayeLinks(source, { titleDir,publisher:index,probe:async url => {
+    calls.push(url);
+    return url === current ? {state:'verified',checkedAt,finalUrl:url} : {state:'missing'};
+  }});
+  assert.deepEqual(calls, [oldUrl, oldUrl, current]);
+  assert.equal(resolveDonyayeDownloadUrl(oldUrl,updates),current);
 });
 
 test('a publisher replacement needs a complete initial range and media signature', async () => {

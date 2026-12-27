@@ -4,6 +4,14 @@ The Melodify archive is **separate from scraped catalogs**: `public/data/melodif
 
 ## Current verified inventory (2026-09-29)
 
+The December 27 update also accepts storage-optimized MP3 copies under
+`/music-library/128k/` with exactly the imported filename. The root original
+takes precedence. The player identifies the smaller copy as 128 kbps and
+rechecks the file on each request, including byte ranges and HEAD. The
+inventory cache updates source availability without rereading the full
+music index. Keep partial copies outside the catalogue filenames and publish
+completed files atomically. Neither directory accepts symlinks.
+
 - 4,990 downloaded, nonempty MP3s; no missing downloaded files.
 - 18 source tags, retained as many-to-many categories.
 - 1,737 artist identities in the import, including collaborative performers. Exact normalized names/aliases reuse existing singer profiles.

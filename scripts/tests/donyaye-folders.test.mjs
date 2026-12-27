@@ -74,6 +74,20 @@ test('publisher XHTML directory pages work but arbitrary XML and external bases 
   assert.equal(live.rejected, 0);
 });
 
+test('a proven hostname move retains unexpired exact season listings, including disk prefixes', async t => {
+  const { file, run, index, links } = await fixture(t);
+  assert.equal((await run(async () => html())).added,1);
+  const next = JSON.parse(JSON.stringify(index).replaceAll('farsi-servicesapi.icu','hospital-fooriapi.icu'));
+  next.deliveryCheck = {hosts:['dls4.hospital-fooriapi.icu']};
+  await save(file,next);
+  const report = await run(async () => assert.fail('unnecessary directory request'));
+  assert.equal(report.reused,1);
+  assert.equal(report.requested,0);
+  const updated = await load(file);
+  const target = host.replace('farsi-servicesapi.icu','hospital-fooriapi.icu') + parent(1) + '720p.BluRay/Show.S01E01.720p.mkv';
+  assert.equal(publishedDonyayeUrl(links[0].url,updated,id),target);
+});
+
 test('cache survives a rebuilt index only while the same published parent is trusted, and expires after 14 days', async t => {
   const { file, cacheFile, run, index } = await fixture(t);
   assert.equal((await run(async () => html())).added, 1);

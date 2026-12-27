@@ -21,6 +21,15 @@ function releases() {
   const loaded = [read('media-refresh-2026-11-14-vod'), read('media-refresh-2026-11-17-vod'), read('legacy-search-additions')];
   for (const date of ['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-11', '2026-12-25']) {
     const fresh = read(`media-refresh-${date}-vod`);
+    // Keep extra encodes in the original release so search counts all files
+    // and a source update never replaces the latest batch of new titles.
+    if (date === '2026-12-25') {
+      const supplement = read('donyaye-potter-2026-12-27');
+      for (const { imdbCode } of supplement.items) {
+        const index = fresh.items.findIndex(item => item.imdbCode === imdbCode);
+        if (index >= 0) fresh.items[index] = mergeVideoRelease(fresh.items[index], imdbCode, supplement) ?? fresh.items[index];
+      }
+    }
     for (let start = 0; start < fresh.items.length; start += 500) {
       loaded.push({ ...fresh, items: fresh.items.slice(start, start + 500) });
     }

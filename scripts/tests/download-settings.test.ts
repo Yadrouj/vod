@@ -8,6 +8,18 @@ const fallback = "https://dls7.aparatchi-dlcenter.top/DonyayeSerial/";
 const mediaPath = "movies/2009/tt1155056/SoftSub/I.Love.You.Man.2009.1080p.BluRay.SoftSub.YIFY.DonyayeSerial.mkv";
 const original = `https://dls4.varzeshha3-uploader.top/DonyayeSerial/${mediaPath}`;
 
+test("the current and previous published shards retain their exact recorded paths", () => {
+  for (const domain of ["hospital-fooriapi.icu", "farsi-servicesapi.icu"]) {
+    for (const shard of ["", "2", "3", "4", "5", "6", "7", "9"]) {
+      const source = `https://dls${shard}.${domain}/dl8/DonyayeSerial/${mediaPath}`;
+      assert.equal(rewriteDownloadUrl(source, fallback), source);
+    }
+  }
+  assert.equal(normalizeDownloadBaseUrl("https://dls3.aparatchi-dlcenter.top/DonyayeSerial/"),
+    "https://dls3.hospital-fooriapi.icu/DonyayeSerial/");
+  assert.equal(normalizeDownloadBaseUrl(fallback), fallback);
+});
+
 for (const domain of ["varzeshha3-uploader.top", "aparatchi-dlcenter.top", "irankala-dlhost-th.top"]) {
   test(`preserves every recorded shard on ${domain}, even when the fallback points elsewhere`, () => {
     for (const protocol of ["http", "https"]) {

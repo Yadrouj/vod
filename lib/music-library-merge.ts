@@ -14,7 +14,10 @@ export function withRecoveredMusicSources(track: MusicTrack): MusicTrack {
   const replacements = reviewedMusicSources(track.id);
   if (!replacements?.length) return track;
   // A verified MP3 can stream even if its provider catalog called it a download.
-  const sources: MusicSource[] = [...replacements.map(source => ({ ...source, kind: "stream" as const })), ...track.sources];
+  const local = track.sources.find(source => source.provider === "melodify" &&
+    source.kind === "stream" && source.available === true && source.playback !== false);
+  const sources: MusicSource[] = [...(local ? [local] : []),
+    ...replacements.map(source => ({ ...source, kind: "stream" as const })), ...track.sources];
   const seen = new Set<string>();
   return { ...track, sources: sources.filter(source => !seen.has(source.url) && Boolean(seen.add(source.url))) };
 }

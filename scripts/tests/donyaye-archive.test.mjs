@@ -45,9 +45,10 @@ test("publisher archive rows keep every folder, its own quality and a quoted fil
 
 test("only the retired default archive moves to the new publisher, preserving custom URLs and schedules", () => {
   const old = "https://dls2.aparatchi-dlcenter.top/DonyayeSerial/donyaye_serial_all_archive.html";
-  const current = "https://dls2.farsi-servicesapi.icu/DonyayeSerial/donyaye_serial_all_archive.html";
+  const previous = "https://dls2.farsi-servicesapi.icu/DonyayeSerial/donyaye_serial_all_archive.html";
+  const current = "https://dls2.hospital-fooriapi.icu/DonyayeSerial/donyaye_serial_all_archive.html";
   const custom = "https://archive.example.org/alternate";
-  for (const [siteUrl, expected] of [[old, current], [custom, custom], [old + "?custom=1", old + "?custom=1"]]) {
+  for (const [siteUrl, expected] of [[old, current], [previous, current], [custom, custom], [old + "?custom=1", old + "?custom=1"]]) {
     assert.equal(donyayeArchiveUrl(siteUrl), expected);
     const video = sanitizeScraperDashboardConfig({ sources: [{ id: "video", siteUrl, enabled: false, startHour: 4 }] }).sources[0];
     assert.equal(video.siteUrl, expected);

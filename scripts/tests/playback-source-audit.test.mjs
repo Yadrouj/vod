@@ -30,6 +30,10 @@ test('a redirect alone, an HTML login and a timeout are not healthy media', asyn
 });
 
 test('audit never contacts private addresses, non-media services or lookalike hosts', async () => {
+  assert.equal(approvedMediaAuditUrl('https://dls3.hospital-fooriapi.icu/DonyayeSerial/Film.mkv'), true);
+  for (const url of ['https://dls8.hospital-fooriapi.icu/DonyayeSerial/Film.mkv',
+    'https://dls3.hospital-fooriapi.icu.evil.example/DonyayeSerial/Film.mkv',
+    'https://dls3.hospital-fooriapi.icu/unrelated/Film.mkv']) assert.equal(approvedMediaAuditUrl(url), false);
   for (const url of ['http://127.0.0.1/a', 'http://[::1]/a', 'http://10.0.0.1/a', 'file:///a', 'https://cdn.ir.attacker.test/a', 'https://user:password@source.abrtech.top/a', 'https://source.abrtech.top:8080/a', 'https://stream1009.hashureplus.com/a', 'https://moviesho1.deemano.ir.attacker.test/a', 'https://karban.my/login']) assert.equal(approvedMediaAuditUrl(url), false);
   assert.equal(approvedMediaAuditUrl('https://stream1007.hashureplus.com/a'), true);
   let calls = 0;

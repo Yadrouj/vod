@@ -114,6 +114,11 @@ async function main() {
             } catch (error) {
               console.warn("Season listing refresh incomplete:", error.message);
             }
+            try {
+              await run("Recheck files omitted from the current DonyayeSerial archive", "scripts/restore-donyaye-files.mjs", []);
+            } catch (error) {
+              console.warn("File directory refresh incomplete:", error.message);
+            }
             const audit = path.join(WORK_DIR, "donyaye-audit.json");
             await run("Audit DonyayeSerial file paths and rotating playback ranges", "scripts/audit-donyaye-publisher.mjs", [audit]);
             auditEnv.DONYAYE_REPAIR_FAILURES_FILE = audit + ".failures.json";

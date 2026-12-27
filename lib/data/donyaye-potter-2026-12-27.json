@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-27T13:23:21.000Z",
+  "items": [
+    {
+      "id": "tt13918446",
+      "imdbCode": "tt13918446",
+      "title": "Harry Potter",
+      "persianTitle": "هری پاتر",
+      "type": "series",
+      "year": 2026,
+      "imdbUrl": "https://www.imdb.com/title/tt13918446/",
+      "imdbRating": null,
+      "imdbVotes": null,
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "2160p"
+      ],
+      "sourcePageUrl": "https://dls3.hospital-fooriapi.icu/DonyayeSerial/series4/tt13918446/SoftSub/S01/2160p.x265.Web-DL/",
+      "sourceUpdatedAt": "2026-12-27T13:23:21.000Z",
+      "links": [
+        {
+          "season": 1,
+          "episode": 1,
+          "quality": "2160p",
+          "group": "SoftSub",
+          "size": "1.96 GB",
+          "url": "https://dls3.hospital-fooriapi.icu/DonyayeSerial/series4/tt13918446/SoftSub/S01/2160p.x265.Web-DL/Harry.Potter.S01E01.2160p.HDR10Plus.DV.Web-DL.6CH.x265.HEVC.PSA.SoftSub.DonyayeSerial.mkv",
+          "label": "S01E01 / 2160p / SoftSub / DonyayeSerial",
+          "fileName": "Harry.Potter.S01E01.2160p.HDR10Plus.DV.Web-DL.6CH.x265.HEVC.PSA.SoftSub.DonyayeSerial.mkv",
+          "release": "Web-DL HDR10+ DV HEVC x265 6CH PSA",
+          "mediaKind": "video",
+          "sourceProvider": "donyayeserial",
+          "sourceHost": "dls3.hospital-fooriapi.icu",
+          "sourceUrl": "https://dls3.hospital-fooriapi.icu/DonyayeSerial/series4/tt13918446/SoftSub/S01/2160p.x265.Web-DL/"
+        },
+        {
+          "season": 1,
+          "episode": 2,
+          "quality": "2160p",
+          "group": "SoftSub",
+          "size": "1.79 GB",
+          "url": "https://dls3.hospital-fooriapi.icu/DonyayeSerial/series4/tt13918446/SoftSub/S01/2160p.x265.Web-DL/Harry.Potter.S01E02.2160p.HDR10Plus.DV.Web-DL.6CH.x265.HEVC.PSA.SoftSub.DonyayeSerial.mkv",
+          "label": "S01E02 / 2160p / SoftSub / DonyayeSerial",
+          "fileName": "Harry.Potter.S01E02.2160p.HDR10Plus.DV.Web-DL.6CH.x265.HEVC.PSA.SoftSub.DonyayeSerial.mkv",
+          "release": "Web-DL HDR10+ DV HEVC x265 6CH PSA",
+          "mediaKind": "video",
+          "sourceProvider": "donyayeserial",
+          "sourceHost": "dls3.hospital-fooriapi.icu",
+          "sourceUrl": "https://dls3.hospital-fooriapi.icu/DonyayeSerial/series4/tt13918446/SoftSub/S01/2160p.x265.Web-DL/"
+        }
+      ]
+    }
+  ],
+  "newTitleIds": []
+}

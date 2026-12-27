@@ -1,5 +1,52 @@
 # DonyayeSerial download server mapping
 
+## Publisher move on December 27, 2026
+
+The archive at `https://dls2.hospital-fooriapi.icu/DonyayeSerial/donyaye_serial_all_archive.html`
+still includes addresses on `farsi-servicesapi.icu`. The nightly publisher
+builder checks the eight published hosts (`dls`, `dls2` through `dls7`,
+and `dls9`) independently before switching their listings. Each host must
+return a valid 1 KiB media header and HTTP 206 from its own address.
+The builder checks up to three films per host, including the 720p Mine
+release when available. It keeps the previous index if any host fails.
+The checks establish that each host serves media. The audit separately
+samples individual files, including ranges near the middle and end.
+
+The runtime uses the publisher's matching file or the matching season
+and quality directory for an existing episode. It keeps the recorded
+location for unmatched files, conflicting owners and confirmed missing
+replacements. Earlier bookmarks, playback history and download gates
+can identify the same file after a second hostname change. Signed URLs
+are excluded from the publisher lookup.
+
+The regular video sync handles this sequence. For a manual refresh outside
+the scheduled run, execute the following from the application directory
+with its normal mounted data and working directory.
+
+```sh
+node scripts/scrape-vod-archive.mjs https://dls2.hospital-fooriapi.icu/DonyayeSerial/donyaye_serial_all_archive.html .media-cache/vod-sync/hospital-source.json
+node scripts/build-donyaye-publisher.mjs .media-cache/vod-sync/hospital-source.json data/donyaye-publisher.json
+DONYAYE_FOLDER_LIMIT=3500 node scripts/expand-donyaye-folders.mjs
+DONYAYE_FILE_PAGES=6000 node scripts/restore-donyaye-files.mjs
+DONYAYE_AUDIT_PROBES=0 node scripts/audit-donyaye-publisher.mjs .media-cache/vod-sync/hospital-audit.json
+```
+
+The file check compares unmatched catalogue paths to publisher directory
+listings on verified hosts. It only adds an exact filename with a unique
+title and matching episode season. The nightly pass visits up to 180
+directories. It caches successful listings for 14 days and missing paths for
+two days. A directory listing confirms a name. The range checks provide
+separate evidence about seeking and file availability.
+
+If the archive feed is down, an existing complete index can be rechecked
+with `node scripts/build-donyaye-publisher.mjs --refresh-index data/donyaye-publisher.json`.
+This preserves the original listing date and requires the same eight host
+checks. The folder scan reuses previous directory observations for up to
+14 days when the title, host number, disk prefix, season and quality agree.
+The audit with zero probes counts mapped URLs only. Omit that setting
+to run the rotating playback sample. The application reloads a changed
+index within 30 seconds.
+
 ## Fix (November 3, 2026)
 
 The archive distributes files across independent `dls` servers. The old

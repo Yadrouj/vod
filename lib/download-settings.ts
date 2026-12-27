@@ -10,7 +10,8 @@ export type DownloadSettings = {
   updatedAt: string | null;
 };
 
-const DEFAULT_BASE_URL = "https://dls3.aparatchi-dlcenter.top/DonyayeSerial/";
+export const DEFAULT_BASE_URL = "https://dls3.hospital-fooriapi.icu/DonyayeSerial/";
+const LEGACY_BASE_URL = "https://dls3.aparatchi-dlcenter.top/DonyayeSerial/";
 export const DEFAULT_ARCHIVE_URL = DONYAYE_ARCHIVE_URL;
 const SETTINGS_FILE = path.join(process.cwd(), "data", "vod-settings.json");
 const DONYAYE_SERIAL_RE = /\/DonyayeSerial\/(.+)$/i;
@@ -67,7 +68,7 @@ export function normalizeDownloadBaseUrl(value: string) {
   url.pathname = url.pathname.replace(/\/?$/, "/");
   url.search = "";
   url.hash = "";
-  return url.toString();
+  return url.toString() === LEGACY_BASE_URL ? DEFAULT_BASE_URL : url.toString();
 }
 
 export function rewriteDownloadUrl(url: string, baseUrl: string) {

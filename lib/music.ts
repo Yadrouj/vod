@@ -5,7 +5,7 @@ import { readFileSnapshot, type FileSnapshot } from "./file-snapshot";
 import { compareMusicPopularityYear, exactMusicArtist, matchingMusicArtists, musicTextMatches } from "./music-search-ranking";
 import { mergeMelodifyCatalog, withRecoveredMusicSources } from "./music-library-merge";
 import { withCatalogRecovery } from "./music-catalog-recovery";
-import { availableMusicLibrary } from "./music-library-availability";
+import { availableMusicLibrary, withLocalFiles, withoutLocalFiles } from "./music-library-availability";
 import { hasMusicPlayback } from "./music-availability";
 import { searchText, TypoSearchIndex, type SearchMatches } from "./typo-search";
 import type { MusicArtist, MusicArtistIndex, MusicIndex, MusicLandingIndex, MusicTrack } from "@/lib/music-types";
@@ -13,7 +13,7 @@ import { sousanLibrary } from './sousan-collection';
 import { susanRoshanRelease } from './susan-roshan-collection';
 import { MusicRelatedIndex } from './music-related-index';
 import { applyCurrentMusicReleases } from './current-music-release';
-import { applyMusicReleaseBundle } from './bundled-music-release';
+import { applyMusicReleaseBundle, inheritAppliedMusicReleases } from './bundled-music-release';
 import { compareMusicFreshness } from './music-freshness.mjs';
 import { groupMusicCatalog } from './music-artist-groups';
 import { loadCreatorProfiles } from './creator-profile-store';
@@ -51,11 +51,16 @@ const emptyArtists: MusicArtistIndex = { ...emptyIndex, scope: "artist", artistT
 function createMusicLoaders() {
   return {
     file: DATA_FILE,
+    imports: () => readFileSnapshot(MELODIFY_DATA_FILE, melodifyCache).catch(() => emptyIndex).then(includeIndianLibrary),
+    fallback: () => artistCache.value && !cache.value
+      ? loadMusicSnapshot(ARTIST_DATA_FILE, artistCache, emptyArtists)
+      : loadMusicSnapshot(DATA_FILE, cache, emptyIndex),
     full: () => loadMusicSnapshot(DATA_FILE, cache, emptyIndex),
     landing: () => loadMusicSnapshot(LANDING_DATA_FILE, landingCache, emptyLanding),
     home: () => loadMusicSnapshot(HOME_DATA_FILE, homeCache, emptyHome),
     artists: () => loadMusicSnapshot(ARTIST_DATA_FILE, artistCache, emptyArtists),
-    musicTrackLookups: new WeakMap<MusicIndex, Map<string, MusicTrack | null>>(),
+    musicTrackLookups: new WeakMap<MusicIndex, Map<string, number | null>>(),
+    sourceUpdates: new WeakMap<MusicIndex, Map<string, MusicTrack>>(),
     musicDocuments: new WeakMap<MusicIndex, { documents: MusicSearchDocument[]; matcher?: TypoSearchIndex<MusicTrack> }>(),
     relatedIndexes: new WeakMap<MusicIndex, MusicRelatedIndex>(),
   };
@@ -65,28 +70,46 @@ const runtime = globalThis as typeof globalThis & { sarvnemaMusicCatalog?: Retur
 const loaders = process.env.NODE_ENV === "production" && runtime.sarvnemaMusicCatalog?.file === DATA_FILE
   ? runtime.sarvnemaMusicCatalog : createMusicLoaders();
 if (process.env.NODE_ENV === "production") runtime.sarvnemaMusicCatalog = loaders;
-const { musicTrackLookups, musicDocuments, relatedIndexes } = loaders;
+const { musicTrackLookups, musicDocuments, relatedIndexes, sourceUpdates } = loaders;
 
 export async function loadMusicIndex(): Promise<MusicIndex> {
   return loaders.full();
 }
 
-function trackLookup(index: MusicIndex) {
+function indexedTrack(index: MusicIndex, id: string) {
   let lookup = musicTrackLookups.get(index);
   if (!lookup) {
     lookup = new Map();
-    for (const track of index.tracks) for (const alias of track.idAliases ?? []) {
-      lookup.set(alias, lookup.has(alias) && lookup.get(alias) !== track ? null : track);
+    for (const [position, track] of index.tracks.entries()) for (const alias of track.idAliases ?? []) {
+      lookup.set(alias, lookup.has(alias) && lookup.get(alias) !== position ? null : position);
     }
-    for (const track of index.tracks) lookup.set(track.id, track);
+    for (const [position, track] of index.tracks.entries()) lookup.set(track.id, position);
     musicTrackLookups.set(index, lookup);
   }
-  return lookup;
+  const position = lookup.get(id);
+  return position == null ? null : index.tracks[position];
 }
 
 export function findMusicTrack(index: MusicIndex, id: string): MusicTrack | null {
-  const track = trackLookup(index).get(id);
+  const track = indexedTrack(index, id);
   return track ? normalizeMusicTrack(track) : null;
+}
+
+/** Look up only exact import IDs. The file-serving path rechecks the requested
+ * file itself, independently of the 30-second catalogue availability cache. */
+export async function importedMusicTrack(id: string): Promise<MusicTrack | null> {
+  if (id.length > 100 || !/^(?:melodify-\d+|indian-[a-z0-9]+(?:-[a-z0-9]+)*)$/u.test(id)) return null;
+  const track = indexedTrack(await loaders.imports(), id);
+  return track?.id === id && track.kind === "track" ? track : null;
+}
+
+/** Resolve verified alternatives directly, then reuse a loaded full or artist
+ * snapshot for sources matched by edition, singer and title. */
+export async function importedMusicFallback(track: MusicTrack): Promise<MusicTrack> {
+  const reviewed = withRecoveredMusicSources(track);
+  if (reviewed.sources.some(source => source.provider !== "melodify" && source.available !== false &&
+    source.playback !== false && source.kind === "stream")) return reviewed;
+  return findMusicTrack(await loaders.fallback(), track.id) ?? reviewed;
 }
 
 /** Lightweight payload used by /music before a visitor starts a full search. */
@@ -153,11 +176,10 @@ export function musicForArtistIndex(index: MusicArtistIndex, slug: string) {
   const artist = findMusicArtist(index, slug);
   if (!artist) return [];
   const ids = index.artistTrackIds?.[artist.slug] ?? artist.trackIds;
-  const byId = trackLookup(index);
   const seen = new Set<string>();
   const tracks: MusicTrack[] = [];
   for (const id of ids) {
-    const track = byId.get(id);
+    const track = indexedTrack(index, id);
     if (!track || track.id !== id || seen.has(track.id) || !track.artists.some(ref=>ref.slug===artist.slug)) continue;
     seen.add(track.id);
     tracks.push(track);
@@ -203,6 +225,7 @@ export function resolveMusicSearch(index: MusicIndex, query: string, kind = "all
   const needle = searchText(result.matchedQuery);
   const exactArtist = exactMusicArtist(index.artists, raw) ?? exactMusicArtist(index.artists, needle);
   const buckets: MusicTrack[][] = [[], [], [], [], []];
+  const updates = sourceUpdates.get(index);
   for (const document of docs) {
     const { track } = document;
     if (kind !== "all" && track.kind !== kind) continue;
@@ -210,7 +233,7 @@ export function resolveMusicSearch(index: MusicIndex, query: string, kind = "all
     if (exactArtist && !track.artists.some(a=>a.slug===exactArtist.slug)) continue;
     const rank = !needle || (exactArtist && track.artists.some(a => a.slug === exactArtist.slug)) ? 0
       : document.title === needle ? 1 : document.title.startsWith(needle) ? 2 : document.artists.startsWith(needle) ? 3 : 4;
-    buckets[rank].push(track);
+    buckets[rank].push(updates?.get(track.id) ?? track);
   }
   return { ...result, items: buckets.flat() };
 }
@@ -235,7 +258,9 @@ export function relatedMusic(index: MusicIndex, track: MusicTrack, limit = 12) {
     related = new MusicRelatedIndex(index.tracks.map(normalizeMusicTrack));
     relatedIndexes.set(index, related);
   }
-  return related.related(normalizeMusicTrack(track), limit);
+  const matches = related.related(normalizeMusicTrack(track), limit);
+  const updates = sourceUpdates.get(index);
+  return updates ? matches.map(item => updates.get(item.id) ?? item) : matches;
 }
 
 /**
@@ -378,9 +403,33 @@ type FileCache<T> = {
   checkedAt?: number;
   mtimeMs?: number;
   library?: MusicIndex;
+  inventory?: MusicIndex;
   value?: T;
   refreshing?: Promise<T>;
 };
+
+// Inventory edits change sources only. Track positions, text, credits and
+// recommendation scores stay valid. Reuse the large derived indexes while
+// keeping the changed source records separate for each immutable snapshot.
+function updateMusicInventory<T extends MusicIndex>(previous: T, inventory: MusicIndex): T {
+  const next = withLocalFiles(previous, inventory);
+  if (next === previous) return previous;
+  const positions = musicTrackLookups.get(previous);
+  if (positions) musicTrackLookups.set(next, positions);
+  const search = musicDocuments.get(previous);
+  const related = relatedIndexes.get(previous);
+  if (search || related) {
+    if (search) musicDocuments.set(next, search);
+    if (related) relatedIndexes.set(next, related);
+    const updates = new Map(sourceUpdates.get(previous));
+    for (let i = 0; i < next.tracks.length; i++) {
+      const track = next.tracks[i];
+      if (track !== previous.tracks[i]) updates.set(track.id, normalizeMusicTrack(track));
+    }
+    sourceUpdates.set(next, updates);
+  }
+  return inheritAppliedMusicReleases(previous, next);
+}
 
 // Share cold reads. During a refresh other requests can still render the last
 // successful catalog. Publish its revision only after parsing and merging.
@@ -389,16 +438,26 @@ async function loadMusicSnapshot<T extends MusicIndex>(file: string, snapshot: F
   if (snapshot.refreshing) return snapshot.value ?? snapshot.refreshing;
   snapshot.refreshing = (async () => {
     try {
-      const [info, library, creators] = await Promise.all([stat(file), loadMelodifyCatalog(), loadCreatorProfiles()]);
-      if (snapshot.value && snapshot.mtimeMs === info.mtimeMs && snapshot.library === library && snapshot.identities === creators) return snapshot.value;
+      const [info, { library, inventory }, creators] = await Promise.all([stat(file), loadMelodifyCatalog(), loadCreatorProfiles()]);
+      const complete = file === DATA_FILE || file === ARTIST_DATA_FILE;
+      if (snapshot.value && snapshot.mtimeMs === info.mtimeMs && snapshot.library === library && snapshot.identities === creators) {
+        if (snapshot.inventory === inventory) return snapshot.value;
+        // The large catalogues already include every imported title. Changing
+        // one mounted file must not reparse them or rebuild artist memberships.
+        if (complete) {
+          snapshot.value = updateMusicInventory(snapshot.value, inventory);
+          snapshot.inventory = inventory;
+          return snapshot.value;
+        }
+      }
       const base = JSON.parse(await readFile(file, "utf8")) as T;
       const current = applyCurrentMusicReleases(base);
       // Only complete song lists can disambiguate recordings. Keep the compact
       // homepage and landing snapshots independent of catalogue reconciliation.
-      const complete = file === DATA_FILE || file === ARTIST_DATA_FILE;
-      const merged = mergeMelodifyCatalog(current, complete ? withCatalogRecovery(current, library) : library);
+      const enriched = complete ? withCatalogRecovery(current, library) : library;
+      const merged = mergeMelodifyCatalog(current, withLocalFiles(enriched, inventory));
       const value = groupMusicCatalog(applyMusicReleaseBundle(merged, susanRoshanRelease), creators.singers);
-      Object.assign(snapshot, { value, mtimeMs: info.mtimeMs, library, identities: creators });
+      Object.assign(snapshot, { value, mtimeMs: info.mtimeMs, library, inventory, identities: creators });
       return value;
     } catch {
       return snapshot.value ?? fallback;
@@ -411,13 +470,15 @@ async function loadMusicSnapshot<T extends MusicIndex>(file: string, snapshot: F
 }
 
 let combined: { base: MusicIndex; hosted: MusicIndex | null; value: MusicIndex } | undefined;
-async function loadMelodifyCatalog(): Promise<MusicIndex> {
+async function loadMelodifyCatalog() {
   const [base, hosted] = await Promise.all([
-    readFileSnapshot(MELODIFY_DATA_FILE, melodifyCache).catch(() => emptyIndex).then(includeIndianLibrary).then(base => availableMusicLibrary(base)),
+    loaders.imports(),
     loadHostedMusic(),
   ]);
-  if (combined?.base === base && combined.hosted === hosted) return combined.value;
-  const value = combineMusicLibraries(combineMusicLibraries(withHostedRecovery(base,hosted), hosted), sousanLibrary);
-  combined = { base, hosted, value };
-  return value;
+  if (combined?.base !== base || combined.hosted !== hosted) {
+    const restored = withHostedRecovery(withoutLocalFiles(base), hosted);
+    const value = combineMusicLibraries(combineMusicLibraries(restored, hosted), sousanLibrary);
+    combined = { base, hosted, value };
+  }
+  return { library: combined.value, inventory: await availableMusicLibrary(base) };
 }

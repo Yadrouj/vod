@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import bundled from "./data/donyaye-link-updates.json";
-import { applyDonyayeLinkUpdates, donyayeLinkKey, mergeDonyayeUpdateSets, resolveDonyayeDownloadUrl } from "./donyaye-link-updates.mjs";
+import { donyayeLinkKey, mergeDonyayeUpdateSets } from "./donyaye-link-updates.mjs";
 import type { VodItem } from "./types";
-import { applyPublisherIndex, publishedDonyayeUrl } from "./donyaye-publisher.mjs";
+import { applyDonyayeSources, resolvePublishedDownload } from "./donyaye-publisher.mjs";
 import { readFileSnapshot, type FileSnapshot } from "./file-snapshot";
 
 const publisherFile = path.join(process.cwd(), "data", "donyaye-publisher.json");
@@ -33,14 +33,11 @@ async function loadUpdates() {
 
 export async function applyVerifiedDonyayeLinks(item: VodItem): Promise<VodItem> {
   const [updates, publisher] = await Promise.all([loadUpdates(), currentPublisher()]);
-  return applyPublisherIndex(applyDonyayeLinkUpdates(item, updates), publisher, updates) as VodItem;
+  return applyDonyayeSources(item, publisher, updates) as VodItem;
 }
 
 export async function resolveVerifiedDonyayeDownload(url: string): Promise<string | null> {
   if (!donyayeLinkKey(url)) return url;
   const [updates, publisher] = await Promise.all([loadUpdates(), currentPublisher()]);
-  const repaired = resolveDonyayeDownloadUrl(url, updates);
-  if (!repaired) return null;
-  const candidate = publishedDonyayeUrl(repaired, publisher);
-  return candidate === repaired ? repaired : resolveDonyayeDownloadUrl(candidate, updates);
+  return resolvePublishedDownload(url, publisher, updates);
 }

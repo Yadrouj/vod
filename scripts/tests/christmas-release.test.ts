@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHRISTMAS_START, CHRISTMAS_END, nextSeasonTransition, siteSeason, seasonClock, seasonSnapshot } from '../../lib/site-season';
-import { mergeCurrentVideoRelease } from '../../lib/current-video-release';
+import { latestVideoArrivals, mergeCurrentVideoRelease } from '../../lib/current-video-release';
+import { needsAacPlayback } from '../../lib/audio-compatibility';
+import { preferredPlaybackIndex } from '../../lib/playback-help';
+import { watchSourceSelection } from '../../lib/player-source-memory';
 import { playableLinks } from '../../lib/link-labels';
 import { includeVideoArrivals } from '../../lib/release-updates';
 
@@ -46,8 +49,30 @@ test('Harry Potter has two distinct season-one entries, while Mine has two alter
   assert.equal(series?.type, 'series');
   const episodes = playableLinks(series?.links, { isSeries: true });
   assert.deepEqual(episodes.map(link => [link.season, link.episode, link.quality].join('/')).sort(),
-    ['1/1/1080p', '1/1/720p', '1/2/1080p', '1/2/720p']);
+    ['1/1/1080p', '1/1/2160p', '1/1/720p', '1/2/1080p', '1/2/2160p', '1/2/720p']);
   assert.deepEqual(playableLinks(mine?.links).map(link => link.quality), ['720p','1080p']);
+});
+
+test('Harry Potter 2160p is selectable for each episode without displacing compatible audio', () => {
+  const id = 'tt13918446';
+  const series = mergeCurrentVideoRelease(null, id);
+  assert.ok(series);
+  assert.equal(mergeCurrentVideoRelease(series, id)?.links.length, 6);
+  assert.equal(latestVideoArrivals().items.find(item => item.imdbCode === id)?.links.length, 6);
+  const links = playableLinks(series.links, { isSeries: true, includeAlternateFiles: true });
+  for (const episode of [1, 2]) {
+    const sources = links.filter(link => link.season === 1 && link.episode === episode);
+    const selected = watchSourceSelection(links, id, undefined, 1, episode).requested;
+    assert.ok(selected && needsAacPlayback(selected.url));
+    assert.equal(sources[preferredPlaybackIndex(sources)].url, selected.url);
+    const uhd = sources.find(link => link.quality === '2160p');
+    assert.ok(uhd);
+    assert.equal(uhd.sourceUrl, 'https://dls3.hospital-fooriapi.icu/DonyayeSerial/series4/tt13918446/SoftSub/S01/2160p.x265.Web-DL/');
+    assert.equal(uhd.url, uhd.sourceUrl + `Harry.Potter.S01E0${episode}.2160p.HDR10Plus.DV.Web-DL.6CH.x265.HEVC.PSA.SoftSub.DonyayeSerial.mkv`);
+    assert.equal(uhd.verifiedAt, undefined);
+    assert.equal(needsAacPlayback(uhd.url), false);
+    assert.equal(watchSourceSelection(links, id, uhd.url).requested, uhd);
+  }
 });
 
 test('updates show new titles once, without relisting repaired films as new', () => {

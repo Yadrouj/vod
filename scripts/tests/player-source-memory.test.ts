@@ -19,6 +19,16 @@ const [low, high] = (mine.links as VodLink[]).filter(row => row.sourceProvider =
 const potter = release.items.find((row: { imdbCode: string }) => row.imdbCode === "tt13918446").links as VodLink[];
 const retired = "https://downloads.wizardingcenter.com/Harry.Potter.and.the.Philosophers.Stone.S01E02.1080p.HEVC.x265-MeGusta.mkv";
 
+test("Mine resumes across two delivery moves only on the exact edition and trusted hosts", () => {
+  const active = { ...checked, url: checked.url.replace("farsi-servicesapi.icu", "hospital-fooriapi.icu") };
+  const sources = [low, active];
+  assert.equal(watchSourceSelection(sources, "tt3707104", checked.url).requested, active);
+  assert.equal(savedPlayback(sources, { [checked.url]: 93 })?.source, active);
+  for (const url of [checked.url + "?token=a", checked.url.replace("720p", "480p"), checked.url.replace(".icu/", ".icu.invalid/")]) {
+    assert.equal(savedPlayback(sources, { [url]: 93 }), undefined);
+  }
+});
+
 test("retired Harry Potter bookmarks resume episode two using only current catalog sources", () => {
   for (const [season, episode] of [[undefined, undefined], [1, undefined], [undefined, 2], [1, 2]]) {
     const { sources, requested, initialSource } = watchSourceSelection(potter, "tt13918446", retired, season, episode);
