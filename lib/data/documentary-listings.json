@@ -1,18 +1,98 @@
 {
+  "hexdl": {
+    "importedAt": null,
+    "items": [],
+    "checkedAt": "2026-12-30T13:46:44.668Z",
+    "status": "unavailable",
+    "reason": "fetch failed"
+  },
   "filmekade": {
-    "status": "editorial",
+    "status": "unavailable",
     "items": [
-      {"title":"کودکان کاترینا · Katrina Babies","year":2022,"url":"https://filmekade.ir/katrina-babies-2022/"},
-      {"title":"هجوم کلیشه‌های هالیوودی · Attack of the Hollywood Clichés!","year":2021,"url":"https://filmekade.ir/attack-of-the-hollywoodcliches-2021/"},
-      {"title":"نجات · The Rescue","year":2021,"url":"https://filmekade.ir/the-rescue-2021/"},
-      {"title":"۱۴ قله: هیچ چیز غیرممکن نیست · 14 Peaks: Nothing Is Impossible","year":2021,"url":"https://filmekade.ir/14-peaksnothing-is-impossible-2021/"},
-      {"title":"بازگشت به هاگوارتز · Return to Hogwarts","year":2022,"url":"https://filmekade.ir/20anniversaryreturntohogwarts-2022/"}
-    ]
+      {
+        "title": "کودکان کاترینا · Katrina Babies",
+        "year": 2022,
+        "url": "https://filmekade.ir/katrina-babies-2022/"
+      },
+      {
+        "title": "هجوم کلیشه‌های هالیوودی · Attack of the Hollywood Clichés!",
+        "year": 2021,
+        "url": "https://filmekade.ir/attack-of-the-hollywoodcliches-2021/"
+      },
+      {
+        "title": "نجات · The Rescue",
+        "year": 2021,
+        "url": "https://filmekade.ir/the-rescue-2021/"
+      },
+      {
+        "title": "۱۴ قله: هیچ چیز غیرممکن نیست · 14 Peaks: Nothing Is Impossible",
+        "year": 2021,
+        "url": "https://filmekade.ir/14-peaksnothing-is-impossible-2021/"
+      },
+      {
+        "title": "بازگشت به هاگوارتز · Return to Hogwarts",
+        "year": 2022,
+        "url": "https://filmekade.ir/20anniversaryreturntohogwarts-2022/"
+      }
+    ],
+    "checkedAt": "2026-12-30T13:46:44.766Z",
+    "reason": "fetch failed"
   },
   "topfilme": {
-    "status": "editorial",
+    "checkedAt": "2026-12-30T13:46:44.769Z",
+    "importedAt": "2026-12-30T13:46:44.769Z",
+    "status": "updated",
     "items": [
-      {"title":"زندگی با پلنگ‌ها · Living with Leopards","year":2024,"url":"https://topfilme.ir/living-with-leopards-2024/"}
+      {
+        "url": "https://topfilme.ir/rooney-2022/",
+        "title": "رونی Rooney 2022",
+        "year": 2022
+      },
+      {
+        "url": "https://topfilme.ir/david-beckham-infamous-2022/",
+        "title": "دیوید بکام: بدنام David Beckham: Infamous 2022",
+        "year": 2022
+      },
+      {
+        "url": "https://topfilme.ir/dinosaurs-the-final-day-2022/",
+        "title": "دایناسورها: روز نهایی Dinosaurs: The Final Day 2022",
+        "year": 2022
+      },
+      {
+        "url": "https://topfilme.ir/biggest-little-farm-return-2022/",
+        "title": "بزرگترین مزرعه کوچک: بازگشت Biggest Little Farm: Return 2022",
+        "year": 2022
+      },
+      {
+        "url": "https://topfilme.ir/polar-bear-2022/",
+        "title": "خرس قطبی Polar Bear 2022",
+        "year": 2022
+      },
+      {
+        "url": "https://topfilme.ir/the-velvet-queen-2021/",
+        "title": "ملکه مخملی The Velvet Queen 2021",
+        "year": 2021
+      },
+      {
+        "url": "https://topfilme.ir/the-citizen-2012/",
+        "title": "شهروندی The Citizen 2012",
+        "year": 2012
+      },
+      {
+        "url": "https://topfilme.ir/australias-animal-mysteries-1984/",
+        "title": "اسرار جانوران استرالیا Australia’s Animal Mysteries 1984",
+        "year": 1984
+      },
+      {
+        "url": "https://topfilme.ir/the-ultimate-guide-snakes-1997/",
+        "title": "مستند مارها The Ultimate Guide: Snakes 1997",
+        "year": 1997
+      },
+      {
+        "url": "https://topfilme.ir/living-with-tigers-2003/",
+        "title": "زندگی با ببرها Living with Tigers 2003",
+        "year": 2003
+      }
     ]
   }
 }

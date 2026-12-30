@@ -100,6 +100,20 @@ export function isExcludedListingArticle(html) {
   return /\bDownload\s+(?:New|Old)\s+(?:Nohe|Madahi|Maddahi)\b/i.test(clean(extractPrimaryArticle(html)));
 }
 
+// The new homepage repeats each link for the cover, title and download button.
+// Only the labelled link identifies the song name, paired with the small artist credit.
+export function extractListingCard(article) {
+  for (const match of article.matchAll(/(<a\b(?:[^"'<>]|"[^"]*"|'[^']*')*>)([\s\S]*?)<\/a\s*>/gi)) {
+    if (!attribute(match[1], "class").split(/\s+/).includes("label")) continue;
+    return {
+      href: decode(attribute(match[1], "href")),
+      title: clean(match[2]),
+      artist: clean(article.match(/<small\b[^>]*>([\s\S]*?)<\/small>/i)?.[1]),
+    };
+  }
+  return null;
+}
+
 function contains(parent, child) { return child.start >= parent.start && child.end <= parent.end; }
 function attribute(tag, name) {
   for (const match of tag.matchAll(/\s+([^\s"'<>/=]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g)) {

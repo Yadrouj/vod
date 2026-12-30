@@ -1,6 +1,9 @@
 ﻿import { searchText } from "./typo-search";
 
 import covers from "./data/indian-cover-art.json";
+import releases from "./data/indian-releases.json";
+
+export const indianMusicUpdatedAt = releases.updatedAt;
 
 export const indianMusicSources = {
   upmusics: {
@@ -15,6 +18,10 @@ export const indianMusicSources = {
     name: "Sevil Musics",
     url: "https://sevilmusics.com/article/ahangehendi/",
   },
+  "apple-music": {
+    name: "Apple Music",
+    url: "https://music.apple.com/in/",
+  },
 } as const;
 
 export type IndianMusicSource = keyof typeof indianMusicSources;
@@ -27,14 +34,17 @@ export type IndianTrack = {
   sources: readonly IndianMusicSource[];
   catalog?: { id: string; provider: string };
   coverKey?: string;
+  appleId?: number;
+  artwork?: Artwork;
+  publishedAt?: string;
 };
 
 const both = ["upmusics", "musics-fa"] as const;
 const all = [...both, "sevilmusics"] as const;
 
-// Titles from the three publisher collections, reviewed on 2026-12-25.
-// Publisher pages are references in the search index, with no imported audio.
 export const indianMusic: readonly IndianTrack[] = [
+  ...releases.tracks.map(track => ({ ...track, sources: ["apple-music"] as const })),
+  // Titles from the three publisher collections, reviewed on 2026-12-25.
   { title: "Tum Hi Ho", persianTitle: "توم هی هو", artist: "Arijit Singh", aliases: ["آرجیت سینگ", "آریجیت سینگ", "तुम ही हो", "अरिजीत सिंह"], sources: both },
   { title: "Jai Ho", persianTitle: "جی هو", artist: "A.R. Rahman", aliases: ["آر رحمان", "जय हो", "Slumdog Millionaire"], sources: [], catalog: { id: "worldofmusic-69835", provider: "World of Music" } },
   { title: "Chaleya", persianTitle: "چالیا", artist: "Arijit Singh", aliases: ["آرجیت سینگ", "آریجیت سینگ", "चलेया", "अरिजीत सिंह", "Jawan"], sources: both },
@@ -111,15 +121,17 @@ export function indianMusicHref(track: IndianTrack) {
 }
 
 export function indianTrackId(track: IndianTrack) {
+  if (track.appleId) return "indian-apple-" + track.appleId;
   return track.catalog?.id ?? "indian-" + track.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
 type Artwork = { path: string; sourceUrl: string; credit: string; album: string; artist: string; artUrl: string; width: number; height: number };
 export function indianArtwork(track: IndianTrack) {
-  return (covers as Record<string, Artwork>)[track.coverKey??track.title];
+  return track.artwork ?? (covers as Record<string, Artwork>)[track.coverKey ?? track.title];
 }
 
 export function indianSourceHref(track: IndianTrack, source: IndianMusicSource) {
+  if (source === "apple-music") return track.artwork?.sourceUrl ?? indianMusicSources[source].url;
   // A text fragment helps locate the song on the publisher's collection page.
   // Some pages display English titles too.
   const label = source === "sevilmusics" && ["Jalebi Baby", "Desi Girl", "Cutiepie", "Baaki Baatein Peene Baad", "Thug Ranjha", "Beat Juunglee", "Saturday Saturday", "Bom Diggy", "Lado Rani", "Mercy", "Mundian", "Mere Nishaan"].includes(track.title)

@@ -16,19 +16,27 @@ export function parseWizardingEpisodes(html) {
   for (const [, attrs, body] of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<details\b([^>]*)>([\s\S]*?)<\/details>/gi)) {
     const card = classes(attrs);
     if (!card.includes("wc-hp-ep-card") || card.includes("wc-hp-soon")) continue;
-    const title = [...body.matchAll(/<span\b([^>]*)>([\s\S]*?)<\/span>/gi)]
-      .find(([, attrs]) => classes(attrs).includes("wc-hp-ep-title"))?.[2] || "";
-    const episode = Number(digits(plainText(title)).match(/^قسمت\s+0?([1-8])$/u)?.[1]);
-    if (!episode) continue;
-    // Each card contains all three badge labels, even when hidden by CSS.
-    const group = card.includes("wc-hp-raw") ? "Original" : "SoftSub";
+    // The current layout puts the number in its own span and the story title in the old one.
+    const heading = body.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/i)?.[1] ?? body;
+    const spans = [...heading.matchAll(/<span\b([^>]*)>([\s\S]*?)<\/span>/gi)];
+    const field = name => spans.find(([, attrs]) => classes(attrs).includes(name))?.[2];
+    const number = field("wc-hp-num") ?? field("wc-hp-ep-title");
+    const episode = Number(digits(plainText(number)).match(/^قسمت\s+0?([1-8])$/u)?.[1]);
+    const cardNumber = attrs.match(/\bid\s*=\s*["']episode-(\d+)["']/i)?.[1];
+    if (!episode || (cardNumber && Number(cardNumber) !== episode)) continue;
     for (const [, button, label] of body.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
       const flags = classes(button);
       if (!flags.includes("wc-hp-btn-primary") || flags.includes("wc-hp-btn-disabled") || /aria-disabled=["']true/i.test(button)) continue;
       const url = button.match(/\shref\s*=\s*["']([^"']{1,1200})["']/i)?.[1];
-      const quality = digits(plainText(label)).match(/\b(?:720|1080|2160)p\b/i)?.[0].toLowerCase();
+      const text = digits(plainText(label));
+      const format = text.match(/\b(720p|1080p|2160p|4k)(?:hd)?\b/i)?.[1].toLowerCase();
+      const quality = format === "4k" ? "2160p" : format;
       if (!url || !quality || (!tokenLink.test(url) && !directFile(url, { episode, quality }))) continue;
-      const size = plainText(label).match(/\b[\d.]+\s*(?:MB|GB)\b/i)?.[0] || null;
+      // New cards mix raw and Persian-subtitled encodes. Older cards have no button details.
+      const detail = label.match(/<small\b[^>]*\bwc-hp-detail\b[^>]*>([\s\S]*?)<\/small>/i)?.[1];
+      const subtitled = detail ? /سافت[\s‌-]*ساب|soft[\s-]*sub/i.test(plainText(detail)) : !card.includes("wc-hp-raw");
+      const group = subtitled ? "SoftSub" : "Original";
+      const size = text.match(/\b[\d.]+\s*(?:MB|GB)\b/i)?.[0] || null;
       // Multiple codecs and subtitle editions may share the same resolution.
       links.set(url, { episode, quality, group, size, url });
     }
@@ -123,10 +131,11 @@ export async function refreshWizardingCenter({ fetchImpl = fetch,
     articleAvailable = false;
   }
   const files = new Map();
+  let resolved = 0;
   for (const candidate of candidates) {
     if (Date.now() >= deadline) break;
     const link = await resolveEpisode(candidate, fetchImpl, signal(8000)).catch(() => null);
-    if (link) files.set(link.url, link);
+    if (link) { resolved++; files.set(link.url, link); }
   }
   // Recheck cached filenames even when the listing is temporarily offline.
   // A later positive probe clears an earlier exact-file failure.
@@ -143,7 +152,7 @@ export async function refreshWizardingCenter({ fetchImpl = fetch,
   }
   if (!links.length) throw new Error("No Wizarding Center episodes passed the range check");
   await writeJsonAtomic(output, mergeAlternativeSourceUpdates(previous, { version: 1, items: { [ID]: { links } } }));
-  return { source: SOURCE, articleAvailable, candidates: candidates.length, checkedFiles: files.size,
+  return { source: SOURCE, articleAvailable, candidates: candidates.length, unresolved: candidates.length - resolved, checkedFiles: files.size,
     verified: links.length - unavailable, unavailable, unverified: files.size - links.length };
 }
 

@@ -1,4 +1,4 @@
-﻿import { indianArtwork, indianMusic, indianMusicSources, indianSourceHref, indianTrackId, type IndianTrack } from "./indian-music";
+﻿import { indianArtwork, indianMusic, indianMusicSources, indianMusicUpdatedAt, indianSourceHref, indianTrackId, type IndianTrack } from "./indian-music";
 import { combineMusicLibraries } from "./hosted-music";
 import type { MusicArtist, MusicIndex, MusicTrack } from "./music-types";
 import { searchText } from "./typo-search";
@@ -19,19 +19,20 @@ function catalogTrack(track: IndianTrack): MusicTrack {
     name: indianMusicSources[source].name, url: indianSourceHref(track, source),
   }));
   const artistName = track.artist || art?.artist || "هنرمند نامشخص";
-  const artist = {
-    slug: artistName.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, ""),
-    name: artistName,
+  const credits = track.appleId ? artistName.split(/,\s+|\s+&\s+/u) : [artistName];
+  const artists = credits.map(name => ({
+    slug: name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, ""),
+    name,
     sourceUrl: art?.sourceUrl || sourcePages[0].url,
-    aliases: identities[artistName] ?? [],
-  };
+    aliases: identities[name] ?? [],
+  }));
   return {
     id, kind: "track", title: track.title, persianTitle: track.persianTitle,
-    artist, artists: [artist], coverUrl: art?.path ?? null,
+    artist: artists[0], artists, coverUrl: art?.path ?? null,
     ...(art ? { coverCredit: { name: art.credit, url: art.sourceUrl } } : {}),
     sourceUrl: sourcePages[0].url, sourcePages,
-    searchAliases: [...(track.aliases ?? []), "Indian music", "Bollywood", "آهنگ هندی", "हिंदी गाने", ...sourcePages.map(page => page.name)],
-    description: art?.album || null, publishedAt: null, category,
+    searchAliases: [...(track.aliases ?? []), "Indian music", "آهنگ هندی", ...(track.appleId ? [] : ["Bollywood", "हिंदी गाने"]), ...sourcePages.map(page => page.name)],
+    description: art?.album || null, publishedAt: track.publishedAt ?? null, category,
     folder: { root: "Music", year: null, month: null, day: null },
     // This address resolves only an exact owner-supplied file in the existing
     // read-only library. The inventory marks an absent file unavailable.
@@ -46,13 +47,15 @@ function catalogTrack(track: IndianTrack): MusicTrack {
 const tracks = indianMusic.filter(track => !track.catalog).map(catalogTrack);
 const artistMap = new Map<string, MusicArtist>();
 for (const track of tracks) {
-  const existing = artistMap.get(track.artist.slug);
-  if (existing) existing.trackIds.push(track.id);
-  else artistMap.set(track.artist.slug, { ...track.artist, coverUrl: null, trackIds: [track.id], categories: [category] });
+  for (const artist of track.artists) {
+    const existing = artistMap.get(artist.slug);
+    if (existing) existing.trackIds.push(track.id);
+    else artistMap.set(artist.slug, { ...artist, coverUrl: null, trackIds: [track.id], categories: [category] });
+  }
 }
 export const indianCatalog: MusicIndex = {
-  version: 1, source: "multi-source", updatedAt: "2026-12-25T00:00:00Z",
-  scanned: { musicPages: 3, videoPages: 0, full: false },
+  version: 1, source: "multi-source", updatedAt: indianMusicUpdatedAt,
+  scanned: { musicPages: Object.keys(indianMusicSources).length, videoPages: 0, full: false },
   tracks, artists: [...artistMap.values()], categories: [category],
 };
 
@@ -79,7 +82,7 @@ export function indianQuickSuggestions(query: string, limit: number, includeArti
   const exact = (values: (string | undefined)[]) => values.some(value => value && searchText(value) === key);
   const artists = indianCatalog.artists.filter(artist => exact([artist.name, artist.slug, ...(artist.aliases ?? [])]));
   const artistIds = new Set(artists.map(artist => artist.slug));
-  const hits = indianCatalog.tracks.filter(track => artistIds.has(track.artist.slug) ||
+  const hits = indianCatalog.tracks.filter(track => track.artists.some(artist => artistIds.has(artist.slug)) ||
     exact([track.title, track.persianTitle, ...(track.searchAliases ?? [])]));
   if (!hits.length) return;
   return {
@@ -88,9 +91,14 @@ export function indianQuickSuggestions(query: string, limit: number, includeArti
       imdbCode: "artist:" + artist.slug, title: artist.name, href: "/music/artists/" + encodeURIComponent(artist.slug),
       type: "artist", exactMatch: true, year: null, posterUrl: artist.coverUrl, imdbRating: null, trackCount: artist.trackIds.length,
     })),
-    items: hits.slice(0, limit).map(track => ({
-      imdbCode: track.id, title: track.persianTitle || track.title, year: null,
-      type: "Track", posterUrl: track.coverUrl, imdbRating: null, artists: track.artists.map(artist => artist.name), isFresh: false,
-    })),
+    items: hits.slice(0, limit).map(track => {
+      const age = Date.now() - Date.parse(track.publishedAt ?? "");
+      return {
+        imdbCode: track.id, title: track.persianTitle || track.title,
+        year: track.publishedAt ? Number(track.publishedAt.slice(0, 4)) : null,
+        type: "Track", posterUrl: track.coverUrl, imdbRating: null, artists: track.artists.map(artist => artist.name),
+        isFresh: age >= 0 && age <= 7 * 86400000,
+      };
+    }),
   };
 }

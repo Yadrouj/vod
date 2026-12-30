@@ -69,6 +69,19 @@ test("nightly updates merge verified episodes idempotently with unrelated links 
   assert.ok(Number.isFinite(Date.parse(links[1].verifiedAt)));
 });
 
+test("a blocked article button is reported separately from a failed media probe", async t => {
+  const output = await fixture(t);
+  const blocked = token + "-2";
+  const ok = publisher(media, headers, card + card.replace(token, blocked));
+  const report = await refreshWizardingCenter({ output, fetchImpl: (url, options) =>
+    url === blocked ? new Response(null, { status: 403 }) : ok(url, options) });
+  assert.equal(report.candidates, 2);
+  assert.equal(report.unresolved, 1);
+  assert.equal(report.verified, 1);
+  assert.equal(report.unverified, 0);
+  assert.doesNotMatch(await readFile(output, "utf8"), /wc_dl_media/);
+});
+
 test("redirects are validated before a second HEAD and bad range responses leave the snapshot untouched", async t => {
   const output = await fixture(t);
   const before = await readFile(output, "utf8");
@@ -93,6 +106,26 @@ test("independent releases at the same resolution survive updated episode headin
     .replace("wc-hp-ep-title", "wc-hp-ep-title extra").replace("قسمت ۱", "<b>قسمت ۱</b>");
   const parsed = parseWizardingEpisodes(card + sub + card);
   assert.deepEqual(parsed.map(link => link.group), ["Original", "SoftSub"]);
+});
+
+test("numbered cards preserve mixed subtitle editions and normalize the HD and 4K labels", () => {
+  const button = (format, detail, size) =>
+    `<a class="wc-hp-btn wc-hp-btn-primary" href="${token}_${format}">` +
+    `<span>کیفیت <bdi>${format}</bdi><small class="wc-hp-detail">${detail}</small></span>` +
+    `<span class="wc-hp-size">${size}</span></a>`;
+  const html = '<details class="wc-hp-ep-card" id="episode-2" open><summary>' +
+    '<span class="wc-hp-num">قسمت <b>۲</b></span><span class="wc-hp-main">' +
+    '<span class="wc-hp-ep-title">کلاه گروه‌بندی</span></span></summary>' +
+    button("1080p", "PSA x265، سافت‌ساب فارسی", "۸۸۴ MB") +
+    button("720p", "x265، سافت‌ساب فارسی", "۴۰۰ MB") +
+    button("1080pHD", "x264", "4.07 GB") +
+    button("4K", "PSA x265 HDR، سافت‌ساب فارسی", "2.23 GB") + '</details>';
+  assert.deepEqual(parseWizardingEpisodes(html).map(link => [link.episode, link.quality, link.group, link.size]), [
+    [2, "1080p", "SoftSub", "884 MB"], [2, "720p", "SoftSub", "400 MB"],
+    [2, "1080p", "Original", "4.07 GB"], [2, "2160p", "SoftSub", "2.23 GB"],
+  ]);
+  assert.deepEqual(parseWizardingEpisodes(html.replace("episode-2", "episode-1")), []);
+  assert.deepEqual(parseWizardingEpisodes(html.replace("wc-hp-ep-card", "wc-hp-ep-card wc-hp-soon")), []);
 });
 
 test("the direct series mirror requires a matching path, resolution and episode and supports ranged GET", async t => {

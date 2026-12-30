@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { extractPrimaryArtist, extractPrimaryMedia, isExcludedListingArticle } from "./music-fa-primary.mjs";
+import { pathToFileURL } from "node:url";
+import { extractListingCard, extractPrimaryArtist, extractPrimaryMedia, isExcludedListingArticle } from "./music-fa-primary.mjs";
 
 const ROOT = "https://musics-fa.com";
 const OUTPUT = process.env.MUSICS_FA_OUTPUT || path.join(".media-cache", "music", "musics-fa-source.json");
@@ -69,25 +70,31 @@ function listingUrl(page) {
   return page === 1 ? ROOT : `${ROOT}/page/${page}/`;
 }
 
-function parseListing(html, categoryOverride = "") {
-  const entries = html.match(/<article\b[\s\S]*?<\/article>/gi) ?? [];
+export function parseListing(html, categoryOverride = "") {
+  // Same trending and devotional shelves appear on every page outside #newest.
+  // Legacy archives (including /remix/) still use plain article headings.
+  const newest = html.match(/<section\b[^>]*\sid\s*=\s*["']newest["'][^>]*>([\s\S]*?)<\/section>/i);
+  const entries = (newest?.[1] ?? html).match(/<article\b[\s\S]*?<\/article>/gi) ?? [];
   const tracks = entries.map((article) => parseArticle(article)).filter(Boolean);
   return categoryOverride ? tracks.map((track) => ({ ...track, category: categoryOverride })) : tracks;
 }
 
 function parseArticle(article) {
   if (isExcludedListingArticle(article)) return null;
-  const url = first(article, /<h2[^>]*>\s*<a[^>]+href=["']([^"']+)["']/i);
-  if (!url || !/\/download-song\//.test(url)) return null;
-  const title = cleanTitle(clean(first(article, /<h2[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/i)));
+  const card = extractListingCard(article);
+  const url = songPage(card?.href ?? first(article, /<h2[^>]*>\s*<a[^>]+href=["']([^"']+)["']/i));
+  const title = card?.title ?? cleanTitle(clean(first(article, /<h2[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/i)));
+  if (!url || !title) return null;
   const english = clean((article.match(/Download (?:New|Old) Music\s+BY\s*:\s*([^<\n]+)/i) ?? [])[1]);
   const parsedEnglish = parseEnglishSong(english);
   const image = first(article, /(?:data-src|src)=["'](https:\/\/musics-fa\.com\/wp-content\/uploads\/[^"']+)/i);
   const publishedAt = first(article, /<time[^>]+datetime=["']([^"']+)/i);
   const category = clean(first(article, /(?:class=["'][^"']*(?:cat|category)[^"']*["'][^>]*>|<time[\s\S]*?<\/time>)[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i)) || "آهنگ";
-  const expectedArtist = parsedEnglish.artist ? { name: parsedEnglish.artist, slug: slugify(parsedEnglish.artist), sourceUrl: ROOT } : deriveArtist(title);
+  const name = card?.artist || parsedEnglish.artist;
+  const expectedArtist = name ? { name, slug: slugify(name), sourceUrl: ROOT } : deriveArtist(card ? "هنرمند ناشناس" : title);
   const artist = extractPrimaryArtist(article, { artist: expectedArtist, persianTitle: title })[0] ?? expectedArtist;
-  return { id: `musicfa-${hash(url)}`, kind: "track", title: parsedEnglish.title || title, persianTitle: title, artist, artists: [artist], coverUrl: image || null, description: null, sourceUrl: absolute(url), matchKey: parsedEnglish.matchKey, publishedAt: publishedAt || null, category, folder: { root: "Unknown", year: null, month: null, day: null }, sources: [] };
+  const matchKey = parsedEnglish.matchKey || normalizeComparable(`${artist.name} ${title}`);
+  return { id: `musicfa-${hash(url)}`, kind: "track", title: parsedEnglish.title || title, persianTitle: title, artist, artists: [artist], coverUrl: image || null, description: null, sourceUrl: url, matchKey, publishedAt: publishedAt || null, category, folder: { root: "Unknown", year: null, month: null, day: null }, sources: [] };
 }
 
 async function parseDetail(htmlPromise, track) {
@@ -127,7 +134,13 @@ function parseFolder(url) { try { const parts = decodeURIComponent(new URL(url).
 function first(value, pattern) { return (value.match(pattern) ?? [])[1] ?? ""; }
 function clean(value = "") { return decode(value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()); }
 function decode(value = "") { return value.replace(/&#(x[\da-f]+|\d+);/gi, (_, code) => String.fromCodePoint(code[0].toLowerCase() === "x" ? parseInt(code.slice(1), 16) : Number(code))).replace(/&amp;/g, "&").replace(/&#8211;/g, "–").replace(/&nbsp;/g, " "); }
-function absolute(value) { try { return new URL(value, ROOT).toString(); } catch { return value; } }
+function songPage(value) {
+  try {
+    const url = new URL(value, ROOT);
+    const id = url.pathname.match(/^\/download-song\/(\d+)\/?$/)?.[1];
+    return url.origin === ROOT && id ? `${ROOT}/download-song/${id}/` : null;
+  } catch { return null; }
+}
 function hash(value) { return createHash("sha1").update(value).digest("hex").slice(0, 14); }
 function slugify(value) { return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/(^-|-$)/g, ""); }
 function normalizeComparable(value) { return String(value).toLocaleLowerCase().replace(/[\u200c\u200f]/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim(); }
@@ -138,4 +151,6 @@ async function writeJson(file, value) { await mkdir(path.dirname(file), { recurs
 async function saveStatus() { status.updatedAt = new Date().toISOString(); const snapshot = JSON.parse(JSON.stringify(status)); writeChain = writeChain.catch(() => undefined).then(() => writeJson(STATUS, snapshot)); await writeChain; }
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 function message(error) { return error instanceof Error ? error.message : String(error); }
-main().catch(async (error) => { status.state = "failed"; status.error = message(error); await saveStatus().catch(() => undefined); console.error(error); process.exitCode = 1; });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(async (error) => { status.state = "failed"; status.error = message(error); await saveStatus().catch(() => undefined); console.error(error); process.exitCode = 1; });
+}

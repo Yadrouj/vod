@@ -18,6 +18,14 @@ async function setup(t, failHead = false) {
   t.after(() => browser.close());
   const context = await browser.newContext({ serviceWorkers: "block" });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      constructor(url, options) {
+        super(url, options);
+        if (String(url).includes("/player-codecs/")) window.testAudioWorker = this;
+      }
+    };
+  });
   const body = await readFile(new URL("./fixtures/player-eac3.mkv", import.meta.url));
   const state = { failHead, requests: [], codecs: [], errors: [] };
   page.on("pageerror", error => state.errors.push(error.message));
@@ -129,6 +137,32 @@ test("watch page converts center-channel E-AC-3 locally and keeps decoded audio 
     await soundAt(page, time);
   }
   assert.equal(await page.locator("[data-player-recovery]").count(), 0);
+  verifyWorker(state);
+});
+
+test("a midstream worker failure recovers sound at the same point and a repeat stops instead of playing silent Dolby", options, async t => {
+  const { page, state } = await setup(t);
+  await waitForVideo(page, state, "aac");
+  const video = page.locator("video.player");
+  await video.evaluate(media => { media.currentTime = 15; });
+  await listen(page);
+  await soundAt(page, 15);
+  const before = await video.evaluate(media => {
+    const before = { position: media.currentTime, src: media.src };
+    window.testAudioWorker.dispatchEvent(new Event("error"));
+    return before;
+  });
+  await page.waitForFunction(({ position, src }) => {
+    const media = document.querySelector("video.player");
+    return media && media.src && media.src !== src && !media.paused && media.currentTime >= position;
+  }, before, { timeout: 15000 });
+  assert.equal(await video.getAttribute("data-audio-mode"), "aac");
+  await listen(page);
+  await soundAt(page, before.position);
+  await page.evaluate(() => window.testAudioWorker.dispatchEvent(new Event("error")));
+  await page.locator("[data-player-recovery]").waitFor({ timeout: 3500 });
+  assert.equal(state.requests.filter(request => request.method === "HEAD").length, 2);
+  assert.equal(await video.getAttribute("data-audio-mode"), "aac");
   verifyWorker(state);
 });
 

@@ -2,7 +2,30 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { GET } from "../../app/player-codecs/[version]/[file]/route";
-import { createMovieReader, movieLength, needsAacPlayback, playerCodecVersion, readMovieRange } from "../../lib/audio-compatibility";
+import { createMovieReader, movieLength, needsAacPlayback, observeAudioProgress, playerCodecVersion, readMovieRange } from "../../lib/audio-compatibility";
+
+test("audio recovery requires both sustained wall time and playback progress without any more decoded packets", () => {
+  const audio = observeAudioProgress();
+  const sample = { currentTime: 60, duration: 3600, volume: 1, muted: false, readyState: 4, webkitAudioDecodedByteCount: 9000 };
+  assert.equal(audio.stalled(sample, 0), false);
+  assert.equal(audio.stalled({ ...sample, currentTime: 73 }, 8000), false);
+  assert.equal(audio.stalled({ ...sample, currentTime: 74 }, 11000), true);
+  audio.reset();
+  assert.equal(audio.stalled({ ...sample, currentTime: 825 }, 12000), false);
+  assert.equal(audio.stalled({ ...sample, currentTime: 830 }, 23000), false);
+  assert.equal(audio.stalled({ ...sample, currentTime: 841, webkitAudioDecodedByteCount: 9100 }, 34000), false);
+});
+
+test("mute, zero volume, buffering, unavailable counters and credits cannot accumulate a false audio stall", () => {
+  const sample = { currentTime: 10, duration: 200, volume: 1, muted: false, readyState: 4, webkitAudioDecodedByteCount: 4000 };
+  for (const change of [{ muted: true }, { volume: 0 }, { readyState: 2 }, { webkitAudioDecodedByteCount: undefined },
+    { webkitAudioDecodedByteCount: 0 }, { duration: 23 }]) {
+    const audio = observeAudioProgress();
+    assert.equal(audio.stalled(sample, 0), false);
+    assert.equal(audio.stalled({ ...sample, currentTime: 22, ...change }, 12000), false);
+    assert.equal(audio.stalled({ ...sample, currentTime: 23 }, 13000), false);
+  }
+});
 
 const root = "https://dl5.sermoviedown.pw/Series/2026/Harry.Potter/S1/";
 const hd = root + "1080HD/Harry.Potter.S01E01.1080p.AMZN.WEB-DL.DDP5.1.H.264.Sermovie.mkv";

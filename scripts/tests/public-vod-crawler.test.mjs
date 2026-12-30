@@ -7,6 +7,28 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+test("a missing WP index falls back to public titles, with independent provider limits and fresh output", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "sarvnema-sample-"));
+  try {
+    const catalog = path.join(root, "catalog.json");
+    await writeFile(catalog, JSON.stringify({ items: [] }));
+    await writeFile(path.join(root, "source.json"), JSON.stringify({ items: [{id:"old",links:[]}] }));
+    const env = { ...process.env, PUBLIC_VOD_CATALOG: catalog, PUBLIC_VOD_WORK_DIR: root,
+      PUBLIC_VOD_SOURCE_IDS: "bamabin,familymovie,nightmovie", PUBLIC_VOD_DETAIL_LIMIT: "1",
+      PUBLIC_VOD_REVIEW_FILE: path.join(root, "reviewed.json"), PUBLIC_VOD_REQUEST_GAP_MS: "500" };
+    await promisify(execFile)(process.execPath, ["--import", pathToFileURL(path.resolve("scripts/tests/fixtures/public-vod-fetch.mjs")).href,
+      "scripts/scrape-public-vod-sources.mjs"], { env, timeout: 15000 });
+    const report = JSON.parse(await readFile(path.join(root, "report.json"), "utf8"));
+    assert.equal(report.state, "partial");
+    assert.deepEqual(report.sources.map(source => source.inspected), [1, 1, 0]);
+    assert.equal(report.sources[2].state, "unavailable");
+    const fresh = JSON.parse(await readFile(env.PUBLIC_VOD_REVIEW_FILE, "utf8")).items;
+    assert.equal(fresh.length, 2);
+    assert.equal(fresh[0].id, "tt6543210");
+    assert.equal(report.titles, 3);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("FJ iOS reports the crawl restriction without requesting protected pages or importing files", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "sarvnema-fj-ios-"));
   try {

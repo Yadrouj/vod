@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { mkdir, open, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
+  discoverF2myArchives,
   extractF2myArchivePageCount,
   f2myLinkIdentity,
   parseF2myArchivePage,
@@ -176,9 +177,13 @@ async function fetchText(url) {
         redirect: "follow",
         signal: AbortSignal.timeout(timeoutMs),
       });
-      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw Object.assign(new Error(`${response.status} ${response.statusText}`), { status: response.status });
+      }
       return await response.text();
     } catch (error) {
+      if ([401,403,404,410,429].includes(error.status)) throw error;
       lastError = error;
       await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
     }
@@ -446,7 +451,10 @@ async function main() {
   log(`Starting ${full ? "full" : "incremental"} F2MY movie + series crawl`);
   const cache = await readJson(CACHE_FILE, { version: 1, updatedAt: null, entries: {} });
   cache.entries ??= {};
-  const [movies, series] = pageUrls.length ? [[], []] : await Promise.all([discoverArchive("movie"), discoverArchive("series")]);
+  const [movies, series] = pageUrls.length ? [[], []] : await discoverF2myArchives(discoverArchive, (kind,error) => {
+    status.totals.failures += 1;
+    log(`${kind} listing unavailable: ${error.message}`);
+  });
   // Interleave the catalogues so a bounded daily run cannot starve series.
   const entries = pageUrls.length
     ? pageUrls.map((link) => ({ link, slug: new URL(link).pathname.split("/").filter(Boolean).at(-1), type: link.includes("/series/") ? "series" : "movie", archiveIndex: 1 }))

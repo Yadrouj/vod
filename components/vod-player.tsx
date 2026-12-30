@@ -22,7 +22,7 @@ import { isRegionalPlaybackSource, isWizardingCenter, matchesPlaybackSource, nee
 import { failedPlaybackSources, notePlaybackResult, savedPlayback } from "@/lib/player-source-memory";
 import styles from "./vod-player.module.css";
 import { compatibleMediaIndex } from "@/lib/media-compatibility";
-import { needsAacPlayback } from "@/lib/audio-compatibility";
+import { needsAacPlayback, observeAudioProgress } from "@/lib/audio-compatibility";
 import { mediaDeliveryRoutes } from "@/lib/media-delivery";
 import { useMediaWarmup } from './use-media-warmup';
 import { useVideoFrameGuard } from './use-video-frame-guard';
@@ -30,6 +30,9 @@ import { playbackFailureText } from '@/lib/playback-help';
 import { mirroredImageUrl } from "@/lib/image-url";
 import { NextEpisode } from './next-episode';
 import { nextEpisodeIndex as findNextEpisode } from '@/lib/next-episode';
+
+const audioInterrupted = "Audio decoding stopped during playback.";
+type FailureKind = "media" | "audio" | "video";
 
 export function VodPlayer({
   title,
@@ -68,8 +71,9 @@ export function VodPlayer({
   const handledSourceFailure = useRef<HTMLMediaElement | null>(null);
   const playingVideo = useRef<HTMLMediaElement | null>(null);
   const lastReconnect = useRef<number | null>(null);
+  const lastAudioRetry = useRef<number | null>(null);
   const automaticSwitches = useRef(0);
-  const bufferFailure = useRef<((video:HTMLMediaElement|null,code:number,detail:string)=>void)|null>(null);
+  const bufferFailure = useRef<((video:HTMLMediaElement|null,code:number,detail:string,kind?:FailureKind)=>void)|null>(null);
   const [speed, setSpeed] = useState("1");
   const [volume, setVolume] = useState("0.85");
   const [paused, setPaused] = useState(true);
@@ -103,27 +107,20 @@ export function VodPlayer({
   const audioKey = sourceReady && needsAacPlayback(playbackUrl) ? playbackUrl : undefined;
   const useCompatibleAudio = Boolean(audioKey && originalOnly !== audioKey);
   const mediaKey = `${sourceReady ? playbackUrl : "awaiting-source"}:${sourceRevision}:${useCompatibleAudio ? 'aac' : 'original'}`;
-  const restoreOriginal = useCallback((video: HTMLMediaElement) => {
-    if (video !== videoRef.current || !audioKey || !useCompatibleAudio) return;
-    pendingSeekRef.current ??= video.currentTime || null;
-    playAfterSourceReadyRef.current ||= pendingPlayRef.current || !video.paused;
-    setOriginalOnly(audioKey);
-    setBuffering(true);
-  }, [audioKey, useCompatibleAudio]);
   useEffect(() => {
     const video = videoRef.current;
     if (!audioKey || !useCompatibleAudio || !video) return;
     let active = true;
     let stop: (() => void) | undefined;
     function failed() {
-      if (active && video) restoreOriginal(video);
+      if (active) bufferFailure.current?.(video, 3, audioInterrupted, "audio");
     }
     void import('@/lib/movie-audio-stream').then(({ playWithAac }) => {
       if (active) stop = playWithAac(video, audioKey, failed);
     }).catch(failed);
     return () => { active = false; stop?.(); };
-  }, [audioKey, useCompatibleAudio, mediaKey, restoreOriginal]);
-  useVideoFrameGuard(videoRef,sourceReady?mediaKey:undefined,(video,detail)=>sourceFailure(video,3,detail));
+  }, [audioKey, useCompatibleAudio, mediaKey]);
+  useVideoFrameGuard(videoRef,sourceReady?mediaKey:undefined,(video,detail)=>sourceFailure(video,3,detail,"video"));
   useMediaWarmup(videoRef, sourceReady && !useCompatibleAudio ? mediaKey : undefined);
   const recoveries=useMemo(()=>active && mediaError ? recoverySources(active,playableSources,{differentServerFirst:mediaError!==3}):[],[active,playableSources,mediaError]);
   const nextRecovery=recoveries.find(({link})=>!failedSourceUrls.has(link.url));
@@ -156,12 +153,12 @@ export function VodPlayer({
     const timer = setTimeout(() => {
       setBuffering(false);
       if (!needsPlaybackBuffer(videoRef.current, pendingPlayRef.current || playAfterSourceReadyRef.current)) return;
-      if (useCompatibleAudio && videoRef.current) { restoreOriginal(videoRef.current); return; }
+      if (useCompatibleAudio) { bufferFailure.current?.(videoRef.current, 3, audioInterrupted, "audio"); return; }
       if (tryDeliveryFallback(videoRef.current, 2)) return;
       bufferFailure.current?.(videoRef.current,2,"Source load timed out without usable playback data (20s)");
     }, useCompatibleAudio ? 120_000 : deliveryIndex < deliveryCount - 1 ? 8000 : 20000);
     return () => clearTimeout(timer);
-  }, [buffering, sourceReady, active, locale, t.player.sourceError, sourceRevision, deliveryIndex, deliveryCount, tryDeliveryFallback, selectionOpen, useCompatibleAudio, restoreOriginal]);
+  }, [buffering, sourceReady, active, locale, t.player.sourceError, sourceRevision, deliveryIndex, deliveryCount, tryDeliveryFallback, selectionOpen, useCompatibleAudio]);
 
   // A dropped connection can freeze the media clock without a waiting/error
   // event. Leave initial loading and seeks to the normal buffer timeout.
@@ -170,13 +167,23 @@ export function VodPlayer({
     if (!video || paused || selectionOpen || !sourceReady) return;
     let position = video.currentTime;
     let since = performance.now();
-    const reset = () => { position = video.currentTime; since = performance.now(); };
+    const audio = observeAudioProgress();
+    const reset = () => { position = video.currentTime; since = performance.now(); audio.reset(); };
+    const interruptions = ["seeking", "seeked", "waiting", "playing", "volumechange"];
+    for (const event of interruptions) video.addEventListener(event, reset);
     const timer = window.setInterval(() => {
       if (document.hidden || video !== videoRef.current || playingVideo.current !== video ||
-          video.paused || video.ended || video.seeking || video.error || video.currentTime !== position) {
+          video.paused || video.ended || video.seeking || video.error) {
         reset();
         return;
       }
+      if (video.currentTime !== position) {
+        position = video.currentTime;
+        since = performance.now();
+        if (audio.stalled(video, since)) bufferFailure.current?.(video, 3, audioInterrupted, "audio");
+        return;
+      }
+      audio.reset();
       // A large HEVC fragment can take longer than the native reconnection
       // timeout. During AAC rebuffering the range watchdog handles failures.
       if (useCompatibleAudio && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
@@ -190,6 +197,7 @@ export function VodPlayer({
     document.addEventListener("visibilitychange", reset);
     return () => {
       window.clearInterval(timer);
+      for (const event of interruptions) video.removeEventListener(event, reset);
       document.removeEventListener("visibilitychange", reset);
     };
   }, [mediaKey, paused, selectionOpen, sourceReady, tryDeliveryFallback, useCompatibleAudio]);
@@ -205,6 +213,7 @@ export function VodPlayer({
       setSubtitleSwitch(false);
       automaticSwitches.current=0;
       lastReconnect.current = null;
+      lastAudioRetry.current = null;
       if (!playableSources.length) {
         setSourceReady(false);
         setSelectionOpen(false);
@@ -340,14 +349,15 @@ export function VodPlayer({
   function retrySource() {
     automaticSwitches.current=0;
     lastReconnect.current = null;
+    lastAudioRetry.current = null;
     if (active?.url) setDelivery({ url: active.url, index: 0 });
     if (active?.url) setFailedSourceUrls(previous => { const next = new Set(previous); next.delete(active.url); return next; });
     reloadAt(pendingSeekRef.current ?? (videoRef.current?.currentTime || time || null));
   }
 
-  function reloadAt(position: number | null) {
+  function reloadAt(position: number | null, play = true) {
     pendingSeekRef.current = position;
-    playAfterSourceReadyRef.current = true;
+    playAfterSourceReadyRef.current = play;
     pendingPlayRef.current = false;
     setMediaError(0); setMediaErrorDetail(""); setMessage(""); setBuffering(true); setPaused(true);
     setSourceReady(true); setSourceRevision(value => value + 1);
@@ -367,14 +377,42 @@ export function VodPlayer({
     if (videoRef.current) videoRef.current.playbackRate = Number(value);
   }
 
-  function sourceFailure(video:HTMLMediaElement|null,code:number,detail:string) {
+  function sourceFailure(video:HTMLMediaElement|null,code:number,detail:string,kind:FailureKind="media") {
     if(!active||!video||video!==videoRef.current||handledSourceFailure.current===video)return;
-    if (useCompatibleAudio) { restoreOriginal(video); return; }
     handledSourceFailure.current=video;
+    const interrupted = playingVideo.current === video;
+    const wantedPlayback=interrupted||pendingPlayRef.current||playAfterSourceReadyRef.current||!video.paused;
+    if (kind === "audio" || (kind === "media" && useCompatibleAudio)) {
+      const previousRetry = lastAudioRetry.current;
+      const resumeAt = pendingSeekRef.current ?? (video.currentTime || time || previousRetry || 0);
+      // A browser without MSE or a host without range support still gets its
+      // native startup fallback. Never silently downgrade a working AAC stream.
+      if (useCompatibleAudio && audioKey && !interrupted && !video.played.length && previousRetry === null) {
+        pendingSeekRef.current ??= video.currentTime || null;
+        playAfterSourceReadyRef.current = wantedPlayback;
+        setOriginalOnly(audioKey);
+        setBuffering(true);
+        return;
+      }
+      if (previousRetry === null || (interrupted && Math.abs(resumeAt - previousRetry) >= 30)) {
+        lastAudioRetry.current = resumeAt;
+        reloadAt(resumeAt, wantedPlayback);
+        return;
+      }
+      pendingSeekRef.current = resumeAt;
+      video.pause();
+      pendingPlayRef.current = false;
+      playAfterSourceReadyRef.current = false;
+      setPaused(true);
+      setBuffering(false);
+      setMediaError(3);
+      setMediaErrorDetail(audioInterrupted);
+      setMessage("");
+      return;
+    }
     // Reopen a previously working stream at its last position, including
     // single-source films. A brief "playing" event must not create a retry loop.
     const position = video.currentTime || time;
-    const interrupted = playingVideo.current === video;
     if (code === 2 && interrupted && !selectionOpen && !video.ended &&
         (lastReconnect.current === null || Math.abs(position - lastReconnect.current) >= 30)) {
       lastReconnect.current = position;
@@ -385,7 +423,6 @@ export function VodPlayer({
     if ((code === 2 || code === 4) && navigator.onLine !== false) notePlaybackResult(active, true);
     setFailedSourceUrls(failed);
     const next=nextPlaybackRecovery(active,playableSources,failed,code,video);
-    const wantedPlayback=interrupted||pendingPlayRef.current||playAfterSourceReadyRef.current||!video.paused;
     if(!selectionOpen&&automaticSwitches.current<2&&next&&(wantedPlayback||!video.duration)){
       automaticSwitches.current++;
       // An error can reset currentTime before the event, or arrive before
@@ -416,6 +453,7 @@ export function VodPlayer({
     if (!next) return;
     setSubtitleSwitch(Boolean(automatic && active && verifiedSubtitleReplacement(active, next)));
     lastReconnect.current = null;
+    lastAudioRetry.current = null;
     setDelivery({ url: next.url, index: 0 });
     const sameEpisode = !isSeries || (next.season === active?.season && next.episode === active?.episode);
     pendingSeekRef.current = sameEpisode ? pendingSeekRef.current ?? videoRef.current?.currentTime ?? 0 : null;
@@ -568,6 +606,7 @@ export function VodPlayer({
 
         {mediaError > 0 && active && !settingsOpen && !selectionOpen && !subtitlesOpen && <PlayerRecovery
           fa={locale === "fa"} source={active} onRetry={retrySource}
+          audioInterrupted={mediaErrorDetail === audioInterrupted}
           code={mediaError} detail={mediaErrorDetail} sourceLabel={playbackEditionLabel(active,locale==='fa')}
           onNext={nextRecovery ? () => { changeSource(String(nextRecovery.index)); playAfterSourceReadyRef.current = true; } : undefined}
           nextLabel={nextRecovery ? sourcePublisher(nextRecovery.link,locale==="fa") : undefined}
@@ -681,7 +720,7 @@ export function VodPlayer({
           <button type="button" onClick={openEpisodes}>{locale === "fa" ? "انتخاب نسخه" : "Choose version"}</button>
         </aside>
       )}
-      {!mediaError && active && usesDolbyDigitalPlus(active) && (
+      {(!mediaError || mediaErrorDetail === audioInterrupted) && active && usesDolbyDigitalPlus(active) && (
         <aside className={styles.sourceHelp} dir={locale === "fa" ? "rtl" : "ltr"} data-audio-help>
           <details>
             <summary>{useCompatibleAudio
@@ -696,8 +735,11 @@ export function VodPlayer({
           </details>
           {audioKey ? <button type="button" onClick={() => {
             const video = videoRef.current;
-            pendingSeekRef.current = video?.currentTime || time || null;
-            playAfterSourceReadyRef.current = Boolean(video && !video.paused);
+            lastAudioRetry.current = null;
+            pendingSeekRef.current ??= video?.currentTime || time || null;
+            playAfterSourceReadyRef.current = Boolean(mediaError || (video && !video.paused));
+            setMediaError(0);
+            setMediaErrorDetail("");
             setOriginalOnly(useCompatibleAudio ? audioKey : "");
             setBuffering(true);
           }}>{useCompatibleAudio
@@ -706,7 +748,7 @@ export function VodPlayer({
             : <button type="button" onClick={openEpisodes}>{locale === "fa" ? "انتخاب نسخه" : "Choose version"}</button>}
         </aside>
       )}
-      {mediaError > 0 && active && <PlaybackHelp key={active.url} link={active} code={mediaError} fa={locale === "fa"} itemId={itemId}
+      {mediaError > 0 && mediaErrorDetail !== audioInterrupted && active && <PlaybackHelp key={active.url} link={active} code={mediaError} fa={locale === "fa"} itemId={itemId}
         onRetry={retrySource}
         onChoose={() => { openEpisodes(); setControlsVisible(true); playerFrameRef.current?.scrollIntoView({ block: "center", behavior: "auto" }); }} />}
     </div>

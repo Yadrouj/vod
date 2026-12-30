@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { combineVideoSources, compatibleMusicAttribution, isIndividualMusicRelease, selectVideoUpdates, verifyMusicSources } from '../prepare-release-bundle.mjs';
+import { combineVideoSources, compactPublisherListing, compatibleMusicAttribution, isIndividualMusicRelease, selectVideoUpdates, verifyMusicSources } from '../prepare-release-bundle.mjs';
 import { mergeMeloobitTracks } from '../meloobit-source.mjs';
+
+test('renewable pages keep counts without shipping expired signatures or dropping other providers', () => {
+  const item = { sourcePageUrl: 'https://familymovie.tr/?movie=film_1',
+    links: [{ sourceProvider: 'familymovie', url: 'https://cdn.example/film.mkv?expires=123' }] };
+  assert.deepEqual(compactPublisherListing(item), {sourcePageUrl: item.sourcePageUrl, links: [], publisherLinkCount: 1});
+  const mixed = { ...item, links: [...item.links, {sourceProvider:'moviesho'}] };
+  assert.equal(compactPublisherListing(mixed), mixed);
+  const untrusted = {...item, sourcePageUrl:'https://other.example/?movie=film_1'};
+  assert.equal(compactPublisherListing(untrusted), untrusted);
+});
 
 const track = (id, url) => ({ id, title: 'Song', persianTitle: 'آهنگ', kind: 'track', artist: { name: 'Singer', slug: 'singer', sourceUrl: 'https://publisher.test/' }, artists: [{ name: 'Singer', slug: 'singer', sourceUrl: 'https://publisher.test/' }], sourceUrl: 'https://publisher.test/song/', sources: [{ url, kind: 'download', provider: 'meloobit' }] });
 

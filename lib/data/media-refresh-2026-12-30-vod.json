@@ -1,0 +1,922 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-30T13:58:30.673Z",
+  "items": [
+    {
+      "id": "familymovie-a37488e3c593b301",
+      "imdbCode": "familymovie-a37488e3c593b301",
+      "imdbUrl": null,
+      "title": "Jinx",
+      "originalTitle": "Jinx",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "Files"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/y5TZC4U9TUoei8tdPi39s2aKwzd.jpg",
+      "persianOverview": "میا، دختری دوازده‌ساله که توانایی صحبت کردن ندارد، پس از نقل مکان به خانه‌ای جدید، عروسک‌خانه‌ای قدیمی و نفرین‌شده را در زیرشیروانی پیدا می‌کند. وقتی برادر کوچکش ناگهان ناپدید می‌شود، میا باید رازهای تاریک این عروسک‌ را کشف کند؛ پیش از آنکه نفرینی باستانی روح برادرش را برای همیشه گرفتار کند.",
+      "persianGenres": [
+        "ترسناک",
+        "معمایی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_1hefmh5",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_1hefmh5"
+      ],
+      "sourceUpdatedAt": "2026-12-30T10:01:08.613Z",
+      "publisherLinkCount": 6
+    },
+    {
+      "id": "familymovie-100f4cd76f83d68b",
+      "imdbCode": "familymovie-100f4cd76f83d68b",
+      "imdbUrl": null,
+      "title": "Mission: Cross 2",
+      "originalTitle": "Mission: Cross 2",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "720p",
+        "480p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/hENLQClvW3STH0OFD4ZnnDnHaiy.jpg",
+      "persianOverview": "کانگ‌مو، مأمور سابق نیروهای ویژه، حالا زندگی آرامی در کنار همسرش می‌سون دارد؛ زنی که کارآگاه پلیس است. اما سرقت گنجینه‌ای ارزشمند از میراث فرهنگی کره، آن‌ها را دوباره وارد مأموریتی خطرناک می‌کند. این زوج باید پیش از قاچاق آثار به خارج از کشور، آن‌ها را پیدا کنند.",
+      "persianGenres": [
+        "اکشن",
+        "کمدی",
+        "ماجراجویی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_1c5pm1n",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_1c5pm1n"
+      ],
+      "sourceUpdatedAt": "2026-12-30T10:01:04.919Z",
+      "publisherLinkCount": 6
+    },
+    {
+      "id": "familymovie-5d482872fa572f14",
+      "imdbCode": "familymovie-5d482872fa572f14",
+      "imdbUrl": null,
+      "title": "Minotaur",
+      "originalTitle": "Minotaur",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/bM37B5CuMWrPyGPpNsKzTGict4Q.jpg",
+      "persianOverview": "گلب که زندگی مرفهی دارد، با درخواست مقام‌های محلی برای فرستادن گروهی از کارکنانش به جنگ روبه‌رو می‌شود. در همین حال، شک به وفاداری همسرش نیز آرامش او را برهم می‌زند و بحران‌های کاری و خانوادگی، کنترل زندگی را از دستش خارج می‌کنند.",
+      "persianGenres": [
+        "درام",
+        "هیجان انگیز",
+        "جنایی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_dyxpph",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_dyxpph"
+      ],
+      "sourceUpdatedAt": "2026-12-29T16:01:08.151Z",
+      "publisherLinkCount": 3
+    },
+    {
+      "id": "familymovie-76345aed114c96d3",
+      "imdbCode": "familymovie-76345aed114c96d3",
+      "imdbUrl": null,
+      "title": "Alice",
+      "originalTitle": "Alice",
+      "type": "tvSeries",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/jNWgYoIGpDMwfjI7k29N6lH4Dxf.jpg",
+      "persianOverview": "زندگی خارق‌العاده یک فیلمساز، کارآفرین، مادر و همسر.",
+      "persianGenres": [
+        "درام",
+        "بیوگرافی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_s37pvg",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_s37pvg"
+      ],
+      "sourceUpdatedAt": "2026-12-28T22:00:56.345Z",
+      "publisherLinkCount": 3
+    },
+    {
+      "id": "familymovie-989453b2d28c9132",
+      "imdbCode": "familymovie-989453b2d28c9132",
+      "imdbUrl": null,
+      "title": "Trust Me: The False Prophet",
+      "originalTitle": "Trust Me: The False Prophet",
+      "type": "tvSeries",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/mDugtY17uzG4r6yU0pRgjawcfSA.jpg",
+      "persianOverview": "یک متخصص فرقه و همسر فیلمبردارش تحقیقاتی درباره کلیسای بنیادگرای عیسی مسیحِ قدیسان آخرالزمان انجام می‌دهند و با مدارکی تکان‌دهنده راجع‌به ساموئل بیتمن، کسی که ادعا می‌کند جانشین وارن جفس است، روبه‌رو می‌شوند.",
+      "persianGenres": [
+        "مستند"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_1rvrz1a",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_1rvrz1a"
+      ],
+      "sourceUpdatedAt": "2026-12-28T22:00:48.353Z",
+      "publisherLinkCount": 12
+    },
+    {
+      "id": "familymovie-97dbdf0b057c42ad",
+      "imdbCode": "familymovie-97dbdf0b057c42ad",
+      "imdbUrl": null,
+      "title": "All Creatures Great and Small",
+      "originalTitle": "All Creatures Great and Small",
+      "type": "tvSeries",
+      "year": 2020,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/hchdfgmviL9qzJ3OVd0LOkh1b5F.jpg",
+      "persianOverview": "ماجراهای متعدد یک پرسنل مهربان در یک دامپزشکی کشور در بین سال های 1930 تا 1940 یورکشایر...",
+      "persianGenres": [
+        "درام",
+        "کمدی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_z7knbq",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_z7knbq"
+      ],
+      "sourceUpdatedAt": "2026-12-28T04:00:35.783Z",
+      "publisherLinkCount": 162
+    },
+    {
+      "id": "familymovie-4cacc80b86675983",
+      "imdbCode": "familymovie-4cacc80b86675983",
+      "imdbUrl": null,
+      "title": "Ghost Soldier",
+      "originalTitle": "Ghost Soldier",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "720p",
+        "480p",
+        "2160p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/8Y4oJ5iUs3hgPcDB3SIEmsNYjZk.jpg",
+      "persianOverview": "هنری «فیتز» فیتزجرالد، سرباز سابق نیروهای ویژه، زندگی آرامی در زادگاهش دارد. اما وقتی شرکتی قدرتمند برای تصاحب زمین‌های همسایگانش وارد منطقه می‌شود، او تصمیم می‌گیرد مقابلشان بایستد. فیتز حالا باید با تکیه بر مهارت‌های نظامی و دانش ساخت سلاح، از جامعه‌اش دفاع کند.",
+      "persianGenres": [
+        "اکشن",
+        "هیجان انگیز"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_ojdre4",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_ojdre4"
+      ],
+      "sourceUpdatedAt": "2026-12-28T12:00:53.920Z",
+      "publisherLinkCount": 11
+    },
+    {
+      "id": "familymovie-830bb3649b6b53f2",
+      "imdbCode": "familymovie-830bb3649b6b53f2",
+      "imdbUrl": null,
+      "title": "Sacred Jewel",
+      "originalTitle": "Sacred Jewel",
+      "type": "tvSeries",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/fOQiU9RNvQDhvkGGhAS1PsphZmL.jpg",
+      "persianOverview": "سال 1258 سلسله گوریو، زمانی که جنگ 30 ساله با مغول‌ها رو به شکست است، کاروانی برای برگرداندن عتیقه‌ای ملی و مقدس به‌نام جواهر آوالوکیتسوارا عازم می‌شوند.",
+      "persianGenres": [
+        "اکشن",
+        "درام",
+        "تاریخی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_1ad8nal",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_1ad8nal"
+      ],
+      "sourceUpdatedAt": "2026-12-27T20:00:59.566Z",
+      "publisherLinkCount": 30
+    },
+    {
+      "id": "familymovie-6419a38c35accc2a",
+      "imdbCode": "familymovie-6419a38c35accc2a",
+      "imdbUrl": null,
+      "title": "Your Ground",
+      "originalTitle": "Your Ground",
+      "type": "tvSeries",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/vpkVcAiesX8EPMnxfTKVeKDQ8aw.jpg",
+      "persianOverview": "یک استعداد بیسبال به‌نام کانگ هه هوان که پس از دوره‌ای افت، کناره‌گیری می‌کند و حالا پس از مدت‌ها، عشق اول خود را در این ورزش می‌بیند که تبدیل به مدیر برنامه شده و حالا قصد برگشتن دارد.",
+      "persianGenres": [
+        "درام",
+        "عاشقانه",
+        "ورزشی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_1a39iwb",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_1a39iwb"
+      ],
+      "sourceUpdatedAt": "2026-12-27T20:00:53.502Z",
+      "publisherLinkCount": 6
+    },
+    {
+      "id": "familymovie-daeb17250ad9cc3a",
+      "imdbCode": "familymovie-daeb17250ad9cc3a",
+      "imdbUrl": null,
+      "title": "Chimney Town: Frozen in Time",
+      "originalTitle": "Chimney Town: Frozen in Time",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/m8apcOB0aFP6hkjLMTzJe7J3a5A.jpg",
+      "persianOverview": "پس از ناپدید شدن پوپل، لوبیچی هنوز نتوانسته با دوری بهترین دوستش کنار بیاید. او به‌طور اتفاقی وارد دنیایی اسرارآمیز می‌شود که زمان در آن متوقف شده است. حالا باید با کمک گربه‌ای به نام فلاف، راز برج ساعتی عجیب را کشف کند تا راه بازگشت به خانه را پیدا کند.",
+      "persianGenres": [
+        "ماجراجویی",
+        "انیمیشن",
+        "خانوادگی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_1lgs1h3",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_1lgs1h3"
+      ],
+      "sourceUpdatedAt": "2026-12-27T16:00:44.816Z",
+      "publisherLinkCount": 3
+    },
+    {
+      "id": "familymovie-6b28f2c45ae053b8",
+      "imdbCode": "familymovie-6b28f2c45ae053b8",
+      "imdbUrl": null,
+      "title": "You Can't Leave",
+      "originalTitle": "You Can't Leave",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/xyaTJOKBA1Npm6NCIgr09vvJn93.jpg",
+      "persianOverview": "جیمز برای یافتن دوست گمشده‌اش به همراه چند نفر راهی جنگلی دورافتاده می‌شود. آن‌ها در کلبه‌ای متروکه با نیرویی شیطانی روبه‌رو می‌شوند و درمی‌یابند که نمی‌توانند از آنجا خارج شوند. با فرارسیدن شب، تلاش برای فرار به نبردی برای زنده ماندن تبدیل می‌شود.",
+      "persianGenres": [
+        "اکشن",
+        "هیجان انگیز",
+        "ترسناک"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_1rbrh9w",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_1rbrh9w"
+      ],
+      "sourceUpdatedAt": "2026-12-27T14:00:41.594Z",
+      "publisherLinkCount": 6
+    },
+    {
+      "id": "familymovie-f9917a1930e84c4d",
+      "imdbCode": "familymovie-f9917a1930e84c4d",
+      "imdbUrl": null,
+      "title": "Hershey",
+      "originalTitle": "Hershey",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/ojd8Gu2bPsOzdMz6Ip5AYDu4Vki.jpg",
+      "persianOverview": "زندگی میلتون هرشی، بنیان‌گذار یکی از مشهورترین شرکت‌های شکلات‌سازی جهان، از شکست‌های پیاپی تا رسیدن به موفقیتی چشمگیر را دنبال می‌کند. در کنار او، همسرش کیتی نقشی مهم در ساختن آینده‌ای مشترک دارد؛ اما بیماری کیتی مسیر زندگی‌شان را تغییر می‌دهد و آن‌ها را به فکر استفاده از ثروتشان برای کمک به کودکان نیازمند می‌اندازد.",
+      "persianGenres": [
+        "درام",
+        "تاریخی",
+        "بیوگرافی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_1xzd0zz",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_1xzd0zz"
+      ],
+      "sourceUpdatedAt": "2026-12-27T12:00:53.775Z",
+      "publisherLinkCount": 11
+    },
+    {
+      "id": "familymovie-9c42ad64d796c311",
+      "imdbCode": "familymovie-9c42ad64d796c311",
+      "imdbUrl": null,
+      "title": "Gift",
+      "originalTitle": "Gift",
+      "type": "tvSeries",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/jqHyLazMYJ370X4zoOfhFjhwfVt.jpg",
+      "persianOverview": "پس از آنکه یک مربی بیسبال متوجه می‌شود موهبت پیشبینی بازیکنان با استعداد را دارد، تصمیم می‌گیرد یک تیم دبیرستانی را به موفقیت برساند.",
+      "persianGenres": [
+        "درام",
+        "فانتزی",
+        "ورزشی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_1dj2ggy",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_1dj2ggy"
+      ],
+      "sourceUpdatedAt": "2026-12-27T22:00:52.007Z",
+      "publisherLinkCount": 24
+    },
+    {
+      "id": "familymovie-464f2a64b571cc9c",
+      "imdbCode": "familymovie-464f2a64b571cc9c",
+      "imdbUrl": null,
+      "title": "Proxies",
+      "originalTitle": "Proxies",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p",
+        "2160p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/3WZXLIvgxsz2S9DcGEgsg4mYa5l.jpg",
+      "persianOverview": "صبح روز کریسمس، مردی به اداره پلیس مراجعه می‌کند و اعتراف می‌کند که دو یا شاید سه نفر را به قتل رسانده است. اما آنچه ماجرا را پیچیده‌تر می‌کند، دلیل تسلیم شدن او در این زمان و هدفی است که پشت اعترافش پنهان کرده؛ اعترافی که به پرونده‌ای ظاهراً بسته‌شده و معمایی غیرقابل‌توضیح ارتباط پیدا می‌کند.",
+      "persianGenres": [
+        "درام",
+        "جنایی",
+        "معمایی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_1vwq9v3",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_1vwq9v3"
+      ],
+      "sourceUpdatedAt": "2026-12-27T10:00:45.677Z",
+      "publisherLinkCount": 11
+    },
+    {
+      "id": "familymovie-7af6597b55e161bf",
+      "imdbCode": "familymovie-7af6597b55e161bf",
+      "imdbUrl": null,
+      "title": "Killing Castro",
+      "originalTitle": "Killing Castro",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "720p",
+        "480p",
+        "2160p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/pxiUYMlevGn56mnfPqfADdvo9ab.jpg",
+      "persianOverview": "فیدل کاسترو در سال ۱۹۶۰ برای سخنرانی در سازمان ملل به نیویورک می‌رود و به دعوت مالکوم ایکس در هتلی در محله هارلم اقامت می‌کند. اما هم‌زمان، سیا، اف‌بی‌آی و مافیا برای ترور او نقشه می‌کشند.",
+      "persianGenres": [
+        "درام",
+        "هیجان انگیز",
+        "بیوگرافی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_1r7a76w",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_1r7a76w"
+      ],
+      "sourceUpdatedAt": "2026-12-27T08:00:57.052Z",
+      "publisherLinkCount": 11
+    },
+    {
+      "id": "familymovie-8a898fd1af4b8e15",
+      "imdbCode": "familymovie-8a898fd1af4b8e15",
+      "imdbUrl": null,
+      "title": "Garfield",
+      "originalTitle": "Garfield",
+      "type": "tvSeries",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/2ce5kjic2Ed0QNiigGVsQnOW8LD.jpg",
+      "persianOverview": "درباره گارفیلد، گربه‌ی نارنجی‌رنگ و عاشق لازانیا، به همراه صاحبش جان آرباکل و سگش اودی است که در جریان زندگی روزمره و ماجراجویی‌های مختلف قرار می‌گیرند...",
+      "persianGenres": [
+        "اکشن",
+        "ماجراجویی",
+        "انیمیشن"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_1a3dgq2",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_1a3dgq2"
+      ],
+      "sourceUpdatedAt": "2026-12-26T21:00:39.378Z",
+      "publisherLinkCount": 102
+    },
+    {
+      "id": "familymovie-19ed65db9aa93536",
+      "imdbCode": "familymovie-19ed65db9aa93536",
+      "imdbUrl": null,
+      "title": "Adultery",
+      "originalTitle": "Adultery",
+      "type": "tvSeries",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/cWo02FdwkVsFhEoZtNUZZa7tahd.jpg",
+      "persianOverview": "یک مرد و زن متأهل که به واسطه روابط نوجوانان‌شان، رابطه‌ای میان‌شان شکل می‌گیرد که باعث پیچیدگی زندگی‌شان می‌شود.",
+      "persianGenres": [
+        "درام",
+        "عاشقانه"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_1u3eyeu",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_1u3eyeu"
+      ],
+      "sourceUpdatedAt": "2026-12-26T18:00:40.594Z",
+      "publisherLinkCount": 3
+    },
+    {
+      "id": "familymovie-495da211206d4e6e",
+      "imdbCode": "familymovie-495da211206d4e6e",
+      "imdbUrl": null,
+      "title": "Tantara",
+      "originalTitle": "Tantara",
+      "type": "tvSeries",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/63basY5kmrmqYRsgV2K6WToZdnl.jpg",
+      "persianOverview": "از دهه 60 تا 80 کره روایت می‌شود، زمانی که زنی به‌نام مین‌جا به‌همراه دوست کودکی‌اش وارد صنعت موسیقی می‌شود و...",
+      "persianGenres": [
+        "درام",
+        "تاریخی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_1m2jyau",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_1m2jyau"
+      ],
+      "sourceUpdatedAt": "2026-12-26T12:01:09.361Z",
+      "publisherLinkCount": 72
+    },
+    {
+      "id": "familymovie-11aa220e4eee86aa",
+      "imdbCode": "familymovie-11aa220e4eee86aa",
+      "imdbUrl": null,
+      "title": "Ramayana",
+      "originalTitle": "Ramayana",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/vBQ7wks68OhJKlb3RnXSl2yXBXK.jpg",
+      "persianOverview": "شاهزاده راما و همسرش سیتا با ازدواج آن‌ها آغاز می‌شود، اما تبعیدشان سرآغاز سفری سرنوشت‌ساز است. آن‌ها در مسیری پرماجرا با آزمون‌هایی روبه‌رو می‌شوند که عشق، وفاداری و پایبندی‌شان به وظیفه را به چالش می‌کشد.",
+      "persianGenres": [
+        "اکشن",
+        "درام",
+        "ماجراجویی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_1auk33l",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_1auk33l"
+      ],
+      "sourceUpdatedAt": "2026-12-26T10:01:14.503Z",
+      "publisherLinkCount": 7
+    },
+    {
+      "id": "familymovie-63470aeaef0ee35c",
+      "imdbCode": "familymovie-63470aeaef0ee35c",
+      "imdbUrl": null,
+      "title": "The Visitors: Bastille Day",
+      "originalTitle": "The Visitors: Bastille Day",
+      "type": "movie",
+      "year": 2016,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/z2AV9HgEjTPwY2FMzyqI36Wdqb7.jpg",
+      "persianOverview": "شوالیه گادفری و نوکر وفادارش، اینبار در بهبوهه انقلاب فرانسه و دوران معروف عصر ترور گرفتار میشوند و تلاش دارند تا به عصر خود بازگردند ...",
+      "persianGenres": [
+        "کمدی",
+        "فانتزی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=u_my3g7alt_grms8",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=u_my3g7alt_grms8"
+      ],
+      "sourceUpdatedAt": "2026-12-25T20:33:42.257Z",
+      "publisherLinkCount": 2
+    },
+    {
+      "id": "familymovie-6bd7156e56c0799e",
+      "imdbCode": "familymovie-6bd7156e56c0799e",
+      "imdbUrl": null,
+      "title": "Stay Alive",
+      "originalTitle": "Stay Alive",
+      "type": "movie",
+      "year": 2006,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/hsSJwroE7jugEROB8tmyxJP91Ho.jpg",
+      "persianOverview": "در رابطه با یک بازی کامپیوتری عجیب غریبه که وقتی کسی گیم آور بشه به همون صورت که در بازی می میره در واقعیت می میره. اولین قربانی یک کسی است که...",
+      "persianGenres": [
+        "فانتزی",
+        "ترسناک",
+        "معمایی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=u_my3g6nmf_9gttz",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=u_my3g6nmf_9gttz"
+      ],
+      "sourceUpdatedAt": "2026-12-25T20:33:12.471Z",
+      "publisherLinkCount": 3
+    },
+    {
+      "id": "familymovie-e753d36b4ad29b9c",
+      "imdbCode": "familymovie-e753d36b4ad29b9c",
+      "imdbUrl": null,
+      "title": "In Waves",
+      "originalTitle": "In Waves",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/MdVv2ZgNk6f9g6oU4o2wpZvROV.jpg",
+      "persianOverview": "عاشقان جوان هیرو و کلادیو ، که به زودی ازدواج می کنند ، توطئه می کنند تا شرکای نزاع زبانی کلامی پیدا کنند و مجردهای بندیک و بئاتریس نیز برای ازدواج ازدواج می کنند.",
+      "persianGenres": [
+        "درام",
+        "انیمیشن",
+        "بیوگرافی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_t1xk98",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_t1xk98"
+      ],
+      "sourceUpdatedAt": "2026-12-25T19:00:58.687Z",
+      "publisherLinkCount": 6
+    },
+    {
+      "id": "familymovie-cae36ba07edb29fc",
+      "imdbCode": "familymovie-cae36ba07edb29fc",
+      "imdbUrl": null,
+      "title": "Frisco King",
+      "originalTitle": "Frisco King",
+      "type": "tvSeries",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/9wNdTWthGpTZZaOBKlO07pK77pU.jpg",
+      "persianOverview": "پادشاه فریسکو» اسپین آف «پادشاه تالسا»؛ راسل لی واشنگتن جونیور، خلافکار سابق، در زندان با دوایت دوست می‌شود. او که توسط مافیا برای کشتنش به تولسا فرستاده شده بود، در عوض الهام می‌گیرد تا امپراتوری جنایی خود را در فریسکو، تگزاس بسازد...",
+      "persianGenres": [
+        "درام",
+        "جنایی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_th80px",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_th80px"
+      ],
+      "sourceUpdatedAt": "2026-12-25T19:00:35.696Z",
+      "publisherLinkCount": 15
+    },
+    {
+      "id": "familymovie-f8a9978a4cbbae43",
+      "imdbCode": "familymovie-f8a9978a4cbbae43",
+      "imdbUrl": null,
+      "title": "Esref Tek",
+      "originalTitle": "Esref Tek",
+      "type": "tvSeries",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Dubbed",
+        "HardSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/g7HLi8pEZR43E7wEXrJiAk8QzHx.jpg",
+      "persianOverview": "«اشرف تک» که پیش از وقایع «اشرف رویا» می‌گذرد، به سال‌های نخستین حضور «اشرف» در دنیای تبهکاران و اتحاد او با «قادر» می‌پردازد. این مجموعه به بررسی گذشته، انتخاب‌ها و روابطی می‌پردازد که اشرف را به مردی تبدیل کردند که ....",
+      "persianGenres": [
+        "اکشن",
+        "جنایی",
+        "معمایی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_series_9l28rj",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_series_9l28rj"
+      ],
+      "sourceUpdatedAt": "2026-12-25T17:01:21.072Z",
+      "publisherLinkCount": 12
+    },
+    {
+      "id": "familymovie-bfe0ce786279a11e",
+      "imdbCode": "familymovie-bfe0ce786279a11e",
+      "imdbUrl": null,
+      "title": "The Angry Birds Movie 3",
+      "originalTitle": "The Angry Birds Movie 3",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "Files"
+      ],
+      "qualities": [
+        "1080p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/xyml31x5gu23tOMIFJ43XO4aTD6.jpg",
+      "persianOverview": "زندگی رد و سیلور با ورود سه فرزندشان حسابی تغییر کرده است. رد که حالا مسئولیت پدری را بر عهده دارد، باید راهی برای کنار آمدن با دردسرهای خانواده پیدا کند. درست در همین شرایط، تهدیدی تازه از راه می‌رسد و پرندگان را برای نجات جزیره متحد می‌کند.",
+      "persianGenres": [
+        "اکشن",
+        "ماجراجویی",
+        "انیمیشن"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_189pzs3",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_189pzs3"
+      ],
+      "sourceUpdatedAt": "2026-12-25T01:00:57.350Z",
+      "publisherLinkCount": 2
+    },
+    {
+      "id": "familymovie-1539a583da6c3b6a",
+      "imdbCode": "familymovie-1539a583da6c3b6a",
+      "imdbUrl": null,
+      "title": "Permafrost",
+      "originalTitle": "Permafrost",
+      "type": "movie",
+      "year": 2026,
+      "links": [],
+      "groups": [
+        "SoftSub"
+      ],
+      "qualities": [
+        "1080p",
+        "480p",
+        "720p"
+      ],
+      "imdbRating": null,
+      "imdbVotes": null,
+      "posterUrl": "https://image.tmdb.org/t/p/w342/7ZDnX56F1UcXxNJCwbM9o45zkaa.jpg",
+      "persianOverview": "دوست های سابق، گوجو و گتو باید از ریکو آمانای محافظت کنند، دختری که برای قربانی شدن برگزیده شده است...",
+      "persianGenres": [
+        "اکشن",
+        "کمدی"
+      ],
+      "source": "FamilyMovie",
+      "sourcePageUrl": "https://familymovie.tr/?movie=auto_movie_gt6ttx",
+      "curatedSourcePages": [
+        "https://familymovie.tr/?movie=auto_movie_gt6ttx"
+      ],
+      "sourceUpdatedAt": "2026-12-22T08:01:32.388Z",
+      "publisherLinkCount": 3
+    }
+  ],
+  "newTitleIds": [
+    "familymovie-a37488e3c593b301",
+    "familymovie-100f4cd76f83d68b",
+    "familymovie-5d482872fa572f14",
+    "familymovie-76345aed114c96d3",
+    "familymovie-989453b2d28c9132",
+    "familymovie-97dbdf0b057c42ad",
+    "familymovie-4cacc80b86675983",
+    "familymovie-830bb3649b6b53f2",
+    "familymovie-6419a38c35accc2a",
+    "familymovie-daeb17250ad9cc3a",
+    "familymovie-6b28f2c45ae053b8",
+    "familymovie-f9917a1930e84c4d",
+    "familymovie-9c42ad64d796c311",
+    "familymovie-464f2a64b571cc9c",
+    "familymovie-7af6597b55e161bf",
+    "familymovie-8a898fd1af4b8e15",
+    "familymovie-19ed65db9aa93536",
+    "familymovie-495da211206d4e6e",
+    "familymovie-11aa220e4eee86aa",
+    "familymovie-63470aeaef0ee35c",
+    "familymovie-6bd7156e56c0799e",
+    "familymovie-e753d36b4ad29b9c",
+    "familymovie-cae36ba07edb29fc",
+    "familymovie-f8a9978a4cbbae43",
+    "familymovie-bfe0ce786279a11e",
+    "familymovie-1539a583da6c3b6a"
+  ]
+}

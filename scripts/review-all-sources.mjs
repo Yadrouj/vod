@@ -10,16 +10,16 @@ import {DONYAYE_ARCHIVE_URL} from '../lib/donyaye-link-updates.mjs';
 export function sourceReviewTasks(root) {
   const tasks=[],video=[],music=[];
   const add=(id,script,args,env={},output,kind,timeout=180000)=>{
-    tasks.push({id,script,args,env,output,kind,timeout});
-    if(output&&kind==='video')video.push(path.relative(root,output).replaceAll('\\','/'));
-    if(output&&kind==='music')music.push(path.relative(root,output).replaceAll('\\','/'));
+    const input=id==='f2my'?'f2my-source.json':path.relative(root,output).replaceAll('\\','/');
+    tasks.push({id,script,args,env,output,kind,timeout,input});
+    (kind==='video'?video:music).push(input);
   };
   for(const s of PUBLIC_VOD_SOURCES) {
     const dir=path.join(root,'public-'+s.id);
     add(s.id,'scripts/scrape-public-vod-sources.mjs',[],{
-      PUBLIC_VOD_WORK_DIR:dir,PUBLIC_VOD_SOURCE_IDS:s.id,PUBLIC_VOD_DETAIL_LIMIT:'12',
+      PUBLIC_VOD_WORK_DIR:dir,PUBLIC_VOD_REVIEW_FILE:path.join(dir,'reviewed.json'),PUBLIC_VOD_SOURCE_IDS:s.id,PUBLIC_VOD_DETAIL_LIMIT:'12',
       PUBLIC_VOD_BUDGET_MS:'80000',PUBLIC_VOD_TIMEOUT_MS:'10000',PUBLIC_VOD_REQUEST_GAP_MS:'900',
-    },path.join(dir,'source.json'),'video',100000);
+    },path.join(dir,'reviewed.json'),'video',100000);
   }
   add('curated','scripts/scrape-curated-vod-sources.mjs',[],{
     CURATED_VOD_OUTPUT:path.join(root,'curated-source.json'),CURATED_VOD_REPORT:path.join(root,'curated-report.json'),
@@ -36,8 +36,6 @@ export function sourceReviewTasks(root) {
   },path.join(root,'series-source.json'),'video',90000);
   add('donyaye-archive','scripts/scrape-vod-archive.mjs',[DONYAYE_ARCHIVE_URL,path.join(root,'donyaye-source.json')],{},path.join(root,'donyaye-source.json'),'video',90000);
   add('f2my','scripts/scrape-f2my-catalog.mjs',['--no-merge','--no-build','--skip-imdb-lookup','--limit=30','--fresh-pages=1','--concurrency=1','--archive-concurrency=1','--stale-hours=1'],{},path.join('.media-cache/vod-sync/f2my-source.json'),'video',240000);
-  // F2MY has a checkpointed legacy output; copy its completed result into this run.
-  video[video.length-1]='f2my-source.json';
   const cache=path.join(root,'music');
   add('rozmusic','scripts/scrape-rozmusic.mjs',['--pages=2','--video-pages=1','--detail-limit=24','--refresh-listings','--refresh-details-only','--concurrency=1','--delay-ms=900','--timeout-ms=10000','--retries=2'],{
     MUSIC_SOURCE_CACHE_DIR:cache,ROZMUSIC_CACHE_DIR:path.join(root,'roz-cache'),ROZMUSIC_OUTPUT:path.join(root,'roz-source.json'),ROZMUSIC_STATUS_FILE:path.join(root,'roz-status.json'),
@@ -57,33 +55,60 @@ export function sourceReviewTasks(root) {
   return {tasks,video,music};
 }
 
+async function inspectOutput(task,previous,startedAt,outcome,root) {
+  const empty={titles:0,tracks:0};
+  if(outcome.timedOut || outcome.code!==0) return {...empty,state:outcome.timedOut?'timeout':'failed'};
+  try {
+    const current=await stat(task.output);
+    if(current.mtimeMs<Date.parse(startedAt)-1000 ||
+      (previous && current.mtimeMs===previous.mtimeMs && current.size===previous.size && current.ino===previous.ino)) {
+      return {...empty,state:'stale'};
+    }
+    const snapshot=JSON.parse(await readFile(task.output,'utf8'));
+    const records=task.kind==='video'?snapshot?.items:Array.isArray(snapshot)?snapshot:snapshot?.tracks;
+    if(!Array.isArray(records)) return {...empty,state:'invalid'};
+    let state=records.length?'ready':'empty';
+    if(task.env.PUBLIC_VOD_WORK_DIR) {
+      const report=JSON.parse(await readFile(path.join(task.env.PUBLIC_VOD_WORK_DIR,'report.json'),'utf8'));
+      const source=report.sources.find(s=>s.id===task.id);
+      if(!source || Date.parse(report.startedAt)<Date.parse(startedAt)-1000) return {...empty,state:'stale'};
+      state=source.state;
+      if(!source.titles || ['unavailable','robots-blocked','authentication-required','pending'].includes(state)) return {...empty,state};
+    }
+    if(task.id==='f2my' && records.length) await copyFile(task.output,path.join(root,task.input));
+    return {...empty,state,[task.kind==='video'?'titles':'tracks']:records.length};
+  }catch(error){return {...empty,state:error.code==='ENOENT'?'missing':'invalid'};}
+}
+
 export async function reviewSources(root,{execute}={}) {
   await mkdir(root,{recursive:true});
-  const {tasks,video,music}=sourceReviewTasks(root),results=[];
+  const {tasks}=sourceReviewTasks(root),results=[];
+  // A cancelled rerun must not leave yesterday's inputs ready to publish.
+  const manifest=path.join(root,'inputs.json');
+  await writeJsonAtomic(manifest,{video:[],music:[]});
   let checkpoint=Promise.resolve();
   let cursor=0;
-  const run=execute||((task)=>new Promise(async resolve=>{
+  const run=execute||(async task=>{
     const log=await open(path.join(root,task.id+'.log'),'a');
-    const child=spawn(process.execPath,[task.script,...task.args],{env:{...process.env,...task.env},stdio:['ignore',log.fd,log.fd],windowsHide:true});
-    let timedOut=false;
-    const timer=setTimeout(()=>{timedOut=true;child.kill();},task.timeout);
-    let finished=false;
-    const finish=async code=>{if(finished)return;finished=true;clearTimeout(timer);await log.close();resolve({code,timedOut});};
-    child.once('error',()=>finish(-1));child.once('exit',code=>finish(code));
-  }));
+    try {
+      return await new Promise(resolve=>{
+        const child=spawn(process.execPath,[task.script,...task.args],{env:{...process.env,...task.env},stdio:['ignore',log.fd,log.fd],windowsHide:true});
+        let timedOut=false;
+        const timer=setTimeout(()=>{timedOut=true;child.kill();},task.timeout);
+        const finish=code=>{clearTimeout(timer);resolve({code,timedOut});};
+        child.once('error',()=>finish(-1));child.once('exit',finish);
+      });
+    } finally {await log.close();}
+  });
   await Promise.all(Array.from({length:2},async()=>{
     while(cursor<tasks.length) {
       const task=tasks[cursor++],startedAt=new Date().toISOString();
       console.log(JSON.stringify({source:task.id,state:'reviewing'}));
-      const outcome=await run(task);
-      let titles=0,tracks=0;
-      try {
-        if((await stat(task.output)).mtimeMs<Date.parse(startedAt)-1000)throw Error('Stale source output');
-        const snapshot=JSON.parse(await readFile(task.output,'utf8'));
-        if(task.id==='f2my')await copyFile(task.output,path.join(root,'f2my-source.json'));
-        titles=snapshot.items?.length||0;tracks=Array.isArray(snapshot)?snapshot.length:snapshot.tracks?.length||0;
-      }catch{/* Failed providers never remove earlier published records. */}
-      const result={id:task.id,startedAt,finishedAt:new Date().toISOString(),...outcome,titles,tracks};
+      const previous=await stat(task.output).catch(()=>null);
+      let outcome;
+      try {outcome=await run(task);} catch {outcome={code:-1,timedOut:false};}
+      const inspected=await inspectOutput(task,previous,startedAt,outcome,root);
+      const result={id:task.id,startedAt,finishedAt:new Date().toISOString(),...outcome,...inspected};
       results.push(result);
       const snapshot=[...results];
       checkpoint=checkpoint.then(()=>writeJsonAtomic(path.join(root,'source-review.json'),{scope:'incremental latest listings, not a full historical re-crawl',sources:snapshot}));
@@ -91,7 +116,9 @@ export async function reviewSources(root,{execute}={}) {
       console.log(JSON.stringify(result));
     }
   }));
-  await writeJsonAtomic(path.join(root,'inputs.json'),{video,music});
+  const ready=new Set(results.filter(r=>r.titles||r.tracks).map(r=>r.id));
+  const inputs=kind=>tasks.filter(t=>t.kind===kind && ready.has(t.id)).map(t=>t.input);
+  await writeJsonAtomic(manifest,{video:inputs('video'),music:inputs('music')});
   return results;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {

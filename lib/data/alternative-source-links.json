@@ -32003,6 +32003,66 @@
           "verifiedAt": "2026-11-17T10:38:14.265Z"
         }
       ]
+    },
+    "tt4154756": {
+      "links": [
+        {
+          "label": "1080p / Dubbed",
+          "url": "https://sr1.moviesho.com/Movie/2026/08/Avengers..Infinity.War.2018.1080p.Farsi.Dubbed.mkv",
+          "size": "1.9 GiB",
+          "group": "Dubbed",
+          "quality": "1080p",
+          "release": null,
+          "season": null,
+          "episode": null,
+          "fileName": "Avengers..Infinity.War.2018.1080p.Farsi.Dubbed.mkv",
+          "sourceUrl": "https://sr1.moviesho.com/Movie/2026/08/",
+          "modified": "2026-Aug-05 16:29",
+          "subtitleUrl": "https://sr1.moviesho.com/Movie/2026/08/Avengers.Infinity.War.2018.srt",
+          "subtitles": [
+            {
+              "label": "Avengers.Infinity.War.2018",
+              "url": "https://sr1.moviesho.com/Movie/2026/08/Avengers.Infinity.War.2018.srt",
+              "language": "und",
+              "format": "srt",
+              "size": "142.2 KiB",
+              "modified": "2026-Aug-05 16:33"
+            }
+          ],
+          "sourceProvider": "moviesho",
+          "verifiedAt": "2026-12-30T13:50:55.477Z"
+        }
+      ]
+    },
+    "tt4154664": {
+      "links": [
+        {
+          "label": "1080p / HardSub",
+          "url": "https://sr1.moviesho.com/Movie/2026/08/Captain.Marvel.2019.1080p.Farsi.Subbed.mkv",
+          "size": "1.7 GiB",
+          "group": "HardSub",
+          "quality": "1080p",
+          "release": null,
+          "season": null,
+          "episode": null,
+          "fileName": "Captain.Marvel.2019.1080p.Farsi.Subbed.mkv",
+          "sourceUrl": "https://sr1.moviesho.com/Movie/2026/08/",
+          "modified": "2026-Aug-02 06:50",
+          "subtitleUrl": "https://sr1.moviesho.com/Movie/2026/08/Captain.Marvel.2019.srt",
+          "subtitles": [
+            {
+              "label": "Captain.Marvel.2019",
+              "url": "https://sr1.moviesho.com/Movie/2026/08/Captain.Marvel.2019.srt",
+              "language": "und",
+              "format": "srt",
+              "size": "110.7 KiB",
+              "modified": "2026-Aug-02 06:50"
+            }
+          ],
+          "sourceProvider": "moviesho",
+          "verifiedAt": "2026-12-30T13:53:53.101Z"
+        }
+      ]
     }
   }
 }

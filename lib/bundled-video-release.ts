@@ -5,11 +5,12 @@ import { normalizeCardFacets } from './catalog-facets.mjs';
 import { alternativeMediaKey, sourceLinkExpiry } from './alternative-source-links.mjs';
 import { isAwaitingTitleLinks } from './title-availability';
 
-export type VideoReleaseBundle = { observedAt: string; items: VodItem[]; newTitleIds?: string[] };
+type ReleaseItem = VodItem & { publisherLinkCount?: number };
+export type VideoReleaseBundle = { observedAt: string; items: ReleaseItem[]; newTitleIds?: string[] };
 const identity = (item: { id: string; imdbCode?: string }) => item.imdbCode || item.id;
 const unique = (values: (string | null | undefined)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))];
 const later = (a?: string | null, b?: string | null) => (Date.parse(a || '') || 0) >= (Date.parse(b || '') || 0) ? a : b;
-const bundles = new WeakMap<VideoReleaseBundle, Map<string, VodItem>>();
+const bundles = new WeakMap<VideoReleaseBundle, Map<string, ReleaseItem>>();
 function itemsById(bundle: VideoReleaseBundle) {
   let map = bundles.get(bundle);
   if (!map) { map = new Map(bundle.items.filter(item => !contentRestriction(item)).map(item => [identity(item), item])); bundles.set(bundle, map); }
@@ -53,7 +54,7 @@ export function mergeVideoRelease(item: VodItem | null, id: string, bundle: Vide
 }
 
 const fullLinks = (links: VodLink[]) => links.filter(link => link.mediaKind !== 'trailer' && !/^(?:trailer|teaser|preview)s?$/i.test(link.group));
-function releaseCard(item: VodItem): VodCard {
+function releaseCard(item: ReleaseItem): VodCard {
   return normalizeCardFacets({ id: item.id, imdbCode: item.imdbCode, title: item.title, year: item.year,
     imdbRating: item.imdbRating, imdbVotes: item.imdbVotes,
     type: /series|episode|show/i.test(item.type) ? 'series' : 'movie',
@@ -64,7 +65,7 @@ function releaseCard(item: VodItem): VodCard {
     persianTitle: item.persianTitle, persianOverview: item.persianOverview?.slice(0, 220),
     persianGenres: item.persianGenres, persianCountries: item.persianCountries, persianLanguages: item.persianLanguages,
     sourceUpdatedAt: item.sourceUpdatedAt, catalogUpdatedAt: item.catalogUpdatedAt,
-    linksCount: item.links.length, fullLengthLinksCount: fullLinks(item.links).length,
+    linksCount: item.publisherLinkCount ?? item.links.length, fullLengthLinksCount: item.publisherLinkCount ?? fullLinks(item.links).length,
   });
 }
 

@@ -2,6 +2,32 @@ import { usesDolbyDigitalPlus } from './playback-help';
 
 export const playerCodecVersion = '0.8.21';
 
+type AudioSample = Pick<HTMLMediaElement, 'currentTime' | 'duration' | 'readyState' | 'volume' | 'muted'>
+  & { webkitAudioDecodedByteCount?: number };
+
+// Count encoded data the browser actually decoded, never waveform amplitude.
+// A quiet scene still consumes audio packets. An absent or permanently zero
+// counter gives no evidence of a midstream dropout (common across origins).
+export function observeAudioProgress() {
+  let baseline: { bytes: number; position: number; at: number } | undefined;
+  const reset = () => { baseline = undefined; };
+  function stalled(video: AudioSample, now: number) {
+    const bytes = video.webkitAudioDecodedByteCount;
+    const position = video.currentTime;
+    if (!bytes || bytes < 0 || !Number.isFinite(bytes) || video.muted || !video.volume ||
+        video.readyState < 3 || video.duration - position < 3) {
+      reset();
+      return false;
+    }
+    if (!baseline || baseline.bytes !== bytes || position < baseline.position) {
+      baseline = { bytes, position, at: now };
+      return false;
+    }
+    return now - baseline.at >= 10_000 && position - baseline.position >= 10;
+  }
+  return { reset, stalled };
+}
+
 // This publisher exposes range requests and length to cross-origin clients.
 // A normal <video> source alone does not imply cross-origin fetch support.
 export function needsAacPlayback(url?: string) {

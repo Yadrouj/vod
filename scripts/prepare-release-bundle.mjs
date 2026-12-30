@@ -19,6 +19,14 @@ const read = async (file, fallback) => {
 const unique = values => [...new Set(values.filter(Boolean))];
 const idOf = item => item.imdbCode || item.id;
 
+// Keep renewable publisher pages without committing short-lived CDN tokens.
+// Detail pages fetch current links and check the title, type and year again.
+export function compactPublisherListing(item) {
+  if (!/^https:\/\/familymovie\.tr\/\?movie=[\w-]{1,120}$/.test(item.sourcePageUrl)
+      || !item.links.length || !item.links.every(link => link.sourceProvider === 'familymovie')) return item;
+  return { ...item, links: [], publisherLinkCount: item.links.length };
+}
+
 export function combineVideoSources(sources) {
   const items = new Map();
   for (const source of sources) for (const item of source.items || []) {
@@ -193,7 +201,7 @@ async function main() {
     return value;
   };
   if (!video.length || video.length > maximum('--max-video', 500, 5000) || !tracks.length || tracks.length > maximum('--max-music', 180, 5000)) throw new Error('Empty or unexpectedly large batch; inspect source reports');
-  await writeJsonAtomic(`lib/data/media-refresh-${day}-vod.json`, { version: 1, observedAt, items: video, newTitleIds: video.filter(item => !known.has(idOf(item))).map(idOf) });
+  await writeJsonAtomic(`lib/data/media-refresh-${day}-vod.json`, { version: 1, observedAt, items: video.map(compactPublisherListing), newTitleIds: video.filter(item => !known.has(idOf(item))).map(idOf) });
   await writeJsonAtomic(`lib/data/media-refresh-${day}-music.json`, { version: 1, observedAt, tracks, artists, newTrackIds });
   const report = { observedAt, video: videoReport, music: { candidates: candidates.length, verified: tracks.length, added: newTrackIds.length,
     enriched: tracks.length - newTrackIds.length, artists: artists.length, heldBackAttributions: heldBackMusic.length,

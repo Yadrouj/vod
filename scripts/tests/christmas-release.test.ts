@@ -8,6 +8,8 @@ import { watchSourceSelection } from '../../lib/player-source-memory';
 import { playableLinks } from '../../lib/link-labels';
 import { includeVideoArrivals } from '../../lib/release-updates';
 
+const christmasArrivals = latestVideoArrivals(Date.parse('2026-12-25T23:59:59Z'));
+
 test('Christmas starts and expires at Tehran midnight for open and new tabs', () => {
   assert.equal(CHRISTMAS_END - CHRISTMAS_START, 10 * 86400000);
   assert.equal(siteSeason(CHRISTMAS_START - 1, ''), undefined);
@@ -58,7 +60,7 @@ test('Harry Potter 2160p is selectable for each episode without displacing compa
   const series = mergeCurrentVideoRelease(null, id);
   assert.ok(series);
   assert.equal(mergeCurrentVideoRelease(series, id)?.links.length, 6);
-  assert.equal(latestVideoArrivals().items.find(item => item.imdbCode === id)?.links.length, 6);
+  assert.equal(christmasArrivals.items.find(item => item.imdbCode === id)?.links.length, 6);
   const links = playableLinks(series.links, { isSeries: true, includeAlternateFiles: true });
   for (const episode of [1, 2]) {
     const sources = links.filter(link => link.season === 1 && link.episode === episode);
@@ -79,8 +81,8 @@ test('updates show new titles once, without relisting repaired films as new', ()
   const snapshot = includeVideoArrivals({
     generatedAt: new Date(0).toISOString(), sources: [], bootstrap: true, items: [],
     summary: { catalogTitles: 0, available: 0, comingSoon: 0, newEvents: 0, imdbCandidates: 0 },
-  });
-  const rows = includeVideoArrivals(snapshot).items;
+  }, christmasArrivals);
+  const rows = includeVideoArrivals(snapshot, christmasArrivals).items;
   assert.equal(rows.filter(item => item.imdbCode === 'tt13918446').length, 1);
   assert.ok(rows.every(item => item.status === 'available' && item.linksCount > 0));
   assert.ok(!rows.some(item => item.imdbCode === 'tt3707104'));

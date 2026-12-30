@@ -108,6 +108,22 @@ test("watch shortcuts work before focus, respect text fields and support Persian
   assert.deepEqual(await player.evaluate(v => [v.paused, v.muted, v.currentTime >= 10]), [true, true, true]);
 });
 
+test("native movie playback restarts at the current position when only audio decoding stalls", options, async t => {
+  const page = await watch(t);
+  await page.locator("[data-player-center]").click();
+  await page.waitForFunction(() => document.querySelector("video.player")?.currentTime > 1);
+  const src = await page.locator("video.player").evaluate(video => {
+    Object.defineProperty(video, "webkitAudioDecodedByteCount", { value: 16384 });
+    video.dataset.frozenAudio = "true";
+    return video.src;
+  });
+  await page.waitForFunction(source => {
+    const video = document.querySelector("video.player");
+    return video && !video.dataset.frozenAudio && video.src === source && !video.paused && video.currentTime > 10;
+  }, src, { timeout: 16500 });
+  assert.equal(await page.locator("[data-player-recovery]").count(), 0);
+});
+
 test("a silent playback stall reconnects at the same position once, then exposes recovery", options, async t => {
   const page = await watch(t);
   await page.locator("[data-player-center]").click();

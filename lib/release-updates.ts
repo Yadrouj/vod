@@ -56,22 +56,23 @@ const fallback: ReleaseUpdatesPayload = {
 const file = path.join(process.cwd(), "public", "data", "vod-updates.json");
 let cached: { modifiedAt: number; value: ReleaseUpdatesPayload } | null = null;
 
-export function includeVideoArrivals(snapshot: ReleaseUpdatesPayload): ReleaseUpdatesPayload {
-  const { observedAt, items } = latestVideoArrivals();
+export function includeVideoArrivals(snapshot: ReleaseUpdatesPayload, arrivalsBatch = latestVideoArrivals()): ReleaseUpdatesPayload {
+  const { observedAt, items } = arrivalsBatch;
   const known = new Set(snapshot.items.filter(row => row.status === "available" && row.changeType === "new-title").map(row => row.imdbCode));
   const arrivals: ReleaseUpdate[] = [];
   for (const item of items) {
     if (known.has(item.imdbCode) || contentRestriction(item)) continue;
     const links = item.links.filter(link => sourceLinkExpiry(link) > Date.now() + 60000);
-    if (!links.length) continue;
+    const linksCount = item.publisherLinkCount ?? links.length;
+    if (!linksCount) continue;
     const title = item.persianTitle || item.title;
     arrivals.push({
       id: `bundle-${item.imdbCode}`, eventAt: observedAt, status: "available",
       kind: /series/i.test(item.type) ? "series" : "film", title, baseTitle: item.title, imdbCode: item.imdbCode,
       year: item.year, releaseDate: item.releaseDate ?? null, season: null, episode: null,
       href: `/${item.imdbCode}`, imdbUrl: item.imdbUrl, imageUrl: item.posterUrl ?? item.backdropUrl ?? null,
-      sourceNames: [...new Set(links.flatMap(link => link.sourceProvider ? [link.sourceProvider] : []))],
-      qualities: item.qualities, linksCount: links.length, reason: "catalog-fresh", changeType: "new-title",
+      sourceNames: item.publisherLinkCount ? ['familymovie'] : [...new Set(links.flatMap(link => link.sourceProvider ? [link.sourceProvider] : []))],
+      qualities: item.qualities, linksCount, reason: "catalog-fresh", changeType: "new-title",
     });
   }
   return {

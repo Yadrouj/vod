@@ -25,7 +25,7 @@ const sources = PUBLIC_VOD_SOURCES.filter(source => !selected.size || selected.h
 if (selected.size && !sources.length) throw new Error("No requested source IDs match the public source registry");
 const nextRequest = new Map();
 let checkpointWrite = Promise.resolve();
-let inspected = 0;
+const reviewed = new Map();
 let stopping = false;
 process.once("SIGINT", () => { stopping = true; });
 process.once("SIGTERM", () => { stopping = true; });
@@ -78,7 +78,7 @@ for (const source of sources) {
   } catch (error) {
     status.state = outOfTime() ? "partial" : "unavailable";
     status.errors.push(error.message);
-    if (outOfTime()) report.partial = true;
+    report.partial = true;
   }
   await checkpoint();
   console.log(JSON.stringify(status));
@@ -86,6 +86,11 @@ for (const source of sources) {
 report.state = report.sources.every(source => ["robots-blocked", "authentication-required"].includes(source.state)) ? "blocked" : report.partial ? "partial" : "completed";
 report.finishedAt = new Date().toISOString();
 await checkpoint();
+// A resumed crawl keeps its historical checkpoint. The daily release must
+// only consume links actually observed during this invocation.
+if (process.env.PUBLIC_VOD_REVIEW_FILE) {
+  await atomic(process.env.PUBLIC_VOD_REVIEW_FILE, { updatedAt: report.updatedAt, items: [...reviewed.values()] });
+}
 console.log(JSON.stringify({ ...report, reportFile, outputFile }, null, 2));
 } finally {
   await lock.close();
@@ -111,7 +116,7 @@ async function request(value, { allow404 = false } = {}) {
     target = location && publicUrl(location, target);
     if (!target || redirects === 5) throw new Error("Unsafe redirect or redirect limit reached");
   }
-  if (allow404 && response.status === 404) return null;
+  if (allow404 && response.status === 404) { await response.body?.cancel(); return null; }
   if (!response.ok) { await response.body?.cancel(); throw new Error(`HTTP ${response.status}: ${url}`); }
   if (/^(?:video\/|audio\/|application\/octet-stream)/i.test(response.headers.get("content-type") || "")) {
     await response.body?.cancel(); throw new Error("Expected metadata, not a media response");
@@ -134,6 +139,7 @@ async function request(value, { allow404 = false } = {}) {
 }
 function store(item, status) {
   if (!item) return;
+  if (process.env.PUBLIC_VOD_REVIEW_FILE) reviewed.set(item.id, item);
   const previousItem = items.get(item.id);
   const map = new Map((previousItem?.links || []).map(link => [stableMediaKey(link), link]));
   // Replace rotating signed links by stable path rather than accumulating tokens.
@@ -147,7 +153,7 @@ function store(item, status) {
 async function family(source, status, fetchPage) {
   const saved = state.sources[source.id] ||= { fullOffset: 0, checked: {} };
   let offset = full ? saved.fullOffset || 0 : 0;
-  while (!outOfTime() && inspected < limit) {
+  while (!outOfTime() && status.inspected < limit) {
     const page = (await fetchPage(new URL(`api/media?limit=100&offset=${offset}`, source.url).href)).json();
     if (!Array.isArray(page.items)) throw new Error("Invalid public media list");
     status.total = page.total;
@@ -155,11 +161,11 @@ async function family(source, status, fetchPage) {
     let completedPage = true;
     let cursor = 0;
     await Promise.all(Array.from({ length: 2 }, async () => { while (cursor < page.items.length) {
-      if (outOfTime() || inspected >= limit) { completedPage = false; break; }
+      if (outOfTime() || status.inspected >= limit) { completedPage = false; break; }
       const summary = page.items[cursor++];
       const checked = saved.checked[summary.id];
       if (checked?.modified === summary.updatedAt && Date.now() - checked.at < 6 * 60 * 60_000) continue;
-      inspected++; status.inspected++;
+      status.inspected++;
       try {
         const detail = (await fetchPage(new URL(`api/media/single?id=${encodeURIComponent(summary.id)}`, source.url).href)).json();
         store(familyMovieItem(detail, source, known), status);
@@ -178,14 +184,17 @@ async function family(source, status, fetchPage) {
 }
 async function wordpress(source, status, fetchPage) {
   const base = source.canonical || source.url;
-  const types = (await fetchPage(new URL("wp-json/wp/v2/types", base).href)).json();
+  const response = await fetchPage(new URL("wp-json/wp/v2/types", base).href, { allow404: true });
+  if (!response) return inspectWebsite(source, status, fetchPage);
+  const types = response.json();
   const collections = Object.values(types).filter(type => /^(?:movies|movie|series|serial|posts)$/.test(type.rest_base || "")).map(type => type.rest_base);
-  if (!collections.length) throw new Error("No public film/series collections");
+  if (!collections.length) return inspectWebsite(source, status, fetchPage);
   const saved = state.sources[source.id] ||= {};
   for (const collection of collections.filter(value => value !== "posts" || collections.length === 1)) {
     let pageNumber = full ? saved[collection] || 1 : 1;
     let filesSeen = 0;
-    while (!outOfTime() && inspected < limit) {
+    const before = status.inspected;
+    while (!outOfTime() && status.inspected < limit) {
       const url = new URL(`wp-json/wp/v2/${collection}?per_page=25&orderby=modified&order=desc&page=${pageNumber}`, base);
       const result = await fetchPage(url.href);
       const posts = result.json();
@@ -194,27 +203,28 @@ async function wordpress(source, status, fetchPage) {
       status.pages++;
       let completedPage = true;
       for (const post of posts) {
-        if (outOfTime() || inspected >= limit) { completedPage = false; break; }
-        if (pageNumber === 1 && filesSeen === 0 && status.inspected >= 3) break;
+        if (outOfTime() || status.inspected >= limit) { completedPage = false; break; }
+        if (pageNumber === 1 && filesSeen === 0 && status.inspected - before >= 3) break;
         const link = publicUrl(post.link, base);
         if (!link || new URL(link).hostname !== new URL(base).hostname) continue;
-        inspected++; status.inspected++;
+        status.inspected++;
         const html = (await fetchPage(link)).text;
         const item = htmlMediaItem(html, post, source);
         if (item) { store(item, status); filesSeen++; }
       }
       if (!completedPage) { status.state = "partial"; report.partial = true; break; }
-      if (pageNumber === 1 && !filesSeen) { status.state = "no-public-downloads"; status.note = "Sampled public title pages have no eligible full-film links; no login, paid player or protected API was used."; break; }
+      if (pageNumber === 1 && !filesSeen) { if (!status.titles) status.state = "no-public-downloads"; break; }
       const pages = Number(result.headers.get("x-wp-totalpages")) || 1;
       if (pageNumber >= pages) { saved[collection] = 1; status.state = "completed"; break; }
       pageNumber++; saved[collection] = pageNumber;
       await checkpoint();
       if (!full) { status.state = "bounded-refresh"; break; }
     }
+    if (status.state === "partial") break;
   }
 }
 async function inspectWebsite(source, status, fetchPage) {
-  const response = await fetchPage(source.url);
+  const response = await fetchPage(source.canonical || source.url);
   status.pages++;
   if (/\/(?:login|sign-in|signin)(?:\.php|\/|$)/i.test(new URL(response.url).pathname)) {
     status.state = "authentication-required";
@@ -223,7 +233,8 @@ async function inspectWebsite(source, status, fetchPage) {
     return;
   }
   const candidates = [...new Set([...response.text.matchAll(/href=["']([^"']+)["']/gi)].map(match => publicUrl(match[1], response.url)).filter(Boolean))]
-    .filter(url => new URL(url).hostname === new URL(response.url).hostname && /\/(?:title|movie|series)\/[^/]+/.test(new URL(url).pathname)).slice(0,3);
+    .filter(url => new URL(url).origin === new URL(response.url).origin
+      && /^\/(?:title|movies?|series|animations?)\/(?!page\/?$)[^/]+\/?$/i.test(new URL(url).pathname)).slice(0, Math.min(limit, 3));
   for (const link of candidates) {
     const html = (await fetchPage(link)).text;
     const title = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1] || "";

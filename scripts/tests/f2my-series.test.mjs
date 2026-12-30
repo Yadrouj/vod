@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  discoverF2myArchives,
   extractF2myDownloadUrls,
   extractF2myArchivePageCount,
   f2myLinkIdentity,
@@ -9,6 +10,21 @@ import {
   parseF2mySeriesPage,
   splitF2myBase,
 } from "../f2my-series-lib.mjs";
+
+test("a blocked collection cannot discard listings from the other F2MY archive", async () => {
+  const failures = [];
+  const result = await discoverF2myArchives(async kind => {
+    if (kind === "series") throw Error("403");
+    return ["film"];
+  }, kind => failures.push(kind));
+  assert.deepEqual(result, [["film"], []]);
+  assert.deepEqual(failures, ["series"]);
+  await assert.rejects(discoverF2myArchives(async () => { throw Error("403"); }), /403/);
+  await assert.rejects(discoverF2myArchives(async kind => {
+    if (kind === "movie") throw Error("Cancelled from the admin dashboard.");
+    return ["series"];
+  }), /Cancelled/);
+});
 
 const page = `
   <html><head>

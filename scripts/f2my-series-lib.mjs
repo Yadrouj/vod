@@ -1,4 +1,18 @@
 import { createHash } from "node:crypto";
+
+// A temporary failure of one collection must not discard its healthy sibling.
+export async function discoverF2myArchives(discover, onFailure) {
+  const kinds = ["movie", "series"];
+  const collections = await Promise.allSettled(kinds.map(kind => discover(kind)));
+  const failed = collections.find(result => result.status === "rejected" && /cancelled/i.test(result.reason?.message));
+  if (failed) throw failed.reason;
+  if (collections.every(result => result.status === "rejected")) throw collections[0].reason;
+  return collections.map((result, index) => {
+    if (result.status === "fulfilled") return result.value;
+    onFailure(kinds[index], result.reason);
+    return [];
+  });
+}
 import { isPreviewPath } from "./video-source-validation.mjs";
 import {
   buildSourceLabel,
