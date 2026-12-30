@@ -6,7 +6,16 @@ import { alternativeMediaKey, sourceLinkExpiry } from './alternative-source-link
 import { isAwaitingTitleLinks } from './title-availability';
 
 type ReleaseItem = VodItem & { publisherLinkCount?: number };
-export type VideoReleaseBundle = { observedAt: string; items: ReleaseItem[]; newTitleIds?: string[] };
+export type VideoReleaseBundle = { observedAt: string; items: ReleaseItem[]; newTitleIds?: string[]; editorial?: boolean };
+
+// Reviewed copy and local stills can replace a scraped SEO description or a
+// poster in the backdrop slot. Keep live sources, ratings and counts intact.
+function editorialFields(item: VodCard | VodItem) {
+  return {
+    persianTitle: item.persianTitle, overview: item.overview, persianOverview: item.persianOverview,
+    runtimeMinutes: item.runtimeMinutes, posterUrl: item.posterUrl, backdropUrl: item.backdropUrl,
+  };
+}
 const identity = (item: { id: string; imdbCode?: string }) => item.imdbCode || item.id;
 const unique = (values: (string | null | undefined)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))];
 const later = (a?: string | null, b?: string | null) => (Date.parse(a || '') || 0) >= (Date.parse(b || '') || 0) ? a : b;
@@ -50,6 +59,7 @@ export function mergeVideoRelease(item: VodItem | null, id: string, bundle: Vide
     curatedSourcePages: unique([...(item?.curatedSourcePages || []), ...(incoming.curatedSourcePages || []), incoming.sourcePageUrl]),
     sourceUpdatedAt: later(item?.sourceUpdatedAt, incoming.sourceUpdatedAt),
     catalogUpdatedAt: changed || !item ? later(item?.catalogUpdatedAt, bundle.observedAt) : item.catalogUpdatedAt,
+    ...(bundle.editorial && editorialFields(incoming)),
   };
 }
 
@@ -83,6 +93,7 @@ export function applyVideoReleaseIndex(index: VodCatalogIndex, bundle: VideoRele
       linksCount: Math.max(card.linksCount, fresh.linksCount),
       fullLengthLinksCount: Math.max(isAwaitingTitleLinks(card) ? 0 : card.fullLengthLinksCount ?? card.linksCount, fresh.fullLengthLinksCount || 0),
       catalogUpdatedAt: later(card.catalogUpdatedAt, bundle.observedAt), sourceUpdatedAt: later(card.sourceUpdatedAt, update.sourceUpdatedAt),
+      ...(bundle.editorial && editorialFields(fresh)),
     });
   };
   const added = includeNew ? [...incoming.values()].filter(item => !present.has(identity(item))).map(releaseCard) : [];

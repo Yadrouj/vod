@@ -15,6 +15,11 @@ import { isAwaitingTitleLinks } from '@/lib/title-availability';
 
 // Short summaries for featured titles whose provider copy repeats the headline.
 const featureCopy: Record<string, Record<Locale, string>> = {
+  tt32558705: {
+    fa: "۲۴ سال پیش از ورود کتنیس به میدان، هیمیچ شانزده‌ساله باید با ۴۷ رقیب روبه‌رو شود. او تصمیم می‌گیرد بازی را به هم بزند.",
+    en: "Twenty-four years before Katniss, a teenage Haymitch faces 47 rivals in the arena. He has a plan to break the Games.",
+    hi: "कैटनिस से 24 साल पहले, सोलह साल के हेमिच के सामने 47 प्रतिद्वंद्वी हैं। वह इस बार खेल के नियम ही बदलना चाहता है।",
+  },
   tt13918446: {
     fa: "نامه‌ای از هاگوارتز همه‌چیز را عوض می‌کند. هری، رون و هرماینی در اولین سال تحصیلشان به راز سنگ جادو پی می‌برند.",
     en: "A letter from Hogwarts changes everything. In their first year, Harry, Ron and Hermione uncover the secret of the Philosopher’s Stone.",
@@ -48,6 +53,11 @@ const featureCopy: Record<string, Record<Locale, string>> = {
 };
 
 const features = {
+  sunrise: {
+    fa: ["بازی‌های گرسنگی: طلوع روز درو", "تازه‌های سینما", "اکشن · ماجراجویی"],
+    en: ["The Hunger Games: Sunrise on the Reaping", "New release", "Action · Adventure"],
+    hi: ["द हंगर गेम्स: सनराइज़ ऑन द रीपिंग", "नई रिलीज़", "एक्शन · रोमांच"],
+  },
   world: {
     fa: ["ادیسه", "سینمای جهان", "اکشن · ماجراجویی"],
     en: ["The Odyssey", "World cinema", "Action · Adventure"],
@@ -134,7 +144,7 @@ export function FilmLandingHero({ items, locale }: { items: LandingFilmHero[]; l
           <time dateTime={item.top250.reviewedOn} dir="ltr">{item.top250.reviewedOn}</time>
         </a> : feature ? <span className={styles.eyebrow}><Film size={16} aria-hidden />{feature[1]}</span> :
           <span className={styles.eyebrow}><TrendingUp size={16} />{trend ? (trend.current ? (fa ? "ترند روز IMDb" : locale === "hi" ? "आज IMDb पर ट्रेंडिंग" : "Trending today on IMDb") : (fa ? "آخرین ترند ثبت‌شدهٔ IMDb" : locale === "hi" ? "IMDb की ताज़ा रैंकिंग" : "Latest recorded IMDb trend")) : (fa ? "برای تماشای بعدی شما" : locale === "hi" ? "आपके लिए ख़ास" : "Your next great watch")}</span>}
-        <h2 dir="auto" className={item.top250 ? styles.chartTitle : undefined}>{displayTitle}</h2>
+        <h2 dir="auto" className={item.top250 || item.feature === "sunrise" ? styles.chartTitle : undefined}>{displayTitle}</h2>
         {comingSoon && <p className="coming-soon-notice">{fa ? 'به‌زودی · لینک نسخهٔ کامل هنوز در سرونما موجود نیست' : locale === "hi" ? "जल्द आ रही है · पूरी फ़िल्म के लिंक अभी उपलब्ध नहीं हैं" : 'Coming soon · Full-release links are not available yet'}</p>}
         <div className={styles.meta}>
           {!!item.imdbRating && <b dir="ltr">IMDb {item.imdbRating.toFixed(1)}</b>}

@@ -6,7 +6,7 @@ import { isAwaitingTitleLinks } from './title-availability';
 
 export const LANDING_FILM_HERO_LIMIT = 8;
 export type LandingFilmHero = VodCard & {
-  feature?: 'premiere' | 'india' | 'classics' | 'world';
+  feature?: 'premiere' | 'india' | 'classics' | 'world' | 'sunrise';
   popularity?: TrendingTitle['popularity'];
   top250?: { rank: number; reviewedOn: string; heading: string; synopsis: string };
 };
@@ -14,17 +14,26 @@ export type LandingFilmHero = VodCard & {
 // Editorial stills are bundled with the app so the opening image does not wait on a mirror.
 const picks = [
   {
+    id: 'tt32558705', type: 'movie', feature: 'sunrise',
+    url: '/media/hero/tt32558705-tmdb-20261230.jpg', width: 1920, height: 1080,
+    sourceUrl: 'https://image.tmdb.org/t/p/original/tiSGcP36GfjqEcyAO9nY4xJvlB1.jpg',
+    validatedAt: '2026-12-30',
+  },
+  {
     id: 'tt13918446', type: 'series', feature: 'premiere',
+    validatedAt: '2026-12-25',
     url: '/media/hero/tt13918446-hbo-20261225.jpg', width: 1920, height: 1081,
     sourceUrl: 'https://www.harrypotter.com/news/watch-the-new-teaser-trailer-for-hbo-original-series-harry-potter-and-the-philosophers-stone',
   },
   {
     id: 'tt23849204', type: 'movie', feature: 'india',
+    validatedAt: '2026-12-25',
     url: '/media/hero/tt23849204-imdb-20261225.jpg', width: 1920, height: 1080,
     sourceUrl: 'https://www.imdb.com/title/tt23849204/mediaviewer/rm584825858/',
   },
   {
     id: 'old-iranian-1348046', type: 'movie', feature: 'classics',
+    validatedAt: '2026-12-25',
     url: '/media/hero/old-iranian-1348046-iffr-20261225.jpg', width: 2048, height: 1153,
     sourceUrl: 'https://iffr.com/en/iffr/1972/films/the-cow',
   },
@@ -80,11 +89,12 @@ export function selectLandingFilmHero(trends: TrendingTitle[], catalog: VodCard[
   };
   const worldPick = locale === 'en' && byId.get('tt33764258');
   if (worldPick && worldPick.type === 'movie') add(worldPick, artwork[worldPick.imdbCode], { feature: 'world' });
-  const order = locale === 'hi' ? [picks[1], picks[0], picks[2]] : picks;
+  const [sunrise, premiere, india, classics] = picks;
+  const order = locale === 'hi' ? [india, sunrise, premiere, classics] : picks;
   for (const pick of order) {
     const card = byId.get(pick.id);
     if (card?.type === pick.type) {
-      add(card, { ...pick, provider: 'catalog', validatedAt: '2026-12-25' }, { feature: pick.feature });
+      add(card, { ...pick, provider: 'catalog' }, { feature: pick.feature });
     }
   }
   for (const film of topFilms) {

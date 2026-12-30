@@ -34,6 +34,8 @@ function releases() {
       loaded.push({ ...fresh, items: fresh.items.slice(start, start + 500) });
     }
   }
+  // Supplement the existing live title without displacing the latest arrivals batch.
+  loaded.push(read('hunger-games-2026'));
   if (process.env.NODE_ENV === 'production') runtime.sarvnemaVideoReleases = loaded;
   localReleases = loaded;
   return loaded;

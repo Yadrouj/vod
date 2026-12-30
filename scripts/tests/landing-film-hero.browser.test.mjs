@@ -16,7 +16,7 @@ test('each landing language opens with its own feature and keeps the other picks
    const request=route.request(),url=new URL(request.url());
    if(request.resourceType()==='media'||url.origin!==origin||url.pathname==='/api/analytics')return route.abort();
    if(request.resourceType()==='image'&&!url.pathname.startsWith('/media/hero/'))return route.abort();
-   if(request.resourceType()==='image')requested.add(url.pathname);
+   if(request.resourceType()==='image'&&!url.pathname.endsWith('-poster.jpg'))requested.add(url.pathname);
    return route.continue();
   });
   const response=await page.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});
@@ -31,8 +31,8 @@ test('each landing language opens with its own feature and keeps the other picks
   assert.equal(total,8);
   assert.ok(requested.size<=2,'only the first two full hero images may load on entry');
   const ids=new Set(),images=new Set();
-  const links={world:'/watch/tt33764258',premiere:'/tt13918446#downloads',india:'/watch/tt23849204',classics:'/watch/old-iranian-1348046'};
-  const featureNames=locale==='hi'?['india','premiere','classics']:locale==='en'?['world','premiere','india','classics']:['premiere','india','classics'];
+  const links={world:'/watch/tt33764258',sunrise:'/watch/tt32558705',premiere:'/tt13918446#downloads',india:'/watch/tt23849204',classics:'/watch/old-iranian-1348046'};
+  const featureNames=locale==='hi'?['india','sunrise','premiere','classics']:locale==='en'?['world','sunrise','premiere','india','classics']:['sunrise','premiere','india','classics'];
   const expected=featureNames.map(name=>links[name]);
   assert.equal(await page.locator('main[data-home-locale]').getAttribute('data-home-locale'),locale);
   assert.equal(await page.locator('[data-section="world-cinema"]').count(),locale==='en'?1:0);
@@ -74,7 +74,7 @@ test('each landing language opens with its own feature and keeps the other picks
    // Change while viewing a different slide. The new language must open with its first pick.
    await hero.getByRole('button',{name:'عنوان بعدی'}).click();
    const accents = new Set();
-   for (const [next,first] of [['hi','tt23849204'],['en','tt33764258'],['fa','tt13918446']]) {
+   for (const [next,first] of [['hi','tt23849204'],['en','tt33764258'],['fa','tt32558705']]) {
     await page.locator('.language-toggle select:visible').first().selectOption(next);
     await page.locator('main[data-home-locale="'+next+'"] [data-featured-title="'+first+'"]:visible').waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'),next);

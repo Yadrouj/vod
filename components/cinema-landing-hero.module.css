@@ -121,6 +121,7 @@
 .hero .copy { text-shadow:0 3px 20px #0008; }
 /* Keep the faces in the open side of the frame, including in Persian. */
 .hero .slide[data-feature="premiere"] img { object-position: 64% 20%; }
+.hero .slide[data-feature="sunrise"] img { object-position: 68% 8%; }
 .hero .slide[data-feature="classics"] img { object-position: 39% 18%; }
 .hero .slide[data-feature="india"] img { object-position: 53% 20%; }
 @media (min-width: 761px) {
@@ -131,6 +132,7 @@
   }
   .hero[dir="rtl"] .slide[data-feature] picture { mask-image: linear-gradient(to left,transparent,#000 33%); }
   .hero[dir="rtl"] .slide[data-feature="premiere"] picture { width: 67%; }
+  .hero[dir="rtl"] .slide[data-feature="sunrise"] picture { width: 62%; }
 }
 @media (min-width: 761px) and (max-width: 1150px) {
   .hero .copy { width: 56%; }
