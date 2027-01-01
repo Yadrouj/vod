@@ -8,7 +8,7 @@ const ARTISTS_URL = `${ROOT}/artists/`;
 const SITEMAP_URL = `${ROOT}/sitemap-prod`;
 const OUTPUT = path.join(process.env.MUSIC_SOURCE_CACHE_DIR || ".media-cache/music", "worldofmusic-source.json");
 const CHECKPOINT = path.join(".media-cache", "worldofmusic", "checkpoint.json");
-const STATUS = path.join("data", "worldofmusic-status.json");
+const STATUS = path.join(process.env.MUSIC_REVIEW_STATUS_DIR || "data", "worldofmusic-status.json");
 const args = new Set(process.argv.slice(2));
 
 const numberArg = (name, fallback, minimum = 0) => {

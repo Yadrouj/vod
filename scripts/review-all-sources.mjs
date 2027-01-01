@@ -51,7 +51,7 @@ export function sourceReviewTasks(root) {
     ['remiixbaz','scrape-remiixbaz',['--delay-ms=900'],'remiixbaz'],
     ['persian-classics','scrape-persian-classics',[],'persian-classics'],
     ['aftab','scrape-aftab-foreign',['--pages=2'],'aftab-foreign'],
-  ])add(id,'scripts/'+script+'.mjs',args,{MUSIC_SOURCE_CACHE_DIR:cache},path.join(cache,out+'-source.json'),'music');
+  ])add(id,'scripts/'+script+'.mjs',args,{MUSIC_SOURCE_CACHE_DIR:cache,MUSIC_REVIEW_STATUS_DIR:root},path.join(cache,out+'-source.json'),'music',id==='persian-classics'?240000:180000);
   return {tasks,video,music};
 }
 

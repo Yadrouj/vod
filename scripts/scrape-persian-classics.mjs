@@ -6,7 +6,7 @@ import { reviewClassicMusic } from "./classic-music-health.mjs";
 
 const OUTPUT = path.join(process.env.MUSIC_SOURCE_CACHE_DIR || ".media-cache/music", "persian-classics-source.json");
 const INDEX = path.join("public", "data", "music-index.json");
-const STATUS = path.join("data", "persian-classics-status.json");
+const STATUS = path.join(process.env.MUSIC_REVIEW_STATUS_DIR || "data", "persian-classics-status.json");
 const args = new Set(process.argv.slice(2));
 const OLD_PERSIAN_CATEGORY = "\u0645\u0648\u0633\u06cc\u0642\u06cc \u0642\u062f\u06cc\u0645\u06cc \u0641\u0627\u0631\u0633\u06cc";
 const OLD_PERSIAN_DESCRIPTION = "\u06af\u0644\u0686\u06cc\u0646 \u0645\u0648\u0633\u06cc\u0642\u06cc \u0642\u062f\u06cc\u0645\u06cc \u0641\u0627\u0631\u0633\u06cc";
@@ -24,6 +24,8 @@ const SOURCE_PAGES = [
 ];
 
 async function main() {
+  // Leave time for the final checkpoint under the incremental provider deadline.
+  const reviewDeadline = process.env.MUSIC_REVIEW_STATUS_DIR ? Date.now() + 215_000 : undefined;
   const results = [];
   const warnings = [];
   const previous = (await readJson(OUTPUT, null))?.tracks ?? [];
@@ -43,7 +45,7 @@ async function main() {
   }
   const tracks = uniqueBy(results, (track) => track.sources[0]?.url).filter((track) => track.sources.length > 0);
   if (!tracks.length) throw new Error("No classic tracks available, leaving the previous cache in place");
-  const health = await reviewClassicMusic(tracks, previous);
+  const health = await reviewClassicMusic(tracks, previous, { deadline: reviewDeadline });
   const payload = { updatedAt: new Date().toISOString(), tracks, artists: buildArtists(tracks), warnings, health };
   await writeJson(OUTPUT, payload);
   if (args.has("--merge")) await mergeIntoIndex(tracks);

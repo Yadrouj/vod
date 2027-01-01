@@ -1,6 +1,10 @@
 # Torrent transfers in SarvNema
 
-Open **Torrents → Send to Telegram**, or use the Telegram button on a result. The picker accepts a public BitTorrent v1 or hybrid .torrent file up to 4 MiB. A magnet or an EXT page without a public file requires the user to choose the .torrent. Archive items and distribution releases are looked up again at the publisher. Generic directory URLs stay in the browser.
+Open **Torrents → Send to Telegram**, or use the Telegram button on a result. The picker accepts a public BitTorrent v1 or hybrid .torrent file up to 4 MiB. Archive items and distribution releases are looked up again at the publisher. Generic directory URLs stay in the browser.
+
+For a public magnet, paste it and select **List files**. Opening the panel alone does not contact trackers. The browser discards custom trackers, credentials, web seeds and peer addresses. The lookup shares the public v1 info hash with the approved trackers and requests metadata from peers using [BEP 9](https://www.bittorrent.org/beps/bep_0009.html) and [BEP 10](https://www.bittorrent.org/beps/bep_0010.html). The server checks the returned dictionary against the magnet, including the second hash for hybrid links, before running the same file checks used for uploads.
+
+If no peer responds within 24 seconds, try a publisher-provided .torrent. Pure v2 magnets need a v1 or hybrid alternative. The file transfer starts only after the selected file and Telegram destination are confirmed.
 
 Choose a file and sign in with Telegram, or open the bot's Mini App and select Torrents. The server verifies the signed Telegram login or Mini App data and sends only to that user's private chat. Permission to transfer the file must be confirmed before a job can start. The user can close the dialog and check progress again in the same browser tab. Cancellation is available until uploading begins.
 

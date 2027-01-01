@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">سرونما</string>
-  <string name="brand_slogan">هر داستان، در یک قاب روشن</string>
-  <string name="startup_loading">داریم صحنه را آماده می‌کنیم…</string>
-  <string name="startup_eyebrow">فیلم · سریال · موسیقی</string>
-  <string name="startup_slow">کمی بیشتر طول کشید؛ در حال اتصال…</string>
+  <string name="brand_slogan">موتور جستجوی فیلم، سریال و موسیقی</string>
+  <string name="startup_loading">در حال اتصال به سرونما…</string>
+  <string name="startup_rendering">در حال آماده‌سازی صفحه…</string>
+  <string name="startup_eyebrow">SARVNEMA</string>
+  <string name="startup_slow">بارگذاری طول کشیده. می‌توانی صبر کنی یا دوباره تلاش کنی.</string>
   <string name="startup_failed">ارتباط برقرار نشد. اینترنت را بررسی کن و دوباره امتحان کن.</string>
   <string name="startup_retry">تلاش دوباره</string>
   <color name="icon_background">#090B10</color>

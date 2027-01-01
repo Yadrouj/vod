@@ -108,7 +108,13 @@ public final class MainActivity extends Activity {
     }
     private void beginStartup() {
         if (startup != null) startup.cancel();
-        startup = new StartupScreen(this, root, web, R.layout.startup_screen, R.string.startup_slow, () -> showError(getString(R.string.startup_failed)));
+        startup = new StartupScreen(this, root, web, R.layout.startup_screen, R.string.startup_slow,
+            R.string.startup_rendering, this::retryHome, () -> showError(getString(R.string.startup_failed)));
+    }
+    private void retryHome() {
+        web.stopLoading();
+        if (errorView != null) { root.removeView(errorView); errorView = null; }
+        beginStartup(); web.loadUrl(HOME);
     }
     private void hideFullscreen() {
         if (customView == null) return;
@@ -126,7 +132,8 @@ public final class MainActivity extends Activity {
         TextView title = new TextView(this); title.setText(R.string.app_name); title.setTextSize(30); title.setTextColor(Color.rgb(242, 208, 128)); panel.addView(title);
         TextView body = new TextView(this); body.setText(message); body.setTextColor(Color.WHITE); body.setTextSize(20); body.setPadding(0, 24, 0, 24); panel.addView(body);
         Button retry = new Button(this); retry.setText(R.string.startup_retry); retry.setMinHeight(64); panel.addView(retry);
-        retry.setOnClickListener(v -> { root.removeView(panel); errorView = null; beginStartup(); web.loadUrl(HOME); });
+        retry.setBackgroundResource(R.drawable.startup_action); retry.setTextColor(Color.rgb(20,18,14));
+        retry.setTextSize(20); retry.setPadding(48, 12, 48, 12); retry.setOnClickListener(v -> retryHome());
         errorView = panel; root.addView(panel, new FrameLayout.LayoutParams(-1, -1)); retry.requestFocus();
     }
     @Override public void onBackPressed() {
@@ -148,7 +155,7 @@ public final class MainActivity extends Activity {
     }
     private void confirmExit() { new AlertDialog.Builder(this).setTitle("از سرونما خارج می‌شی؟").setNegativeButton("ادامه می‌دم", null).setPositiveButton("خروج", (dialog, which) -> finish()).show(); }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (startup != null && startup.blocksInput() && !event.isSystem()) return true;
+        if (startup != null && startup.blocksInput() && !event.isSystem()) return startup.handleKey(event);
         String key = null;
         if (event.getKeyCode() == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) key = "MediaPlayPause";
         if (event.getKeyCode() == KeyEvent.KEYCODE_MEDIA_PLAY) key = "MediaPlay";

@@ -71,7 +71,7 @@ final class BackgroundAudio {
         if(state==null)return;
         if(!state.getBoolean("ready")&&!state.getBoolean("paused"))return;
         long session=state.getLong("session");
-        String script=bridge+".restore("+JSONObject.quote(state.getString("id",""))+","+JSONObject.quote(generation+":"+session)+","+(state.getLong("position")/1000.0)+","+state.getBoolean("playing")+")";
+        String script=bridge+".restore("+JSONObject.quote(state.getString("id",""))+","+JSONObject.quote(generation+":"+session)+","+(state.getLong("position")/1000.0)+","+state.getBoolean("playing")+","+state.getBoolean("completed")+")";
         web.evaluateJavascript(script,value->{
             if(epoch==generation&&foreground&&originPage.equals(web.getUrl())&&"true".equals(value))AudioPlaybackService.reclaim(session);
         });

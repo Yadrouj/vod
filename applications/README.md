@@ -1,5 +1,7 @@
 # سرونما applications
 
+The 2027-01-01 previews are **mobile 0.10.0 (10)** and **TV 0.7.0 (7)**. Both use the current site mark, show connection and rendering phases, and offer a retry after eight seconds by touch or remote. Mobile preserves the playback clock on screen lock and stops at the end of a shuffled queue with repeat off. The APKs in `public/apps/releases` are debug-signed previews. Their certificates match the previous previews.
+
 | Edition | Visible name | Application ID | Opens |
 | --- | --- | --- | --- |
 | Android phone/tablet | سرونما | `ir.sarvnema.app` | configured app origin, `/` |

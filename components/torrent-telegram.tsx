@@ -5,7 +5,7 @@ import { CheckCircle2, Copy, FileUp, KeyRound, LoaderCircle, Send, ShieldCheck }
 import type { ArchiveTorrent } from "@/lib/archive-torrents";
 import type { Locale } from "@/lib/i18n";
 import { validateDirectoryFile } from "@/lib/torrent-directory";
-import type { ImportedTorrent } from "@/lib/torrent-links";
+import { parseTorrentLink, type ImportedTorrent } from "@/lib/torrent-links";
 import { ResponsiveDialog } from "./responsive-dialog";
 import { useHydrated } from "./use-hydrated";
 import styles from "./torrent-telegram.module.css";
@@ -31,6 +31,11 @@ const copy = {
   check: ["در حال بررسی…", "Checking…", "जाँच जारी है…"],
   choose: ["انتخاب فایل تورنت", "Choose .torrent", ".torrent फ़ाइल चुनें"],
   chooseFile: ["فایل مورد نظر", "Choose a file", "फ़ाइल चुनें"],
+  magnet: ["لینک مگنت عمومی", "Public magnet link", "सार्वजनिक मैग्नेट लिंक"],
+  lookup: ["نمایش فایل‌ها", "List files", "फ़ाइलें देखें"],
+  lookupHint: ["برای دیدن فهرست، شناسهٔ تورنت با ردیاب‌های عمومی به اشتراک گذاشته می‌شود. دانلود پس از تأیید تو شروع می‌شود.", "Listing files shares the torrent hash with public trackers. Download starts after confirmation.", "फ़ाइलें देखने के लिए टॉरेंट हैश सार्वजनिक ट्रैकर से साझा होगा। डाउनलोड पुष्टि के बाद शुरू होगा।"],
+  no_metadata: ["فهرست فایل‌ها پیدا نشد. فایل ‎.torrent را انتخاب کن یا بعداً امتحان کن.", "No metadata from peers. Choose the .torrent file or try again later.", "पीयर से जानकारी नहीं मिली। .torrent फ़ाइल चुनें या बाद में कोशिश करें।"],
+  invalidMagnet: ["لینک مگنت عمومی با شناسهٔ btih وارد کن.", "Use a public magnet with a btih hash.", "btih हैश वाला सार्वजनिक मैग्नेट इस्तेमाल करें।"],
   prompt: ["فایل ‎.torrent را از منبع بگیرید و اینجا انتخاب کنید.", "Save the .torrent file from the source, then choose it here.", "स्रोत से .torrent फ़ाइल सेव करके यहाँ चुनें।"],
   privacy: ["فایل را در گفتگوی خصوصی با ربات دریافت می‌کنید. پس از ارسال، نسخهٔ سرور پاک می‌شود.", "Get the file in your private bot chat. The server deletes its copy after delivery.", "फ़ाइल आपको बॉट की निजी चैट में मिलेगी। भेजने के बाद सर्वर अपनी कॉपी हटा देगा।"],
   limitLabel: ["حداکثر حجم فایل", "File limit", "फ़ाइल की सीमा"],
@@ -248,6 +253,9 @@ function Transfer({ locale, entry: source, directUrl: link, pairing, close }: Pr
   // A background search refresh must not replace the file a user is confirming.
   const [{ entry, directUrl }] = useState({ entry: source, directUrl: link });
   const [config, setConfig] = useState<Config>();
+  const [magnet, setMagnet] = useState(entry && "kind" in entry && entry.kind === "magnet" ? entry.url : "");
+  const lookup = useRef<AbortController | null>(null);
+  useEffect(() => () => lookup.current?.abort(), []);
   const [inspection, setInspection] = useState<Inspection>();
   const [index, setIndex] = useState(-1);
   const miniAuth = useSyncExternalStore(subscribeMiniApp, miniAppData, () => undefined);
@@ -285,7 +293,7 @@ function Transfer({ locale, entry: source, directUrl: link, pairing, close }: Pr
       if (resume) {
         const job = await request<Job>({ action: "status", job: resume }, signal);
         if (!signal.aborted) { remember(job); setJob(job); }
-      } else if (config.botUsername && entry) {
+      } else if (config.botUsername && entry && !("kind" in entry && entry.kind === "magnet")) {
         const files = await inspectSource(entry, directUrl, signal);
         if (!signal.aborted) showFiles(files, config.maxBytes);
       }
@@ -318,8 +326,23 @@ function Transfer({ locale, entry: source, directUrl: link, pairing, close }: Pr
     return () => { controller.abort(); clearTimeout(timer); };
   }, [job, running, pending]);
 
+  async function listMagnet() {
+    if (!config || pending) return;
+    const link = parseTorrentLink(magnet);
+    if (link?.kind !== "magnet" || !link.url.includes("xt=urn:btih:")) { setError("invalidMagnet"); return; }
+    const controller = new AbortController();
+    lookup.current = controller;
+    setMagnet(link.url); setAuthorized(false); setError(undefined); setPending("inspect");
+    try {
+      const result = await request<Inspection>({ action: "inspect", magnet: link.url, publicLookup: true }, controller.signal);
+      if (!controller.signal.aborted) showFiles(result, config.maxBytes);
+    } catch (error) { if (!controller.signal.aborted) setError(errorKey(error)); }
+    finally { if (!controller.signal.aborted) setPending(null); }
+  }
+
   async function upload(file: File) {
     if (!config || pending) return;
+    setMagnet("");
     setInspection(undefined); setAuthorized(false); setError(undefined); setPending("inspect");
     try {
       if (!file.size || file.size > maxMetadata || !/\.torrent$/i.test(file.name)) throw "invalid";
@@ -387,6 +410,17 @@ function Transfer({ locale, entry: source, directUrl: link, pairing, close }: Pr
           <div>{t("limitLabel")} <bdi dir="ltr">{size(config.maxBytes)}</bdi></div>
           <div>{t("partLabel")} <bdi dir="ltr">{size(config.partBytes)}</bdi></div>
         </div>
+        {!pairing && !inspection && <form className={styles.pairing} onSubmit={event => {
+          event.preventDefault(); void listMagnet();
+        }}>
+          <label className={styles.files}>{t("magnet")}
+            <input type="text" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
+              placeholder="magnet:?xt=urn:btih:…" value={magnet} maxLength={8192} disabled={!!pending}
+              onChange={event => setMagnet(event.target.value)} />
+          </label>
+          {magnet.trim() && <><p>{t("lookupHint")}</p>
+            <button type="submit" disabled={!!pending} data-magnet-inspect>{t("lookup")}</button></>}
+        </form>}
         {!pairing && <label className={styles.picker}>
           <FileUp size={19} aria-hidden />{t("choose")} <bdi dir="ltr">4 MiB</bdi>
           <input type="file" accept=".torrent,application/x-bittorrent" disabled={!!pending}

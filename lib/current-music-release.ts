@@ -14,9 +14,10 @@ import december25 from './data/media-refresh-2026-12-25-music.json';
 
 import winterMusic from './data/media-refresh-2026-12-25-evening-music.json';
 import december30 from './data/media-refresh-2026-12-30-music.json';
+import january1 from './data/media-refresh-2027-01-01-music.json';
 
 const batches: MusicReleaseBundle[] = [];
-for (const fresh of [refreshed,today,december4,december11,december25,winterMusic,december30] as unknown as MusicReleaseBundle[])
+for (const fresh of [refreshed,today,december4,december11,december25,winterMusic,december30,january1] as unknown as MusicReleaseBundle[])
   for (let start = 0; start < fresh.tracks.length; start += 180) batches.push({ ...fresh, tracks: fresh.tracks.slice(start, start + 180) });
 const releases = [previous, latest, musicdelRelease, ...regionalMusicReleases, ...batches, uploadedMusic, mostafaJavidan] as unknown as MusicReleaseBundle[];
 /** Invalidate compact suggestion snapshots whenever a bundled refresh changes. */

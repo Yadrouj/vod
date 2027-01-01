@@ -1,9 +1,21 @@
 {
-  "origin":"https://sarvnema.zambeel.ir",
-  "ready":true,
-  "reason":"App hostname verified live on 2026-12-01: HTTPS pages, bilingual search, manifest, both APK SHA-256 checksums and Socket.IO passed after the owner-authorized nginx alias change.",
-  "editions":{
-    "mobile":{"packageId":"ir.sarvnema.app","url":"https://sarvnema.ir/apps/releases/sarvnema-android-0.9.0-preview.apk","version":"0.9.0-preview","bytes":402924,"sha256":"c4fa64b0ac7b43c0c9deecc104d9ffd37d6c25463ab7a73b4e555f8a0b280d4d"},
-    "tv":{"packageId":"ir.sarvnema.tv","url":"https://sarvnema.ir/apps/releases/sarvnema-tv-0.6.0-preview.apk","version":"0.6.0-preview","bytes":386544,"sha256":"ba99b090455f329bf25713dbefe73e73c2ca0fdfaf9d5451c456e128d9ad0f3c"}
+  "origin": "https://sarvnema.zambeel.ir",
+  "ready": true,
+  "reason": "Existing app origin. Both preview APKs built and verified locally on 2027-01-01.",
+  "editions": {
+    "mobile": {
+      "packageId": "ir.sarvnema.app",
+      "url": "https://sarvnema.ir/apps/releases/sarvnema-android-0.10.0-preview.apk",
+      "version": "0.10.0-preview",
+      "bytes": 411526,
+      "sha256": "5ad160c043f5dde6a6f93b61ca333c58aa08c7df9c54a8c642c545c69e579a32"
+    },
+    "tv": {
+      "packageId": "ir.sarvnema.tv",
+      "url": "https://sarvnema.ir/apps/releases/sarvnema-tv-0.7.0-preview.apk",
+      "version": "0.7.0-preview",
+      "bytes": 395448,
+      "sha256": "866b30c307e94b197f48288c7fd97d56356eadb6e2ee7cbe7404588c83914711"
+    }
   }
 }

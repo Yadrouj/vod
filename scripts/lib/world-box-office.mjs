@@ -1,3 +1,9 @@
+/** In the first week, a missing new chart can leave the previous year current. */
+export function canRefreshPreviousYear(today, status, previousYear) {
+  return /^\d{4}-01-0[1-7]$/.test(today) && [400, 404].includes(status)
+    && previousYear === Number(today.slice(0, 4)) - 1;
+}
+
 const text = value => value.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const dollars = value => /^\$[\d,]+$/.test(value) ? Number(value.replace(/[$,]/g, '')) : null;
 export function parseWorldBoxOffice(html, year, observedAt = new Date().toISOString()) {

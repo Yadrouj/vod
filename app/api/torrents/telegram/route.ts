@@ -5,6 +5,7 @@ import { checkRateLimit, clientIp } from "@/lib/runtime-cache";
 import { validateDirectoryFile } from "@/lib/torrent-directory";
 import { downloadArchiveTorrent, readTorrent, TorrentTooLarge } from "@/lib/torrent-download";
 import { maxPayload } from "@/lib/torrent-payload";
+import { magnetMetadata } from "@/lib/torrent-peers";
 import { botUsername, partBytes, telegramRecipient } from "@/lib/torrent-telegram";
 import { TorrentTransfers } from "@/lib/torrent-transfers";
 
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 const transfers = new TorrentTransfers();
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const errors: Record<string, number> = {
-  unavailable: 502, invalid: 400, expired: 410, login: 401, busy: 409, too_large: 413, limit: 429,
+  unavailable: 502, no_metadata: 502, invalid: 400, expired: 410, login: 401, busy: 409, too_large: 413, limit: 429,
 };
 function fail(error: string) {
   return Response.json({ error }, { status: errors[error] || 400, headers });
@@ -77,7 +78,15 @@ export async function POST(request: Request) {
     if (data?.action === "inspect") {
       if (!checkRateLimit("torrent-preview:" + ip, 10, 60000).allowed ||
         !checkRateLimit("torrent-preview-all", 40, 60000).allowed) return fail("limit");
-      const bytes = upload ? await bodyBytes(request, 4 * 1024 * 1024) : await sourceBytes(data.item, data.url, request);
+      let bytes: Buffer;
+      if (data.magnet !== undefined) {
+        if (typeof data.magnet !== "string" || data.publicLookup !== true || data.item || data.url) return fail("invalid");
+        if (!checkRateLimit("torrent-magnet:" + ip, 3, 60000).allowed ||
+            !checkRateLimit("torrent-magnet-all", 8, 60000).allowed) return fail("limit");
+        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(24000)]);
+        try { bytes = await magnetMetadata(data.magnet, signal); }
+        catch (error) { return fail(error instanceof Error && error.message === "invalid" ? "invalid" : "no_metadata"); }
+      } else bytes = upload ? await bodyBytes(request, 4 * 1024 * 1024) : await sourceBytes(data.item, data.url, request);
       try { return Response.json(transfers.inspect(bytes), { headers }); }
       catch (error) { return fail(error instanceof Error && error.message === "unavailable" ? "unavailable" : "invalid"); }
     }

@@ -5,6 +5,9 @@ import {sourceReviewTasks,reviewSources} from '../review-all-sources.mjs';
 test('source review isolates new snapshots and never invokes a full catalog merge',()=>{
   const {tasks,video,music}=sourceReviewTasks('.media-cache/review-test');
   assert.equal(new Set(tasks.map(t=>t.id)).size,tasks.length);
+  for(const id of ['persian-classics','worldofmusic','aftab']) {
+    assert.equal(tasks.find(t=>t.id===id).env.MUSIC_REVIEW_STATUS_DIR,'.media-cache/review-test');
+  }
   assert.ok(tasks.length>=20&&video.length>=8&&music.length>=7);
   for(const t of tasks){
     assert.ok(t.timeout<=240000);

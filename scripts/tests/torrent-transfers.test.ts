@@ -201,5 +201,8 @@ test("API preview never starts a transfer or trusts a browser recipient", async 
   assert.equal(preview.files[1].size,5);
   assert.equal((await post({action:"start",ticket:preview.ticket,chatId:432,index:1,authorized:true})).status,401);
   assert.equal((await post({action:"inspect",url:"https://evil.test/p.torrent"})).status,400);
+  const magnet = "magnet:?xt=urn:btih:" + "a".repeat(40);
+  assert.equal((await post({action:"inspect",magnet})).status,400);
+  assert.equal((await post({action:"inspect",magnet:magnet+"&tr=https://example.org/private",publicLookup:true})).status,400);
   assert.equal((await post({action:"cancel",job:"unknown"})).status,410);
 });

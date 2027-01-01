@@ -1,9 +1,45 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+<vector xmlns:aapt="http://schemas.android.com/aapt" xmlns:android="http://schemas.android.com/apk/res/android" android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
   <path android:fillColor="#090B10" android:pathData="M0,0h320v180h-320z" />
-  <group android:translateX="25" android:translateY="24" android:scaleX="1.8" android:scaleY="1.8">
-    <path android:fillColor="#F4F4F4" android:pathData="M32,4c11.6,10.6 18,22.2 18,34.1c0,12.1 -7.6,20.2 -18,21.9c-10.4,-1.7 -18,-9.8 -18,-21.9C14,26.2 20.4,14.6 32,4Z" />
-    <path android:fillColor="#050505" android:pathData="M30,25.2L43.4,32L30,38.8V25.2Z" />
-    <path android:fillColor="#050505" android:fillAlpha="0.22" android:pathData="M31.8,10.8c4.9,8.3 7.5,17.1 7.5,26.4c0,7.6 -2.4,13.8 -7.3,18.5c8.6,-2 13.6,-8.5 13.6,-17.5c0,-9.6 -4.8,-18.8 -13.8,-27.4Z" />
+  <group android:translateX="14" android:translateY="32" android:scaleX="1.45" android:scaleY="1.45">
+    <path android:pathData="M39 4Q42 1 45 6L68 50Q74 62 61 66L30 75 40 61 58 55 33 13Z">
+      <aapt:attr name="android:fillColor">
+        <gradient android:type="linear" android:startX="8" android:startY="0" android:endX="70" android:endY="78">
+          <item android:offset="0" android:color="#fff9da" />
+          <item android:offset="0.41" android:color="#ffe4a4" />
+          <item android:offset="0.7" android:color="#eda651" />
+          <item android:offset="1" android:color="#985533" />
+        </gradient>
+      </aapt:attr>
+    </path>
+    <path android:pathData="M33 13 53 54 43 58 22 34Z">
+      <aapt:attr name="android:fillColor">
+        <gradient android:type="linear" android:startX="33" android:startY="14" android:endX="33" android:endY="60">
+          <item android:offset="0" android:color="#16483f" />
+          <item android:offset="1" android:color="#1ca282" />
+        </gradient>
+      </aapt:attr>
+    </path>
+    <path android:pathData="M39 4 11 51Q6 61 15 68L24 75 56 55 26 56 35 40 25 42 42 25 31 28 43 14Z">
+      <aapt:attr name="android:fillColor">
+        <gradient android:type="linear" android:startX="12" android:startY="67" android:endX="43" android:endY="5">
+          <item android:offset="0" android:color="#208673" />
+          <item android:offset="0.5" android:color="#70d9ac" />
+          <item android:offset="1" android:color="#defdeb" />
+        </gradient>
+      </aapt:attr>
+    </path>
+    <path android:fillColor="#062420" android:pathData="M29 27Q29 23 33 25L59 40Q62 42 59 44L33 59Q29 61 29 57Z" />
+    <path android:pathData="M34 33Q34 31 36 32L52 41Q54 42 52 43L36 52Q34 53 34 51Z">
+      <aapt:attr name="android:fillColor">
+        <gradient android:type="linear" android:startX="8" android:startY="0" android:endX="70" android:endY="78">
+          <item android:offset="0" android:color="#fff9da" />
+          <item android:offset="0.41" android:color="#ffe4a4" />
+          <item android:offset="0.7" android:color="#eda651" />
+          <item android:offset="1" android:color="#985533" />
+        </gradient>
+      </aapt:attr>
+    </path>
+    <path android:fillColor="#fff3cf" android:pathData="M63 6Q63 16 73 17Q63 18 63 28Q62 18 53 17Q62 16 63 6Z" />
   </group>
   <!-- Full SARVNEMA / TV lettering; code-native preview artwork. -->
   <path android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:fillColor="#00000000" android:pathData="M149,67H136V78H149V89H136M156,89L163,67L170,89M159,81H167M178,89V67H190V78H178M184,78L193,89M199,67L206,89L213,67M221,89V67L235,89V67M256,67H243V89H256M243,78H253M264,89V67L273,80L282,67V89M289,89L296,67L303,89M292,81H300M192,111H218M205,111V139M233,111L245,139L257,111" />

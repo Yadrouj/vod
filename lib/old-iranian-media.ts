@@ -1,5 +1,6 @@
 import type { VodCard, VodItem } from "./types";
 import newUploads from "./data/classic-uploads.json";
+import januaryUploads from "./data/classic-uploads-2027-01-01.json";
 
 export type YouTubeSource = NonNullable<VodItem["youtubeVideos"]>[number];
 
@@ -1892,10 +1893,14 @@ export function getOldIranianFilmMedia(id: string | null | undefined) {
 
 // Public watch metadata checked 2026-12-26. The player reported a feature
 // duration and allowed embeds. Accounts and territories can differ at playback.
-const additional = new Map(Object.entries(newUploads).map(([id, entries]) => [
-  id, entries.map(([video, title, channel, seconds]) =>
-    publicYouTubeVideo(String(video), String(title), String(channel), Number(seconds), "2026-12-26")),
-]));
+const additional = new Map<string, YouTubeSource[]>();
+for (const [checkedAt, uploads] of [["2026-12-26", newUploads], ["2027-01-01", januaryUploads]] as const) {
+  for (const [id, entries] of Object.entries(uploads)) {
+    const reviewed = entries.map(([video, title, channel, seconds]) =>
+      publicYouTubeVideo(String(video), String(title), String(channel), Number(seconds), checkedAt));
+    additional.set(id, [...reviewed, ...(additional.get(id) ?? [])]);
+  }
+}
 
 /** Old shared links still identify their film when the original upload disappears. */
 export function getOldIranianYouTubeVideos(id: string | null | undefined) {
@@ -2031,12 +2036,21 @@ function archiveReferences(id: string | null | undefined) {
   return getOldIranianFilmMedia(id)?.youtubeVideos ?? BATCH_SEVENTY_NINE_YOUTUBE_BY_ID[key] ?? BATCH_SEVENTY_EIGHT_YOUTUBE_BY_ID[key] ?? BATCH_SEVENTY_SEVEN_YOUTUBE_BY_ID[key] ?? BATCH_SEVENTY_SIX_YOUTUBE_BY_ID[key] ?? BATCH_SEVENTY_FIVE_YOUTUBE_BY_ID[key] ?? BATCH_SEVENTY_FOUR_YOUTUBE_BY_ID[key] ?? BATCH_SEVENTY_THREE_YOUTUBE_BY_ID[key] ?? BATCH_SEVENTY_TWO_YOUTUBE_BY_ID[key] ?? BATCH_SEVENTY_ONE_YOUTUBE_BY_ID[key] ?? BATCH_SEVENTY_YOUTUBE_BY_ID[key] ?? BATCH_SIXTY_NINE_YOUTUBE_BY_ID[key] ?? BATCH_SIXTY_EIGHT_YOUTUBE_BY_ID[key] ?? BATCH_SIXTY_SEVEN_YOUTUBE_BY_ID[key] ?? BATCH_SIXTY_SIX_YOUTUBE_BY_ID[key] ?? BATCH_SIXTY_FIVE_YOUTUBE_BY_ID[key] ?? BATCH_SIXTY_FOUR_YOUTUBE_BY_ID[key] ?? BATCH_SIXTY_THREE_YOUTUBE_BY_ID[key] ?? BATCH_SIXTY_TWO_YOUTUBE_BY_ID[key] ?? BATCH_SIXTY_ONE_YOUTUBE_BY_ID[key] ?? BATCH_SIXTY_YOUTUBE_BY_ID[key] ?? BATCH_FIFTY_NINE_YOUTUBE_BY_ID[key] ?? BATCH_FIFTY_EIGHT_YOUTUBE_BY_ID[key] ?? BATCH_FIFTY_SEVEN_YOUTUBE_BY_ID[key] ?? BATCH_FIFTY_SIX_YOUTUBE_BY_ID[key] ?? BATCH_FIFTY_FIVE_YOUTUBE_BY_ID[key] ?? BATCH_FIFTY_FOUR_YOUTUBE_BY_ID[key] ?? BATCH_FIFTY_THREE_YOUTUBE_BY_ID[key] ?? BATCH_FIFTY_TWO_YOUTUBE_BY_ID[key] ?? BATCH_FIFTY_ONE_YOUTUBE_BY_ID[key] ?? BATCH_FIFTY_YOUTUBE_BY_ID[key] ?? BATCH_FORTY_NINE_YOUTUBE_BY_ID[key] ?? BATCH_FORTY_EIGHT_YOUTUBE_BY_ID[key] ?? BATCH_FORTY_SEVEN_YOUTUBE_BY_ID[key] ?? BATCH_FORTY_SIX_YOUTUBE_BY_ID[key] ?? BATCH_FORTY_FIVE_YOUTUBE_BY_ID[key] ?? BATCH_FORTY_FOUR_YOUTUBE_BY_ID[key] ?? BATCH_FORTY_THREE_YOUTUBE_BY_ID[key] ?? BATCH_FORTY_TWO_YOUTUBE_BY_ID[key] ?? BATCH_FORTY_ONE_YOUTUBE_BY_ID[key] ?? BATCH_FORTY_YOUTUBE_BY_ID[key] ?? BATCH_THIRTY_NINE_YOUTUBE_BY_ID[key] ?? BATCH_THIRTY_EIGHT_YOUTUBE_BY_ID[key] ?? BATCH_THIRTY_SEVEN_YOUTUBE_BY_ID[key] ?? BATCH_THIRTY_SIX_YOUTUBE_BY_ID[key] ?? BATCH_THIRTY_FIVE_YOUTUBE_BY_ID[key] ?? BATCH_THIRTY_FOUR_YOUTUBE_BY_ID[key] ?? BATCH_THIRTY_THREE_YOUTUBE_BY_ID[key] ?? BATCH_THIRTY_TWO_YOUTUBE_BY_ID[key] ?? BATCH_THIRTY_ONE_YOUTUBE_BY_ID[key] ?? BATCH_THIRTY_YOUTUBE_BY_ID[key] ?? BATCH_TWENTY_NINE_YOUTUBE_BY_ID[key] ?? BATCH_TWENTY_EIGHT_YOUTUBE_BY_ID[key] ?? BATCH_TWENTY_SEVEN_YOUTUBE_BY_ID[key] ?? BATCH_TWENTY_SIX_YOUTUBE_BY_ID[key] ?? BATCH_TWENTY_FIVE_YOUTUBE_BY_ID[key] ?? BATCH_TWENTY_FOUR_YOUTUBE_BY_ID[key] ?? BATCH_TWENTY_THREE_YOUTUBE_BY_ID[key] ?? BATCH_TWENTY_TWO_YOUTUBE_BY_ID[key] ?? BATCH_TWENTY_ONE_YOUTUBE_BY_ID[key] ?? BATCH_TWENTY_YOUTUBE_BY_ID[key] ?? BATCH_NINETEEN_YOUTUBE_BY_ID[key] ?? BATCH_EIGHTEEN_YOUTUBE_BY_ID[key] ?? BATCH_SEVENTEEN_YOUTUBE_BY_ID[key] ?? BATCH_SIXTEEN_YOUTUBE_BY_ID[key] ?? BATCH_FIFTEEN_YOUTUBE_BY_ID[key] ?? BATCH_FOURTEEN_YOUTUBE_BY_ID[key] ?? BATCH_THIRTEEN_YOUTUBE_BY_ID[key] ?? BATCH_TWELVE_OITN_YOUTUBE_BY_ID[key] ?? BATCH_ONE_YOUTUBE_BY_ID[key] ?? BATCH_TWO_YOUTUBE_BY_ID[key] ?? BATCH_THREE_YOUTUBE_BY_ID[key] ?? BATCH_FOUR_YOUTUBE_BY_ID[key] ?? BATCH_FIVE_YOUTUBE_BY_ID[key] ?? BATCH_SIX_YOUTUBE_BY_ID[key] ?? BATCH_SEVEN_YOUTUBE_BY_ID[key] ?? BATCH_EIGHT_YOUTUBE_BY_ID[key] ?? BATCH_NINE_YOUTUBE_BY_ID[key] ?? BATCH_TEN_YOUTUBE_BY_ID[key] ?? BATCH_ELEVEN_YOUTUBE_BY_ID[key] ?? null;
 }
 
+// The legacy list dropped the final word in one title and transcribed
+// "One-night Wife" as "Sunday". Only correct these exact film records.
+function reviewedTitle<T extends VodItem | VodCard>(item: T): T {
+  if (item.id === "old-iranian-1350059") return { ...item, persianTitle: "زن یک شبه" };
+  if (item.id === "old-iranian-1349044") return { ...item, persianTitle: "مردی از جنوب شهر" };
+  return item;
+}
+
 /**
  * Enriches legacy source-only records without manufacturing a direct file link.
  * The source remains a public page/YouTube reference and is intentionally not
  * converted into a fake playable VodLink.
  */
 export function enrichOldIranianFilm(item: VodItem): VodItem {
+  item = reviewedTitle(item);
   const media = getOldIranianFilmMedia(item.id) ?? getOldIranianFilmMedia(item.imdbCode);
   // Curated mappings are checked first so a newly verified full-film upload
   // can replace a stale trailer that was already persisted in a title cache.
@@ -2066,6 +2080,7 @@ export function enrichOldIranianFilm(item: VodItem): VodItem {
 }
 
 export function enrichOldIranianCard(item: VodCard): VodCard {
+  item = reviewedTitle(item);
   const youtubeReferences = getClassicPlaybackSources(item.id) ?? getClassicPlaybackSources(item.imdbCode);
   if (youtubeReferences?.some(video => video.playbackStatus !== 'unavailable')) {
     item = { ...item, fullLengthLinksCount: Math.max(item.linksCount, 1) };

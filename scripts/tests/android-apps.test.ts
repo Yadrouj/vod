@@ -75,7 +75,9 @@ test("both installable apps have the SarvNema name and one canonical adaptive ic
   const paths = [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(match => numbers(match[1]));
   const androidPaths = [...vector.matchAll(/android:pathData="([^"]+)"/g)].map(match => numbers(match[1]));
   assert.deepEqual(androidPaths, paths, "icon geometry is the brand mark, not an approximate redraw");
-  assert.match(vector, /fillColor="#F4F4F4"/); assert.match(vector, /fillAlpha="0.22"/);
+  for (const color of svg.matchAll(/(?:stop-color|fill)="(#[a-f\d]{6})"/gi)) {
+    assert.ok(vector.toLowerCase().includes(color[1].toLowerCase()), color[1]);
+  }
 });
 
 test("mobile shell keeps runtime media access origin-scoped and avoids a privileged JS bridge", () => {
@@ -168,6 +170,15 @@ test("cinematic timing math runs scene-transition and long-uptime checks on the 
   const output = path.resolve('.media-cache/android-app-tests/motion'); mkdirSync(output, { recursive: true });
   execFileSync(executable('javac'), ['--release', '8', '-d', output, 'applications/android-common/src/ir/sarvnema/shell/StartupMotion.java', 'applications/android-common/tests/StartupMotionSpec.java'], { stdio: 'pipe' });
   assert.match(execFileSync(executable('java'), ['-cp', output, 'StartupMotionSpec'], { encoding: 'utf8' }), /PASS: startup motion/);
+});
+
+test("native playback clock preserves position on streams with unknown duration", t => {
+  const home = process.env.JAVA_HOME || (process.platform === "win32" ? path.join(process.env.ProgramFiles || "C:/Program Files", "Android/Android Studio/jbr") : "");
+  const executable = (name: string) => home ? path.join(home, 'bin', name) : name;
+  try { execFileSync(executable('javac'), ['-version'], { stdio: 'pipe' }); } catch { t.skip("JDK unavailable"); return; }
+  const output = path.resolve(".media-cache/android-app-tests/clock"); mkdirSync(output, { recursive: true });
+  execFileSync(executable('javac'), ['--release', '8', '-d', output, 'applications/android-mobile/src/ir/sarvnema/app/HandoffClock.java', 'applications/android-mobile/tests/HandoffClockSpec.java'], { stdio: 'pipe' });
+  assert.match(execFileSync(executable('java'), ['-ea', '-cp', output, 'ir.sarvnema.app.HandoffClockSpec'], { encoding: 'utf8' }), /PASS: lock-screen/);
 });
 
 test("native startup state executes redirect, load/error, retry and teardown regressions on the JDK", t => {

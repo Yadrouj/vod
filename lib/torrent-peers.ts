@@ -7,6 +7,7 @@ import { connect, isIPv4 } from "node:net";
 import type { Duplex } from "node:stream";
 import { publicIPv4 } from "../scripts/telegram-file-delivery.mjs";
 import { decodeTorrent } from "./torrent-download";
+import { parseTorrentLink } from "./torrent-links";
 
 type Range = {
   infoHash: Buffer; pieces: Buffer; pieceLength: number; total: number;
@@ -118,7 +119,8 @@ const network = {
 };
 
 // BEP 15. No port is opened or advertised for incoming peers.
-async function udpAnnounce(session: ReturnType<typeof udpSession>, input: Range, peerId: Buffer) {
+type Announcement = Pick<Range, "infoHash" | "total" | "signal" | "trackers">;
+async function udpAnnounce(session: ReturnType<typeof udpSession>, input: Announcement, peerId: Buffer) {
   async function exchange(request: Buffer, action: number, minimum: number) {
     request.writeUInt32BE(action, 8);
     randomBytes(4).copy(request, 12);
@@ -143,13 +145,13 @@ async function udpAnnounce(session: ReturnType<typeof udpSession>, input: Range,
   } finally { session.close(); }
 }
 
-async function announce(tracker: string, input: Range, peerId: Buffer, io: typeof network) {
+async function announce(tracker: string, input: Announcement, peerId: Buffer, io: typeof network) {
   const limit = deadline(input.signal, 6000);
   try { return await contactTracker(new URL(tracker), input, peerId, io, limit.signal); }
   finally { limit.clear(); }
 }
 
-async function contactTracker(url: URL, input: Range, peerId: Buffer, io: typeof network, signal: AbortSignal) {
+async function contactTracker(url: URL, input: Announcement, peerId: Buffer, io: typeof network, signal: AbortSignal) {
   const ips = await io.addresses(url.hostname, signal);
   signal.throwIfAborted();
   if (!ips.length || !ips.every(isPublic)) invalid();
@@ -272,9 +274,8 @@ export async function* peerPieces(input: Range, io = network): AsyncGenerator<Bu
   finally { limit.clear(); }
 }
 
-async function* download(range: Range, io: typeof network) {
-  const { signal, firstPiece, lastPiece } = range;
-  const peerId = Buffer.concat([Buffer.from("-SN0100-"), randomBytes(12)]);
+async function discover(range: Announcement, peerId: Buffer, io: typeof network) {
+  const { signal } = range;
   const trackers = [...new Set(range.trackers.slice(0, 128).filter(supportsTracker))].slice(0, 4);
   const replies = await Promise.allSettled(trackers.map(url => announce(url, range, peerId, io)));
   signal.throwIfAborted();
@@ -288,6 +289,13 @@ async function* download(range: Range, io: typeof network) {
       if (isPublic(ip) && port >= 1024) peers.set(ip, port);
     }
   }
+  return peers;
+}
+
+async function* download(range: Range, io: typeof network) {
+  const { signal, firstPiece, lastPiece } = range;
+  const peerId = Buffer.concat([Buffer.from("-SN0100-"), randomBytes(12)]);
+  const peers = await discover(range, peerId, io);
   let index = firstPiece;
   for (const [ip, port] of peers) {
     signal.throwIfAborted();
@@ -301,4 +309,104 @@ async function* download(range: Range, io: typeof network) {
     } catch { signal.throwIfAborted(); }
   }
   throw Error("peers_unavailable");
+}
+
+// Only the confirmed public info hash goes to these trackers. Never use tr,
+// ws, xs, peer addresses or other network destinations from an imported URI.
+const magnetTrackers = [
+  "udp://tracker.opentrackr.org:1337/announce", "udp://tracker.torrent.eu.org:451/announce",
+  "https://tracker.gbitt.info/announce", "https://tracker.tamersunion.org/announce",
+];
+
+function v1Hash(value: string) {
+  if (value.length === 40) return Buffer.from(value, "hex");
+  const bytes: number[] = [];
+  let bits = 0, word = 0;
+  for (const digit of value) {
+    word = word << 5 | "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(digit);
+    bits += 5;
+    if (bits >= 8) { bits -= 8; bytes.push((word >>> bits) & 255); }
+  }
+  return Buffer.from(bytes);
+}
+
+// BEP 10 extension negotiation and BEP 9 metadata exchange. Request only
+// metadata here. The user must still pick a file and authorize the transfer.
+async function receiveMetadata(socket: Duplex, hash: Buffer, peerId: Buffer, signal: AbortSignal) {
+  const stop = () => socket.destroy();
+  signal.addEventListener("abort", stop, { once: true });
+  const read = reader(socket);
+  function send(id: number, dictionary: string) {
+    const frame = Buffer.alloc(6);
+    frame.writeUInt32BE(2 + dictionary.length);
+    frame[4] = 20;
+    frame[5] = id;
+    socket.write(Buffer.concat([frame, Buffer.from(dictionary)]));
+  }
+  let ignored = 32;
+  async function extension(id: number) {
+    for (;;) {
+      const length = (await read(4)).readUInt32BE();
+      if (length > 32_768) invalid();
+      const frame = await read(length);
+      if (frame[0] === 20 && frame[1] === id) return frame.subarray(2);
+      if (--ignored < 0) invalid();
+    }
+  }
+  try {
+    signal.throwIfAborted();
+    const reserved = Buffer.alloc(8);
+    reserved[5] = 16;
+    socket.write(Buffer.concat([protocol, reserved, hash, peerId]));
+    const hello = await read(68);
+    if (!hello.subarray(0, 20).equals(protocol) || !(hello[25] & 16) ||
+        !hello.subarray(28, 48).equals(hash) || hello.subarray(48).equals(peerId)) invalid();
+    send(0, "d1:md11:ut_metadatai1eee");
+    const { root } = decodeTorrent(await extension(0));
+    const map = root.get("m"), size = root.get("metadata_size");
+    const code = map instanceof Map ? map.get("ut_metadata") : undefined;
+    if (typeof code !== "number" || code < 1 || code > 255 ||
+        typeof size !== "number" || size <= 0 || size > 4 * 1024 * 1024 - 1024) invalid();
+    const info = Buffer.alloc(size);
+    for (let offset = 0, index = 0; offset < size; offset += block, index++) {
+      send(code, "d8:msg_typei0e5:piecei" + index + "ee");
+      const message = await extension(1);
+      const headerLength: number = message.length - Math.min(block, size - offset);
+      if (headerLength < 2 || headerLength > 1024) invalid();
+      const header: ReadonlyMap<string, unknown> = decodeTorrent(message.subarray(0, headerLength)).root;
+      if (header.get("msg_type") !== 1 || header.get("piece") !== index || header.get("total_size") !== size) invalid();
+      message.copy(info, offset, headerLength);
+    }
+    if (!createHash("sha1").update(info).digest().equals(hash)) invalid();
+    // Reject trailing data before wrapping a peer-supplied dictionary.
+    decodeTorrent(info);
+    return info;
+  } finally {
+    signal.removeEventListener("abort", stop);
+    socket.destroy();
+  }
+}
+
+export async function magnetMetadata(uri: string, signal: AbortSignal, io = network) {
+  const parsed = parseTorrentLink(uri);
+  if (parsed?.kind !== "magnet" || parsed.url !== uri) throw Error("invalid");
+  const topics = new URL(uri).searchParams.getAll("xt");
+  const v1 = topics.find(topic => topic.startsWith("urn:btih:"));
+  if (!v1) throw Error("invalid");
+  const v2 = topics.find(topic => topic.startsWith("urn:btmh:1220"));
+  const infoHash = v1Hash(v1.slice(9));
+  const peerId = Buffer.concat([Buffer.from("-SN0100-"), randomBytes(12)]);
+  const peers = await discover({ trackers: magnetTrackers, infoHash, total: 1, signal }, peerId, io);
+  for (const [ip, port] of peers) {
+    signal.throwIfAborted();
+    const attempt = deadline(signal, 5500);
+    try {
+      const info = await receiveMetadata(io.dial(ip, port), infoHash, peerId, attempt.signal);
+      if (v2 && createHash("sha256").update(info).digest("hex") !== v2.slice(13)) invalid();
+      const list = magnetTrackers.map(url => "l" + url.length + ":" + url + "e").join("");
+      return Buffer.concat([Buffer.from("d13:announce-listl" + list + "e4:info"), info, Buffer.from("e")]);
+    } catch { signal.throwIfAborted(); }
+    finally { attempt.clear(); }
+  }
+  throw Error("no_metadata");
 }

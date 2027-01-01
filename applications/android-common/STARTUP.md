@@ -1,10 +1,10 @@
 # Branded startup — mobile and Android TV
 
 Both editions display **سرونما**, with the original vector mark and the site's
-Persian slogan: **هر داستان، در یک قاب روشن**. The application **and** launcher
+Persian slogan **موتور جستجوی فیلم، سریال و موسیقی**. The application **and** launcher
 Activity labels, plus the task title, use the same `app_name` resource. Package IDs
 are unchanged (`ir.sarvnema.app` / `ir.sarvnema.tv`) so existing installs can update.
-Both previews are 0.5.0 (5).
+Mobile is 0.10.0 (10) and TV is 0.7.0 (7).
 
 ## Experience
 
@@ -24,20 +24,19 @@ Both previews are 0.5.0 (5).
   system splash with the same mark/background, handing off to the loading surface
   in the same Activity. No second splash Activity or timed duplicate intro.
 - A trusted main-frame commit starts a read-only DOM check. A visible, non-busy main with content and a confirmed WebView frame can be revealed immediately, without waiting for posters, fonts or analytics. Page finish also starts the check on older WebViews. The reveal lasts 160 ms (220 ms on large screens), or is immediate with animations disabled.
-- Once ready, a 420ms mobile / 520ms TV/tablet eased fade, slight scale and upward reveal opens the
+- Once ready, a 160ms mobile / 220ms TV/tablet eased fade, slight scale and upward reveal opens the
   page. There is **no artificial minimum wait**. Normal in-app page navigation and
   returning from background do not replay startup.
 - Android's disabled-animation setting shows a still scene and removes logo motion
   and the reveal transition. All animation pauses in the background. TalkBack and remote/touch focus
   cannot reach the covered page; focus returns when the transition finishes.
 
-“Complete” means the initial document, current fonts and its rendered content are
-ready. It does not wait for every future React fetch, lazy image, entire film or
-music file. Those continue to use the existing web loading/player UI.
+The overlay closes after the first usable frame. Optional fonts, images and
+media can continue to load in the web player.
 
 ## Failure and lifecycle
 
-At 8 seconds the status acknowledges slow loading. At 35 seconds (per attempt,
+At 8 seconds the status acknowledges slow loading and offers a focused retry action. Touch, Enter or the remote's center key starts a new attempt. At 35 seconds (per attempt,
 not extended by redirects), loading becomes the native connection/retry screen.
 HTTP/main-frame network failures use the same screen immediately. Retry creates
 a new startup attempt; redirects invalidate older DOM/render callbacks. Destroy

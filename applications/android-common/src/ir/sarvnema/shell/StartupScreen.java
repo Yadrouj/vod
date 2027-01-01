@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.PathInterpolator;
@@ -25,11 +26,12 @@ public final class StartupScreen {
     private final Activity activity;
     private final FrameLayout root;
     private final WebView web;
-    private final View overlay, brand, mark, halo;
+    private final View overlay, brand, mark, halo, retry;
     private final CinematicBackdrop cinema;
     private final ProgressBar meter;
     private final TextView status;
-    private final int slowMessage;
+    private final int slowMessage, renderingMessage;
+    private final CharSequence connecting;
     private final Runnable onTimeout;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final StartupState state = new StartupState();
@@ -40,12 +42,22 @@ public final class StartupScreen {
     private boolean entered, foreground = true;
     private long probingGeneration = -1;
 
-    public StartupScreen(Activity activity, FrameLayout root, WebView web, int layout, int slowMessage, Runnable onTimeout) {
-        this.activity = activity; this.root = root; this.web = web; this.slowMessage = slowMessage; this.onTimeout = onTimeout;
+    public StartupScreen(Activity activity, FrameLayout root, WebView web, int layout, int slowMessage,
+                         int renderingMessage, Runnable onRetry, Runnable onTimeout) {
+        this.activity = activity; this.root = root; this.web = web; this.slowMessage = slowMessage;
+        this.renderingMessage = renderingMessage; this.onTimeout = onTimeout;
         overlay = LayoutInflater.from(activity).inflate(layout, root, false);
         brand = overlay.findViewWithTag("startup_brand"); mark = overlay.findViewWithTag("startup_mark");
         halo = overlay.findViewWithTag("startup_halo"); cinema = (CinematicBackdrop) overlay.findViewWithTag("startup_cinema");
         meter = (ProgressBar) overlay.findViewWithTag("startup_progress"); status = (TextView) overlay.findViewWithTag("startup_status");
+        connecting = status.getText();
+        retry = overlay.findViewWithTag("startup_retry");
+        retry.setOnClickListener(v -> {
+            if (foreground && state.awaitingPage() && !activity.isFinishing() && !activity.isDestroyed()) {
+                retry.setEnabled(false);
+                onRetry.run();
+            }
+        });
         previousAccessibility = web.getImportantForAccessibility(); previousDescendantFocus = web.getDescendantFocusability();
         web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         web.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
@@ -75,9 +87,19 @@ public final class StartupScreen {
         if (Build.VERSION.SDK_INT >= 31) activity.getSplashScreen().setOnExitAnimationListener(view -> view.remove());
     }
     public boolean blocksInput() { return overlay.getParent() != null; }
+    public boolean handleKey(KeyEvent event) {
+        if (retry.isShown() && state.awaitingPage()) {
+            int key = event.getKeyCode();
+            if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER || key == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) retry.performClick();
+            }
+        }
+        return true;
+    }
     public void pageStarted() {
         if (!state.awaitingPage()) return;
         state.started(); meter.setProgress(0);
+        if (!retry.isShown()) status.setText(connecting);
         // Redirects invalidate old probes, but must not extend the overall startup deadline.
     }
     public void progress(int value) {
@@ -88,10 +110,16 @@ public final class StartupScreen {
         if (!state.awaitingPage()) return;
         long token = state.generation();
         if (probingGeneration == token) return;
+        if (!retry.isShown()) status.setText(renderingMessage);
         probingGeneration = token; state.finished(); probe(token);
     }
     private void scheduleDeadline() {
-        handler.postDelayed(() -> { if (state.awaitingPage()) status.setText(slowMessage); }, SLOW_MS);
+        handler.postDelayed(() -> {
+            if (!state.awaitingPage() || activity.isFinishing() || activity.isDestroyed()) return;
+            status.setText(slowMessage);
+            retry.setVisibility(View.VISIBLE);
+            retry.requestFocus();
+        }, SLOW_MS);
         handler.postDelayed(() -> {
             if (!state.awaitingPage() || activity.isFinishing() || activity.isDestroyed()) return;
             cancel(); onTimeout.run();

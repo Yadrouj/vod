@@ -9,6 +9,7 @@ import android.os.*;
 import ir.sarvnema.shell.UrlPolicy;
 import java.util.HashMap;
 import java.util.ArrayList;
+import java.util.HashSet;
 import org.json.*;
 
 /** Owns audio while the WebView is suspended. Never hosts a WebView or microphone. */
@@ -23,11 +24,14 @@ public final class AudioPlaybackService extends Service {
     private AudioFocusRequest focus;
     private boolean prepared, wantsPlay, resumeAfterFocus, standby, seeking, aligning, explicitPause;
     private long initialPosition, positionCapturedAt;
+    private int alignmentAttempts;
+    private boolean completed;
     private float rate=1f, gain=1f;
     private String title="سرونما", artist="", url="";
     private String currentId="", repeatMode="off", sessionCookie="";
     private boolean shuffle;
     private final ArrayList<JSONObject> queue=new ArrayList<>();
+    private final HashSet<String> played=new HashSet<>();
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Runnable expire=()->{if(!wantsPlay)stopSelf();};
     private final Runnable prepareTimeout=()->{if(!prepared)stopSelf();};
@@ -66,8 +70,8 @@ public final class AudioPlaybackService extends Service {
         String action=intent.getAction();
         if(STOP.equals(action)){stopSelf();return START_NOT_STICKY;}
         if(PAUSE.equals(action)){pause();return START_NOT_STICKY;}
-        if(NEXT.equals(action)){advance(1);return START_NOT_STICKY;}
-        if(!intent.hasExtra("url")){play();return START_NOT_STICKY;}
+        if(NEXT.equals(action)){if(!standby)advance(1);return START_NOT_STICKY;}
+        if(!intent.hasExtra("url")){if(!standby&&player!=null)play();return START_NOT_STICKY;}
         String source=UrlPolicy.appUrl(intent.getStringExtra("url"));
         if(!UrlPolicy.https(source)){stopSelf();return START_NOT_STICKY;}
         boolean warming=PREPARE.equals(action);
@@ -81,24 +85,26 @@ public final class AudioPlaybackService extends Service {
         wantsPlay=!warming;explicitPause=false;session.setActive(!warming);
         handler.removeCallbacks(prepareTimeout);handler.removeCallbacks(expire);resumeAfterFocus=false;
         if(intent.hasExtra("queue")){
-            queue.clear();String raw=intent.getStringExtra("queue");
+            queue.clear();played.clear();String raw=intent.getStringExtra("queue");
             try{if(raw!=null&&raw.length()<131072){JSONArray items=new JSONArray(raw);for(int i=0;i<Math.min(100,items.length());i++){
                 JSONObject item=items.optJSONObject(i);if(item==null)continue;
                 String mediaUrl=UrlPolicy.appUrl(new java.net.URI(UrlPolicy.APP_ORIGIN).resolve(item.optString("url")).toString());
                 if(!item.optString("id").matches("[a-zA-Z0-9_-]{1,100}")||mediaUrl.length()>4000||!UrlPolicy.https(mediaUrl))continue;
+                if(queue.stream().anyMatch(t->t.optString("id").equals(item.optString("id"))))continue;
                 item.put("url",mediaUrl);queue.add(item);
             }}}catch(Exception malformed){queue.clear();}
             repeatMode=intent.getStringExtra("repeat");shuffle=intent.getBooleanExtra("shuffle",false);
             sessionCookie=intent.getStringExtra("cookie");
         }
         initialPosition=Math.max(0,intent.getLongExtra("position",0));
+        alignmentAttempts=0;completed=false;
         positionCapturedAt=SystemClock.elapsedRealtime();
         rate=Math.max(.5f,Math.min(2f,intent.getFloatExtra("rate",1f)));
         gain=Math.max(0,Math.min(1,intent.getFloatExtra("gain",1f)));
         startForeground(7104,notification()); // Android requires this promptly, before async preparation.
         if(reuse){
             // The same decoder/network buffer is already prepared: no release/reconnect on lock.
-            if(prepared)alignAndPlay();
+            if(prepared)alignAndPlay();else handler.postDelayed(prepareTimeout,30000);
             update();return START_NOT_STICKY;
         }
         try{
@@ -116,18 +122,25 @@ public final class AudioPlaybackService extends Service {
             player.setOnSeekCompleteListener(p->{
                 if(p!=player)return;seeking=false;
                 // Preparation may finish seconds after capture; don't replay that interval.
-                if(aligning&&wantsPlay&&Math.abs(position()-handoffPosition())>600){alignAndPlay();return;}
+                if(aligning&&wantsPlay&&!HandoffClock.aligned(position(),handoffPosition())){
+                    if(alignmentAttempts<2)alignAndPlay();
+                    else {wantsPlay=false;stopSelf();} // Leave web audio alone if this stream cannot seek.
+                    return;
+                }
                 aligning=false;
                 if(wantsPlay)play();else update();
             });
-            player.setOnCompletionListener(p->{if(!advance(1)){wantsPlay=false;update();handler.postDelayed(expire,300000);}});
-            player.setOnErrorListener((p,what,extra)->{wantsPlay=false;prepared=false;stopSelf();return true;});
+            player.setOnCompletionListener(p->{
+                if(p!=player||standby||seeking||!wantsPlay)return;
+                if(!advance(1)){completed=true;pause();}
+            });
+            player.setOnErrorListener((p,what,extra)->{if(p==player){wantsPlay=false;prepared=false;stopSelf();}return true;});
             player.prepareAsync();handler.postDelayed(prepareTimeout,30000);update();
         }catch(Exception unavailable){stopSelf();}
         return START_NOT_STICKY;
     }
     private void play(){
-        wantsPlay=true;explicitPause=false;handler.removeCallbacks(expire);
+        wantsPlay=true;explicitPause=false;completed=false;handler.removeCallbacks(expire);
         if(!prepared||player==null||seeking)return;
         standby=false;if(sessionId==0)sessionId=++sequence;session.setActive(true);
         // Android 15 requires an active foreground service before requesting focus in background.
@@ -144,22 +157,42 @@ public final class AudioPlaybackService extends Service {
         update();handler.removeCallbacks(expire);handler.postDelayed(expire,300000);
     }
     private long position(){try{return prepared&&player!=null?player.getCurrentPosition():initialPosition;}catch(RuntimeException unavailable){return initialPosition;}}
-    private long handoffPosition(){return initialPosition+(wantsPlay?Math.max(0,SystemClock.elapsedRealtime()-positionCapturedAt)*(long)(rate*1000)/1000:0);}
+    private long handoffPosition(){
+        long duration;
+        try{duration=player.getDuration();}catch(RuntimeException unavailable){duration=-1;}
+        return HandoffClock.target(initialPosition,wantsPlay?SystemClock.elapsedRealtime()-positionCapturedAt:0,rate,duration);
+    }
     private void alignAndPlay(){
         if(!prepared||player==null)return;
         try{
-            long target=Math.max(0,Math.min(handoffPosition(),Math.max(0,player.getDuration()-1)));
+            long target=handoffPosition();
             player.setVolume(gain,gain);player.setLooping("one".equals(repeatMode));
-            if(Math.abs(position()-target)>100){seeking=true;aligning=true;player.seekTo(target,MediaPlayer.SEEK_CLOSEST);}
+            if(seeking)return; // Let the pending prime finish, then check against the latest clock.
+            if(Math.abs(position()-target)>100){seeking=true;aligning=true;alignmentAttempts++;player.seekTo(target,MediaPlayer.SEEK_CLOSEST);}
             else if(wantsPlay)play();else update();
         }catch(RuntimeException unavailable){stopSelf();}
     }
-    private void seek(long value){if(prepared&&player!=null)player.seekTo(Math.max(0,Math.min(value,player.getDuration())),MediaPlayer.SEEK_CLOSEST);}
+    private void seek(long value){
+        if(prepared&&player!=null){
+            aligning=false;seeking=true;completed=false;
+            player.seekTo(HandoffClock.target(value,0,rate,player.getDuration()),MediaPlayer.SEEK_CLOSEST);
+        }
+    }
     private boolean advance(int direction){
         int index=-1;for(int i=0;i<queue.size();i++)if(queue.get(i).optString("id").equals(currentId)){index=i;break;}
         if(index<0)return false;
         int next=index+direction;
-        if(shuffle&&queue.size()>1&&direction>0){do{next=(int)(Math.random()*queue.size());}while(next==index);}
+        if(shuffle&&queue.size()>1&&direction>0){
+            played.add(currentId);
+            if(played.size()>=queue.size()){
+                if(!"all".equals(repeatMode))return false;
+                played.clear();played.add(currentId);
+            }
+            ArrayList<Integer> choices=new ArrayList<>();
+            for(int i=0;i<queue.size();i++)if(!played.contains(queue.get(i).optString("id")))choices.add(i);
+            if(choices.isEmpty())return false;
+            next=choices.get((int)(Math.random()*choices.size()));
+        }
         if(next<0||next>=queue.size()){if(!"all".equals(repeatMode))return false;next=(next+queue.size())%queue.size();}
         JSONObject item=queue.get(next);
         Intent command=new Intent(this,AudioPlaybackService.class).setAction(PLAY).putExtra("url",item.optString("url")).putExtra("id",item.optString("id"))
@@ -170,10 +203,13 @@ public final class AudioPlaybackService extends Service {
     private PendingIntent command(String action,int id){return PendingIntent.getService(this,id,new Intent(this,AudioPlaybackService.class).setAction(action),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
     private Notification notification(){
         boolean playing=wantsPlay;
-        return new Notification.Builder(this,"music-playback").setSmallIcon(R.drawable.app_icon)
+        Notification.Builder builder=new Notification.Builder(this,"music-playback").setSmallIcon(R.drawable.app_icon)
             .setContentTitle(title==null?"سرونما":title).setContentText(artist==null?"":artist)
             .setContentIntent(session.getController().getSessionActivity()).setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setOnlyAlertOnce(true).setOngoing(playing).setCategory(Notification.CATEGORY_TRANSPORT)
+            .setOnlyAlertOnce(true).setOngoing(playing).setCategory(Notification.CATEGORY_TRANSPORT);
+        // The web player owns the controls until the lock-screen transfer.
+        if(standby)return builder.build();
+        return builder
             .addAction(new Notification.Action.Builder(playing?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing?"مکث":"پخش",command(playing?PAUSE:PLAY,1)).build())
             .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next,"بعدی",command(NEXT,3)).build())
             .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"توقف",command(STOP,2)).build())
@@ -192,6 +228,7 @@ public final class AudioPlaybackService extends Service {
         Bundle state=new Bundle();state.putString("url",service.url);state.putLong("position",service.position());state.putBoolean("playing",service.wantsPlay);
         state.putString("id",service.currentId);state.putLong("session",service.sessionId);
         state.putBoolean("paused",service.explicitPause);
+        state.putBoolean("completed",service.completed);
         try{state.putBoolean("ready",service.prepared&&!service.seeking&&service.player!=null&&service.player.isPlaying());}catch(RuntimeException unavailable){state.putBoolean("ready",false);}
         return state;
     }
@@ -199,6 +236,7 @@ public final class AudioPlaybackService extends Service {
     static void prime(String url,long position,float speed){
         AudioPlaybackService s=current;if(s==null||!s.standby||!s.url.equals(UrlPolicy.appUrl(url)))return;
         s.initialPosition=Math.max(0,position);s.positionCapturedAt=SystemClock.elapsedRealtime();s.rate=Math.max(.5f,Math.min(2f,speed));
+        s.alignmentAttempts=0;
         if(s.prepared)s.alignAndPlay();
     }
     static void discardStandby(){AudioPlaybackService s=current;if(s!=null&&s.standby)s.stopSelf();}

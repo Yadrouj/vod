@@ -92,7 +92,8 @@ public final class MainActivity extends Activity {
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void beginStartup() {
         if (startup != null) startup.cancel();
-        startup = new StartupScreen(this, root, web, R.layout.startup_screen, R.string.startup_slow, this::showError);
+        startup = new StartupScreen(this, root, web, R.layout.startup_screen, R.string.startup_slow,
+            R.string.startup_rendering, this::retryHome, this::showError);
     }
     private void retryHome() {
         web.stopLoading(); closePopup();
@@ -273,7 +274,9 @@ public final class MainActivity extends Activity {
         TextView title = new TextView(this); title.setText(R.string.app_name); title.setTextColor(Color.WHITE); title.setTextSize(28); panel.addView(title);
         TextView body = new TextView(this); body.setText(R.string.startup_failed); body.setTextColor(Color.LTGRAY); body.setGravity(Gravity.CENTER); body.setPadding(0,dp(20),0,dp(20)); panel.addView(body);
         Button retry = new Button(this); retry.setText(R.string.startup_retry); retry.setOnClickListener(v -> retryHome()); panel.addView(retry);
-        errorView = panel; root.addView(panel,new FrameLayout.LayoutParams(-1,-1));
+        retry.setBackgroundResource(R.drawable.startup_action); retry.setTextColor(Color.rgb(20,18,14));
+        retry.setPadding(dp(28),0,dp(28),0); retry.setMinHeight(dp(52));
+        errorView = panel; root.addView(panel,new FrameLayout.LayoutParams(-1,-1)); retry.requestFocus();
     }
     private void openBrowser(String url) {
         if (!UrlPolicy.https(url)) return;
@@ -299,7 +302,7 @@ public final class MainActivity extends Activity {
     }
     private void confirmExit() { new AlertDialog.Builder(this).setTitle("از سرونما خارج می‌شی؟").setNegativeButton("ادامه می‌دم",null).setPositiveButton("خروج",(dialog,which) -> finish()).show(); }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (startup != null && startup.blocksInput() && !event.isSystem()) return true;
+        if (startup != null && startup.blocksInput() && !event.isSystem()) return startup.handleKey(event);
         return super.dispatchKeyEvent(event);
     }
     @Override protected void onSaveInstanceState(Bundle state) { super.onSaveInstanceState(state); web.saveState(state); }

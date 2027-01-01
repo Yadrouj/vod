@@ -2,15 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { enrichOldIranianFilm, getClassicPlaybackSources, getOldIranianFilmMedia, getOldIranianYouTubeVideos } from "../../lib/old-iranian-media";
 import uploads from "../../lib/data/classic-uploads.json";
+import januaryUploads from "../../lib/data/classic-uploads-2027-01-01.json";
 import { OLD_IRANIAN_YOUTUBE_COLLECTIONS, OLD_IRANIAN_YOUTUBE_REVIEW_CHANNELS } from "../../lib/old-iranian-youtube-collections";
 
 test("the classic player prefers reviewed uploads and still resolves historical links", () => {
   const seen = new Set<string>();
-  for (const [id, rows] of Object.entries(uploads)) {
+  for (const [id, rows] of Object.entries({ ...uploads, ...januaryUploads })) {
     const sources = getClassicPlaybackSources(id);
     assert.ok(sources);
     assert.equal(sources.length, rows.length);
     for (const source of sources) {
+      if (Object.hasOwn(januaryUploads, id)) {
+        assert.equal(source.checkedAt, "2027-01-01");
+        assert.equal(source.playbackStatus, "not-tested");
+        assert.equal(source.sourceUrl, "https://www.youtube.com/watch?v=" + source.videoId);
+      }
       assert.match(source.videoId, /^[A-Za-z0-9_-]{11}$/);
       assert.ok(!seen.has(source.videoId));
       seen.add(source.videoId);

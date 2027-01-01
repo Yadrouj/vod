@@ -129,6 +129,19 @@ button.open[data-telegram-receive] {
   box-shadow: 0 3px 12px #0002;
 }
 .pairing [data-transfer-code]:focus { outline: none; box-shadow: 0 0 0 3px #9ce8cb55; }
+.pairing .files input:not([data-transfer-code]) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #42675e;
+  border-radius: 12px;
+  padding-inline: 12px;
+  color: #f0faf8;
+  background: #081613;
+  font: 16px ui-monospace, monospace;
+}
+.pairing .files input:not([data-transfer-code]):focus { outline: 2px solid var(--panel-accent); }
 .consent { cursor: pointer; min-height: 44px; }
 .consent input { flex: none; margin: 0; width: 20px; height: 20px; accent-color: var(--panel-accent); }
 .status { padding: 16px; }

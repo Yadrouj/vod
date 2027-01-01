@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { Duplex } from "node:stream";
 import test from "node:test";
-import { peerPieces, supportsTracker } from "../../lib/torrent-peers";
+import { magnetMetadata, peerPieces, supportsTracker } from "../../lib/torrent-peers";
+import { parsePayload } from "../../lib/torrent-payload";
 
 type Transport = NonNullable<Parameters<typeof peerPieces>[1]>;
 const archive = "http://bt1.archive.org:6969/announce";
@@ -23,6 +24,52 @@ const offline: Transport = {
   datagram() { throw Error("Unexpected tracker"); },
   dial() { throw Error("Unexpected connection"); },
 };
+
+test("magnet lookup verifies the original multi-block metadata and never requests a file", async () => {
+  const info = Buffer.concat([Buffer.from("d6:lengthi25e4:name8:test.txt12:piece lengthi16384e6:pieces20:"),
+    Buffer.alloc(20, 17), Buffer.from("7:padding16500:"), Buffer.alloc(16500, 32), Buffer.from("e")]);
+  const hash = createHash("sha1").update(info).digest("hex");
+  const magnet = "magnet:?xt=urn:btih:" + hash;
+  const hybrid = magnet + "&xt=urn:btmh:1220" + createHash("sha256").update(info).digest("hex");
+  const message = (id: number, header: string, part = Buffer.alloc(0)) => {
+    const frame = Buffer.from([0, 0, 0, 0, 20, id]);
+    frame.writeUInt32BE(2 + header.length + part.length);
+    return Buffer.concat([frame, Buffer.from(header), part]);
+  };
+  let corrupt = false, dials = 0;
+  const io = { ...offline, dial() {
+    dials++;
+    return new Duplex({
+      read() {},
+      write(bytes: Buffer, _, done) {
+        if (bytes.length === 68) {
+          assert.equal(bytes[25], 16);
+          this.push(Buffer.concat([bytes.subarray(0, 48), Buffer.alloc(20, 42)]));
+        } else if (bytes[5] === 0) {
+          this.push(message(0, "d1:md11:ut_metadatai7ee13:metadata_sizei" + info.length + "ee"));
+        } else {
+          assert.deepEqual([...bytes.subarray(4, 6)], [20, 7]);
+          const index = Number(bytes.toString().match(/piecei(\d+)ee$/)?.[1]);
+          const data = Buffer.from(info.subarray(index * 16384, (index + 1) * 16384));
+          if (corrupt && index === 1) data[0] ^= 1;
+          const reply = message(1, "d8:msg_typei1e5:piecei" + index + "e10:total_sizei" + info.length + "ee", data);
+          this.push(reply.subarray(0, 3)); this.push(reply.subarray(3));
+        }
+        done();
+      },
+    });
+  } };
+  await assert.rejects(magnetMetadata(magnet + "&tr=http://localhost/", input.signal, io), /invalid/);
+  await assert.rejects(magnetMetadata("magnet:?xt=urn:btmh:1220" + "a".repeat(64), input.signal, io), /invalid/);
+  assert.equal(dials, 0);
+  const result = parsePayload(await magnetMetadata(hybrid, input.signal, io));
+  assert.equal(result.files[0].name, "test.txt");
+  assert.equal(result.infoHash.toString("hex"), hash);
+  assert.ok(result.trackers.length && result.trackers.every(supportsTracker));
+  await assert.rejects(magnetMetadata(magnet + "&xt=urn:btmh:1220" + "a".repeat(64), input.signal, io), /no_metadata/);
+  corrupt = true;
+  await assert.rejects(magnetMetadata(magnet, input.signal, io), /no_metadata/);
+});
 
 // Only in-memory streams. Delay and split the handshake, then reply to
 // pipelined requests in reverse order to exercise the block accounting.

@@ -19,6 +19,20 @@ test('capture skips paused players and never revives a manually paused track',()
   const bridge=handoff([idle,active]);assert.equal(JSON.parse(bridge.capture()).id,'b');
   active.pause();assert.equal(bridge.capture(),null);
 });
+test('screen-off zero cannot rewind a playing track but a visible seek to zero is respected',()=>{
+  const a=Object.assign(song(),{paused:false,currentTime:67.5}),doc={hidden:false},bridge=handoff([a],doc);
+  bridge.capture();doc.hidden=true;a.currentTime=0;a.dispatchEvent(new Event('timeupdate'));a.pause();
+  assert.equal(JSON.parse(bridge.capture()).position,67.5);
+  doc.hidden=false;a.paused=false;a.dispatchEvent(new Event('seeking'));a.dispatchEvent(new Event('seeked'));
+  doc.hidden=true;assert.equal(JSON.parse(bridge.capture()).position,0);
+  a.currentSrc='https://example.com/another.mp3';a.pause();assert.equal(bridge.capture(),null);
+});
+test('a completed native queue stays stopped on unlock',()=>{
+  const a=Object.assign(song(),{paused:false}),doc={hidden:true},bridge=handoff([a],doc);
+  bridge.capture();
+  assert.equal(bridge.restore('a','1:1',130,false,true),true);
+  assert.ok(a.paused);assert.equal(bridge.capture(),null);
+});
 test('screen-off pause transfers the interrupted track; a visible manual pause before lock does not',()=>{
   const a=song(),doc={hidden:false},bridge=handoff([a],doc);
   bridge.capture();a.paused=false;a.dispatchEvent(new Event('playing'));

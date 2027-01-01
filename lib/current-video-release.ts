@@ -19,7 +19,7 @@ function releases() {
   }
   const read = (name: string) => JSON.parse(readFileSync(path.join(directory, name + '.json'), 'utf8')) as VideoReleaseBundle;
   const loaded = [read('media-refresh-2026-11-14-vod'), read('media-refresh-2026-11-17-vod'), read('legacy-search-additions')];
-  for (const date of ['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-11', '2026-12-25', '2026-12-30']) {
+  for (const date of ['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-11', '2026-12-25', '2026-12-30', '2027-01-01']) {
     const fresh = read(`media-refresh-${date}-vod`);
     // Keep extra encodes in the original release so search counts all files
     // and a source update never replaces the latest batch of new titles.
